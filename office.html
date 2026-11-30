@@ -4213,7 +4213,7 @@ render();
     dwLoad=()=>Promise.all([
       sb.from('jobs').select('id,title,client,location').order('created_at',{ascending:false}),
       sb.from('sheets').select('id,project,client,sheet_no,work_date,day,grand,creator_name,mode:data->>mode').order('work_date',{ascending:false})
-    ]).then(([j,s])=>{DWDATA.jobs=j.data||[];DWDATA.sheets=s.data||[];DWDATA.loaded=true;dwSetSites([...DWDATA.jobs.map(x=>x.location),...Object.values(S.projects||{}).map(p=>p&&p.site)]);dwSetProjects(Object.values(S.projects||{}).filter(p=>p&&p.status==='Live').map(p=>p.name));dwSetClients([...Object.values(S.projects||{}).map(p=>p&&p.client),...DWDATA.jobs.map(x=>x.client)]);schedule();});
+    ]).then(([j,s])=>{DWDATA.jobs=j.data||[];DWDATA.sheets=s.data||[];DWDATA.loaded=true;const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...DWDATA.jobs.map(x=>x.location),...Object.values(S.projects||{}).filter(_dwGoing).map(p=>p.site)]);dwSetProjects(Object.values(S.projects||{}).filter(_dwGoing).map(p=>p.name));dwSetClients([...Object.values(S.projects||{}).map(p=>p&&p.client),...DWDATA.jobs.map(x=>x.client)]);schedule();});
     dwRefresh=dwLoad;
     if(!db){db=sbShim();subscribe();}
     fgRefresh=()=>{if(db)COLS.forEach(c=>db.collection(c).limit(1000).get().then(s=>take(c,s)).catch(()=>{}));if(typeof dwLoad==='function')dwLoad();};};
@@ -4385,7 +4385,7 @@ render();
     fgRefresh=()=>{const tasks=[loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates()];if(!saving)tasks.unshift(loadWeek(cui.week));return Promise.all(tasks).then(render).catch(()=>{});};
     renderTabs();viewEl.innerHTML='<div class="head"><h2>Loading…</h2></div>';
     loadMaterials();loadPlant();
-    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates()]).then(()=>{dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(p=>p&&p.status==='Live').map(p=>p.site)]);dwSetProjects(cS.projects.filter(p=>p&&p.status==='Live').map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
+    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates()]).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
   }
   /* open a job drawing (crew) via a signed URL from the job-files bucket */
   document.addEventListener('click',e=>{
