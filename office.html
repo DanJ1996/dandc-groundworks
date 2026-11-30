@@ -2414,7 +2414,10 @@ let XERO={rows:[],quotes:[],loaded:false,busy:false};
 // Quotes (kind='quote') are split into XERO.quotes so they never count toward invoiced/paid
 // totals — the Tender panel reads them to pull a job's figure straight from a Xero quote.
 function xeroLoad(){if(!SB)return;SB.from('xero_status').select('*').then(r=>{if(!r.error){const all=(r.data||[]).sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da&&db)return db.localeCompare(da);if(da)return -1;if(db)return 1;return 0;});XERO.rows=all.filter(x=>x.kind!=='quote');XERO.quotes=all.filter(x=>x.kind==='quote');XERO.loaded=true;schedule();}});}
-async function xeroSyncNow(){
+// silent=true: a background auto-sync (runs on director login so paid/awaiting
+// figures track Xero on their own). It swallows toasts so it never nags — if it
+// can't reach Xero the manual "Refresh from Xero" button still reports the reason.
+async function xeroSyncNow(silent){
   if(!SB||XERO.busy)return;XERO.busy=true;schedule();
   try{
     const r=await SB.functions.invoke('xero-sync',{body:{}});
@@ -2425,16 +2428,16 @@ async function xeroSyncNow(){
       // If there was no readable JSON body, show the raw transport error (HTTP
       // status / name) so a blank failure still tells us what actually happened.
       if(!m){try{const c=r.error.context;const st=c&&c.status?('HTTP '+c.status):'';m=[st,r.error.name,r.error.message].filter(Boolean).join(' ');}catch(e){}}
-      toast(m==='not-signed-in'?'Your session timed out — sign out and back in':m==='directors-only'?'Directors only — sign in as a director':'Xero sync failed'+(m?' — '+m:' — try again'));
+      if(!silent)toast(m==='not-signed-in'?'Your session timed out — sign out and back in':m==='directors-only'?'Directors only — sign in as a director':'Xero sync failed'+(m?' — '+m:' — try again'));
       schedule();return;
     }
     const d=r&&r.data;
-    if(d&&d.connected===false){toast(d.reason==='not-connected'?'Connect to Xero first':'Xero needs reconnecting — tap Connect');schedule();return;}
-    if(d&&d.xero_error){toast('Xero: '+d.xero_error);xeroLoad();return;}
+    if(d&&d.connected===false){if(!silent)toast(d.reason==='not-connected'?'Connect to Xero first':'Xero needs reconnecting — tap Connect');schedule();return;}
+    if(d&&d.xero_error){if(!silent)toast('Xero: '+d.xero_error);xeroLoad();return;}
     const nq=(d&&d.quotes)||0;
-    toast('Synced '+((d&&d.synced)||0)+' invoice'+(((d&&d.synced)===1)?'':'s')+(nq?' and '+nq+' quote'+(nq===1?'':'s'):'')+' from Xero');
+    if(!silent)toast('Synced '+((d&&d.synced)||0)+' invoice'+(((d&&d.synced)===1)?'':'s')+(nq?' and '+nq+' quote'+(nq===1?'':'s'):'')+' from Xero');
     xeroLoad();
-  }catch(e){XERO.busy=false;toast('Xero sync failed — '+((e&&e.message)||'try again'));schedule();}
+  }catch(e){XERO.busy=false;if(!silent)toast('Xero sync failed — '+((e&&e.message)||'try again'));schedule();}
 }
 let DWME={id:'',name:'',role:'crew'};     // signed-in user (for created_by / £ gating)
 let dwRefresh=null;                        // reload the sheet list for whichever view is open
@@ -4206,7 +4209,7 @@ render();
 
   /* --- auth flow --- */
   const loadPeople=()=>sb.from('profiles').select('id,full_name,role').then(r=>{if(!r.error){PEOPLE=r.data||[];schedule();}});
-  const connect=profile=>{hideGate();setWho(profile);loadPeople();dwLoadHidden();if(profile&&profile.role==='director')xeroLoad();
+  const connect=profile=>{hideGate();setWho(profile);loadPeople();dwLoadHidden();if(profile&&profile.role==='director'){xeroLoad();setTimeout(()=>xeroSyncNow(true),1500);}
     dwLoad=()=>Promise.all([
       sb.from('jobs').select('id,title,client,location').order('created_at',{ascending:false}),
       sb.from('sheets').select('id,project,client,sheet_no,work_date,day,grand,creator_name,mode:data->>mode').order('work_date',{ascending:false})
