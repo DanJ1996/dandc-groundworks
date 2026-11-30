@@ -882,7 +882,7 @@ views.schedule=()=>{
   // Plain-English note so the "Make it a site visit" button isn't mistaken for "it's already a
   // meeting" — it explains these are just diary markers and what converting actually does.
   const evHint=`<p class="dw-xhint" style="padding:10px 16px 0;margin:0">These are <strong>diary markers</strong> — meetings, deliveries, plant on hire, emergencies. If the client <strong>already has a job</strong>, the button shows <strong>“Open job”</strong> (no duplicate enquiry made). <strong>“Make it a site visit”</strong> only appears for a <strong>new</strong> possible job — it moves the line into <strong>Enquiries</strong>.</p>`;
-  const evList=evs.length?`<ul class="items">${evs.map(e=>{if(ui.edit==='ev/'+e.id)return eventEditLi(e);const g=gangOf(e.gang);const jn=evJobName(e.projectId);const meta=[g?esc(g.name):'',e.time?esc(e.time):'',e.who?'with '+esc(e.who):''].filter(Boolean).join(' · ');const contact=[e.phone?`<a href="${esc(telHref(e.phone))}">${esc(e.phone)}</a>`:'',e.site?esc(e.site)+mapLink(e.site):''].filter(Boolean).join(' · ');return `<li class="item"><div>${pill('good',holSpan({from:e.from,to:evEnd(e)}))}</div><div class="item-main"><strong>${esc(e.title||'')}</strong>${e.client?' · '+esc(e.client):''}${jn?' <span class="joblink">'+esc(jn)+'</span>':''}${meta?'<div class="sub">'+meta+'</div>':''}${contact?'<div class="sub">'+contact+'</div>':''}</div><div class="item-act">${evActs(e)}</div></li>`;}).join('')}</ul>`:'';
+  const evList=evs.length?`<ul class="items">${evs.map(e=>{if(ui.edit==='ev/'+e.id)return eventEditLi(e);const g=gangOf(e.gang);const jn=evJobName(e.projectId);const meta=[g?esc(g.name):'',e.time?esc(e.time):'',e.who?'with '+esc(e.who):''].filter(Boolean).join(' · ');const contact=[e.phone?`<a href="${esc(telHref(e.phone))}">${esc(e.phone)}</a>`:'',e.site?esc(e.site)+mapLink(e.site):''].filter(Boolean).join(' · ');return `<li class="item"><div>${pill('good',holSpan({from:e.from,to:evEnd(e)}))}</div><div class="item-main"><strong>${esc(e.title||'')}</strong>${e.client?' · '+esc(e.client):''}${jn?' <span class="joblink">'+esc(jn)+'</span>':''}${meta?'<div class="sub">'+meta+'</div>':''}${contact?'<div class="sub">'+contact+'</div>':''}${e.notes?'<div class="vnotes"><span class="vnotes-h">Notes</span>'+esc(e.notes)+'</div>':''}</div><div class="item-act">${evActs(e)}</div></li>`;}).join('')}</ul>`:'';
   // The "add anything to the schedule" form, with the date pre-filled. Rendered ONCE:
   // inside the tapped-day panel (date = that day) when a day is open, otherwise below.
   const evForm=d=>`<form class="panel-b form" data-form="event">${fld('event','title','What',"",{attrs:'required placeholder="Emergency — burst main, site meeting…"',cls:'wide'})}${fld('event','client','Name / client','',{attrs:'placeholder="Who you\'re meeting"'})}${fld('event','phone','Phone','',{type:'tel'})}${fld('event','site','Address','',{attrs:'data-addr autocomplete="off" placeholder="Site or meeting address"',cls:'wide'})}${fld('event','from','Date',d,{type:'date',attrs:'required'})}${fld('event','to','Until (optional)','',{type:'date'})}${fld('event','time','Time (optional)','',{type:'time'})}${sel('event','gang','Gang (optional)','',[['','No gang — diary item']].concat(GANGS.map(g=>[g.k,g.name])))}${sel('event','projectId','About a job (optional)','',evJobOpts,{cls:'wide'})}${fld('event','who','Who is going (optional)','')}<div class="go"><button class="btn">Add to schedule</button></div></form>`;
@@ -905,7 +905,15 @@ views.schedule=()=>{
     const spanTxt=(a,b)=>a===b?'':'Runs '+holSpan({from:a,to:b});
     const body=
       sec('Jobs',dJobs.map(j=>{const p=j.p,g=gangOf(p.gang);return li(g?g.c:'--nogang',`<strong>${esc(p.name||'Job')}</strong>${j.vi!=null?' <span class="sub">· return visit</span>':''}${p.client?' · '+esc(p.client):''}`,[g?esc(g.name):'Unassigned gang',p.site?esc(p.site)+mapLink(p.site):'',spanTxt(j.s,j.e),p.notes?esc(p.notes):''],`<button type="button" class="btn ghost sm" data-act="openProject" data-id="${p.id}" data-from="schedule">Open job</button>${j.vi!=null?`<button type="button" class="btn ghost sm" data-act="removeVisit" data-id="${p.id}" data-vi="${j.vi}">Remove visit</button>`:''}`);}))+
-      sec('Diary',dEvs.map(e=>{if(ui.edit==='ev/'+e.id)return eventEditLi(e);const g=gangOf(e.gang);return li(g?g.c:evCat(e).c,`<strong>${e.time?esc(e.time)+' · ':''}${esc(e.title||'Diary')}</strong>${e.client?' · '+esc(e.client):''}`,[[g?esc(g.name):'',e.who?'With '+esc(e.who):''].filter(Boolean).join(' · '),contact(e.phone,e.site),spanTxt(e.from,evEnd(e))],evActs(e));}))+
+      sec('Diary',dEvs.map(e=>{if(ui.edit==='ev/'+e.id)return eventEditLi(e);const g=gangOf(e.gang);
+        // Meeting notes — type questions before (e.g. the accountant), jot answers during,
+        // then Copy to walk away with them. Same inline pattern as a site visit's notes.
+        const evEditing=ui.edit==='evnote/'+e.id;
+        const evNotesBlk=evEditing
+          ?`<form class="vnotes-edit" data-form="evnote"><label class="f full"><span>Meeting notes</span><textarea id="evnote-text" name="text" rows="7" placeholder="Questions to ask · what was agreed · actions to take away">${esc(dv('evnote','text',e.notes||''))}</textarea></label><div class="go"><button class="btn sm">Save notes</button><button type="button" class="btn sm ghost" data-act="cancel">Cancel</button></div></form>`
+          :(e.notes?`<div class="vnotes"><span class="vnotes-h">Notes</span>${esc(e.notes)}</div>`:'');
+        const evNotesBtns=evEditing?'':`<button type="button" class="btn sm ghost" data-act="evnoteEditOpen" data-key="evnote/${e.id}">${e.notes?'Edit notes':'Add notes'}</button>${e.notes?`<button type="button" class="btn sm ghost" data-act="evnoteCopy" data-id="${esc(e.id)}">Copy</button>`:''}`;
+        return li(g?g.c:evCat(e).c,`<strong>${e.time?esc(e.time)+' · ':''}${esc(e.title||'Diary')}</strong>${e.client?' · '+esc(e.client):''}`,[[g?esc(g.name):'',e.who?'With '+esc(e.who):''].filter(Boolean).join(' · '),contact(e.phone,e.site),spanTxt(e.from,evEnd(e)),evNotesBlk],evActs(e)+evNotesBtns);}))+
       sec('Site visits',dVis.map(q=>li('--info',`<strong>${q.visitTime?esc(q.visitTime)+' · ':''}${esc(q.client||'Visit')}</strong>${q.job?' · '+esc(q.job):''}`,[q.visitBy?'Going: '+esc(q.visitBy):'',contact(q.phone,q.site),q.visitNotes?esc(q.visitNotes):'',q.visitDone?'Done':'',ui.edit==='vnote/'+q.vkind+'/'+q.id
         ?`<form class="vnotes-edit" data-form="vnoteEdit"><label class="f full"><span>Meeting notes</span><textarea id="vnoteEdit-text" name="text" rows="7">${esc(dv('vnoteEdit','text',q.meetNotes))}</textarea></label><div class="go"><button class="btn sm">Save notes</button><button type="button" class="btn sm ghost" data-act="cancel">Cancel</button></div></form>`
         :q.meetNotes?`<div class="vnotes"><span class="vnotes-h">Meeting notes</span>${esc(q.meetNotes)}</div>`:''],
@@ -1545,6 +1553,12 @@ const actions={
     const ok=()=>toast('Copied — paste it into a message');
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok).catch(()=>dwClipFallback(text,ok));else dwClipFallback(text,ok);},
   vnoteEditOpen(d){ui.edit=d.key;ui.confirm=null;delete ui.drafts.vnoteEdit;ui.focusNext='vnoteEdit-text';},
+  // Diary-meeting notes (events) — same open/copy as a site visit's meeting notes.
+  evnoteEditOpen(d){ui.edit=d.key;ui.confirm=null;delete ui.drafts.evnote;ui.focusNext='evnote-text';},
+  evnoteCopy(d){const e=S.events[d.id];if(!e)return;if(!e.notes){toast('No notes to copy');return;}
+    const text=[[e.title,e.client].filter(x=>x&&x!=='—').join(' · '),e.site,'',e.notes].filter((x,i)=>x||i===2).join('\n').replace(/^\n+/,'');
+    const ok=()=>toast('Copied — paste it into a message');
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok).catch(()=>dwClipFallback(text,ok));else dwClipFallback(text,ok);},
   dayNoteMove(d){const el=document.getElementById('dn-move');const to=el&&el.value;const from=d.day;const n=S.daynotes[from];if(!n||!to)return;if(to===from){toast('Pick a different day');return;}
     const text=String(n.text||'').trim();const had=String((S.daynotes[to]||{}).text||'').trim();
     write('daynotes',to,'set',{date:to,text:had?had+'\n'+text:text,updated:Date.now()});write('daynotes',from,'delete');delete ui.drafts.dayNote;
@@ -1594,7 +1608,7 @@ const actions={
   tsDel(d){const rows=rowsOf(ui.week,d.e);rows.splice(+d.r,1);saveSheet(ui.week,d.e,rows);},
   ask(d){ui.confirm=d.key;ui.focusNext='cf-'+d.key;},
   cdClearTime(d){if(!S.company_dates[d.id])return;write('company_dates',d.id,'update',{time:''});ui.edit=null;delete ui.drafts.cdEdit;toast('Time removed');},
-  cancel(){ui.confirm=null;ui.edit=null;delete ui.drafts.cdEdit;delete ui.drafts.vnoteEdit;ui.moveDW=null;ui.dwEdit=null;delete ui.drafts.quoteEdit;delete ui.drafts.invoiceEdit;delete ui.drafts.visit;delete ui.drafts.remEdit;delete ui.drafts.eventEdit;},
+  cancel(){ui.confirm=null;ui.edit=null;delete ui.drafts.cdEdit;delete ui.drafts.vnoteEdit;delete ui.drafts.evnote;ui.moveDW=null;ui.dwEdit=null;delete ui.drafts.quoteEdit;delete ui.drafts.invoiceEdit;delete ui.drafts.visit;delete ui.drafts.remEdit;delete ui.drafts.eventEdit;},
   edit(d){ui.edit=d.key;ui.confirm=null;delete ui.drafts.quoteEdit;delete ui.drafts.invoiceEdit;delete ui.drafts.visit;if(d.key.indexOf('visit/')===0)ui.focusNext='visit-visitDate';if(d.key.indexOf('rem/')===0){delete ui.drafts.remEdit;ui.focusNext='remEdit-text';}if(d.key.indexOf('ev/')===0){delete ui.drafts.eventEdit;ui.focusNext='eventEdit-title';}},
   // Open the existing job a diary meeting is linked to.
   evOpenJob(d){if(!S.projects[d.id]){toast('That job has been removed');return;}ui.tab='projects';ui.project=d.id;ui.projectFrom='schedule';window.scrollTo(0,0);},
@@ -1877,6 +1891,11 @@ const forms={
   },
   // Edit a site visit's meeting notes from the Schedule. Enquiry: its meetNotes. Job: the
   // "Site meeting …" paragraphs in its notes are swapped for the new text; the rest is untouched.
+  evnote(f){
+    if(!ui.edit||ui.edit.indexOf('evnote/')!==0)return true;const id=ui.edit.split('/')[1];const text=String(f.text||'').trim();
+    if(S.events[id])write('events',id,'update',{notes:text});
+    ui.edit=null;toast(text?'Meeting notes saved':'Meeting notes cleared');return true;
+  },
   vnoteEdit(f){
     if(!ui.edit||ui.edit.indexOf('vnote/')!==0)return true;const [,k,id]=ui.edit.split('/');const text=String(f.text||'').trim();
     if(k==='q'){if(S.quotes[id])write('quotes',id,'update',{meetNotes:text});}
