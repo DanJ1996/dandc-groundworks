@@ -1114,7 +1114,7 @@ views.quotes=()=>{
   const open=all.filter(isOpenQ), quoted=all.filter(q=>q.status==='Quoted'), visits=all.filter(visitDue);
   const onTender=open.reduce((s,q)=>s+quoteValue(q),0);
   const stats=`<div class="stats"><div class="stat"><span class="k">To price</span><span class="v">${all.filter(needsPrice).length}</span><span class="sub">${all.filter(q=>q.status==='New').length} new, not yet actioned</span></div><div class="stat"><span class="k">Site visits booked</span><span class="v">${visits.length}</span><span class="sub">${visits.length?'Next '+dayLabel(visits.map(q=>q.visitDate).sort()[0],today):'None in the diary'}</span></div><div class="stat"><span class="k">Quoted, awaiting answer</span><span class="v">${money0(quoted.reduce((t,q)=>t+quoteValue(q),0))}</span><span class="sub">${quoted.length} out with clients</span></div><div class="stat"><span class="k">Won</span><span class="v">${won.length}</span><span class="sub">${decided?Math.round(won.length/decided*100)+'% of '+decided+' decided':'No decisions yet'}</span></div></div>`;
-  const add=`<section class="panel" data-dropenqnew><div class="panel-h"><h3>Log an enquiry</h3><span class="sub">Take it down while they are on the phone.</span><label class="btn sm ghost filebtn" title="Create an enquiry from an email">Add from an email<input class="vh" type="file" accept=".eml,message/rfc822" data-chg="emlNew"></label></div><p class="dw-xhint" style="padding:0 16px;margin:0 0 4px">Came in by email? In Mail, drag the message onto your desktop (on a phone: Share &rarr; Save to Files) to make a <strong>.eml</strong> file, then drop it here or use <strong>Add from an email</strong> &mdash; it fills the enquiry in and keeps the email attached.</p><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
+  const add=`<section class="panel" data-dropenqnew><div class="panel-h"><h3>Log an enquiry</h3><span class="sub">Take it down while they are on the phone.</span></div><div class="panel-b" style="padding-bottom:6px"><p class="dw-xhint" style="margin:0 0 6px"><strong>Came in by email?</strong> Open it, select all and copy (on a Mac &#8984;A then &#8984;C), paste it in the box below and tap <strong>Fill from email</strong> &mdash; it reads the client, their email, what they need and any tender date into the form for you to check.</p><textarea id="enq-paste" rows="4" placeholder="Paste the email here&hellip;" style="width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #cdd5de;border-radius:8px;resize:vertical"></textarea><div class="go" style="margin-top:6px"><button type="button" class="btn sm" data-act="pasteEnq">Fill from email</button><details style="margin-left:auto"><summary class="dw-xhint" style="cursor:pointer;list-style:revert">Have the email as a file?</summary><p class="dw-xhint" style="margin:6px 0 0">In Mail you can drag the message onto your desktop (on a phone: Share &rarr; Save to Files) to make a <strong>.eml</strong> file, then drop it on this panel or use the button &mdash; it fills the enquiry in and keeps the email attached. <label class="btn sm ghost filebtn" title="Create an enquiry from an email file">Add from a .eml file<input class="vh" type="file" accept=".eml,message/rfc822" data-chg="emlNew"></label></p></details></div></div><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
   const staff=['Dan'].concat(list('employees').filter(e=>e.active!==false).map(e=>e.name)).filter((x,i,a)=>x&&a.indexOf(x)===i);
   const row=q=>{
     const key='quotes/'+q.id, vkey='visit/'+q.id;
@@ -1533,6 +1533,20 @@ views.crew=()=>{
 // Set by connect() once Supabase is up, so an action can fetch a stored PDF to share.
 let signDocUrl=null;
 const actions={
+  // Paste an email into the box on Log-an-enquiry → read who it's from, what they
+  // need and any tender-return date, and pre-fill the form below for Dan to check.
+  pasteEnq(){
+    const box=document.getElementById('enq-paste');const txt=box?box.value:'';
+    if(!txt.trim()){toast('Paste an email into the box first.');if(box)box.focus();return;}
+    const x=enqFromEmail(parseEmailText(txt));
+    if(!x.email&&!x.job&&!x.phone&&!x.site){toast('Couldn\u2019t find enquiry details in that. Copy the whole email \u2014 including who it\u2019s from \u2014 and paste it in.');return;}
+    const dr=ui.drafts.quote=ui.drafts.quote||{};
+    const set=(k,v)=>{if(v&&!String(dr[k]||'').trim())dr[k]=v;};
+    set('client',x.client);set('email',x.email);set('phone',x.phone);set('workType',x.workType);set('job',x.job);set('site',x.site);set('due',x.due);set('notes',x.notes);
+    if(x.email||x.phone)dr.source='Email';
+    if(!String(dr.received||'').trim())dr.received=x.received||todayISO();
+    toast('Filled from the email \u2014 check it over and tap Add enquiry.');
+  },
   tab(d){ui.tab=d.tab;ui.edit=null;ui.confirm=null;ui.projectFrom='';if(d.tab==='projects')ui.project=null;try{localStorage.setItem('dc-tab',d.tab);}catch(e){}try{history.replaceState(null,'','#'+d.tab);}catch(e){}window.scrollTo(0,0);},
   week(d){ui.week=+d.d?addDays(ui.week,+d.d):mondayOf(todayISO());},
   schedWeek(d){ui.schedWeek=+d.d?addDays(ui.schedWeek,+d.d):mondayOf(todayISO());ui.schedDay=null;delete ui.drafts.event;},
@@ -2163,6 +2177,23 @@ function parseEml(raw){
   let fromName='',fromEmail='';
   if(fm){if(fm.length===3){fromName=(fm[1]||'').trim().replace(/^'|'$/g,'');fromEmail=(fm[2]||'').trim();}else fromEmail=(fm[1]||'').trim();}
   return {fromName,fromEmail,subject:emlMime(H['subject']||'').trim(),date:H['date']||'',body:text.replace(/\n{3,}/g,'\n\n').trim()};
+}
+/* Pasted email text — no real headers. Picks up From:/Subject:/Date: lines if the
+   paste happens to include them (forwarded or Outlook-style), otherwise just scrapes
+   the body. Returns the same shape as parseEml so enqFromEmail works on either. */
+function parseEmailText(txt){
+  txt=String(txt||'').replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  const out={fromName:'',fromEmail:'',subject:'',date:'',body:txt.trim()};
+  const grab=re=>{const m=txt.match(re);return m?m[1].trim():'';};
+  const fromLine=grab(/^[ \t>]*from\s*:\s*(.+)$/im);
+  if(fromLine){
+    const fm=fromLine.match(/"?([^"<]*?)"?\s*<([^>]+)>/)||fromLine.match(/([^<\s]+@[^>\s]+)/);
+    if(fm){if(fm.length===3){out.fromName=(fm[1]||'').trim().replace(/^'|'$/g,'');out.fromEmail=(fm[2]||'').trim();}else out.fromEmail=(fm[1]||'').trim();}
+  }
+  out.subject=grab(/^[ \t>]*subject\s*:\s*(.+)$/im);
+  out.date=grab(/^[ \t>]*(?:date|sent)\s*:\s*(.+)$/im);
+  if(!out.fromEmail){const em=txt.match(/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/);if(em)out.fromEmail=em[0];}
+  return out;
 }
 const GENERIC_MAIL={gmail:1,googlemail:1,outlook:1,hotmail:1,live:1,yahoo:1,ymail:1,icloud:1,me:1,mac:1,aol:1,btinternet:1,btconnect:1,sky:1,talktalk:1,virginmedia:1,msn:1,protonmail:1,proton:1,gmx:1,mail:1,ntlworld:1,blueyonder:1,fastmail:1,zoho:1,qq:1};
 function companyFromEmail(email,name){
