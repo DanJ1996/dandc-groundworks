@@ -283,7 +283,7 @@ table.grid{border-collapse:collapse;width:100%}
 .listfoot .sub{font-weight:400}
 .item.quoted{background:#eef7f1;box-shadow:inset 3px 0 0 #57d38a}
 .item.unpriced{background:#fdeeee;box-shadow:inset 3px 0 0 #e05656}
-[data-droptender].dragover,[data-dropdocs].dragover,[data-dropboq].dragover{outline:2px dashed #57d38a;outline-offset:-6px;background:#eef7f1}
+[data-droptender].dragover,[data-dropdocs].dragover,[data-dropboq].dragover,[data-dropenq].dragover,[data-dropenqnew].dragover{outline:2px dashed #57d38a;outline-offset:-6px;background:#eef7f1}
 .sched.gantt{table-layout:fixed;min-width:820px;border-collapse:separate;border-spacing:0;background:var(--surface)}
 .sched.gantt th,.sched.gantt td{border:0;border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .sched.gantt th.tcol,.sched.gantt td.tcol{width:74px;min-width:74px;text-align:right;white-space:nowrap;font-weight:600;color:var(--muted);vertical-align:middle;font-size:.78rem;padding:4px 8px;background:var(--surface)}
@@ -1114,7 +1114,7 @@ views.quotes=()=>{
   const open=all.filter(isOpenQ), quoted=all.filter(q=>q.status==='Quoted'), visits=all.filter(visitDue);
   const onTender=open.reduce((s,q)=>s+quoteValue(q),0);
   const stats=`<div class="stats"><div class="stat"><span class="k">To price</span><span class="v">${all.filter(needsPrice).length}</span><span class="sub">${all.filter(q=>q.status==='New').length} new, not yet actioned</span></div><div class="stat"><span class="k">Site visits booked</span><span class="v">${visits.length}</span><span class="sub">${visits.length?'Next '+dayLabel(visits.map(q=>q.visitDate).sort()[0],today):'None in the diary'}</span></div><div class="stat"><span class="k">Quoted, awaiting answer</span><span class="v">${money0(quoted.reduce((t,q)=>t+quoteValue(q),0))}</span><span class="sub">${quoted.length} out with clients</span></div><div class="stat"><span class="k">Won</span><span class="v">${won.length}</span><span class="sub">${decided?Math.round(won.length/decided*100)+'% of '+decided+' decided':'No decisions yet'}</span></div></div>`;
-  const add=`<section class="panel"><div class="panel-h"><h3>Log an enquiry</h3><span class="sub">Take it down while they are on the phone.</span></div><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
+  const add=`<section class="panel" data-dropenqnew><div class="panel-h"><h3>Log an enquiry</h3><span class="sub">Take it down while they are on the phone.</span><label class="btn sm ghost filebtn" title="Create an enquiry from an email">Add from an email<input class="vh" type="file" accept=".eml,message/rfc822" data-chg="emlNew"></label></div><p class="dw-xhint" style="padding:0 16px;margin:0 0 4px">Came in by email? In Mail, drag the message onto your desktop (on a phone: Share &rarr; Save to Files) to make a <strong>.eml</strong> file, then drop it here or use <strong>Add from an email</strong> &mdash; it fills the enquiry in and keeps the email attached.</p><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
   const staff=['Dan'].concat(list('employees').filter(e=>e.active!==false).map(e=>e.name)).filter((x,i,a)=>x&&a.indexOf(x)===i);
   const row=q=>{
     const key='quotes/'+q.id, vkey='visit/'+q.id;
@@ -1137,7 +1137,7 @@ views.quotes=()=>{
     const xqBtn=(_xqs.length||q.xeroQuote)?`<button type="button" class="btn sm ghost" id="xq-${q.id}" data-act="pickXeroQuote" data-id="${q.id}">${q.xeroQuote?'Change Xero quote':'Link Xero quote'}</button>`:'';
     const xqPicker=ui.xqPick===q.id?`<div class="panel-b">${_xlist.length?`<p class="dw-xhint" style="margin:0 0 8px"><strong>From Xero</strong> — ${_xmine.length?'quotes for '+esc(q.client):'your most recent quotes'}. Tap one to link it and set the figure.</p><div class="dw-xbtns">${_xlist.map(x=>`<button type="button" class="btn sm ghost" data-act="linkXeroQuote" data-id="${q.id}" data-v="${num(x.total)}" data-ref="${esc(x.ref)}" data-no="${esc(x.number||'')}">${money(num(x.total))}<span class="sub" style="display:block;font-weight:400">${esc([x.number,x.contact,x.date?fmtD(x.date):''].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>`:`<p class="dw-xhint" style="margin:0">No Xero quotes found yet. Tap Refresh from Xero on the Invoices tab, or price it up in Xero first.</p>`}<div style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="cancelXqPick">Cancel</button></div></div>`:'';
     const tags=visitPill(q,today)+due+xqTag;
-    return `<li class="item${v?' quoted':isOpenQ(q)?' unpriced':''}"><div class="item-main"><strong>${esc(q.client)}</strong> · ${esc(q.job)}<div class="sub">${esc(q.workType||'')}${q.site?(q.workType?' · ':'')+esc(q.site)+mapLink(q.site):''}</div><div class="sub">${contact?contact+' · ':''}${esc(q.source||'Enquiry')} ${fmtD(q.received)}</div>${q.notes?`<div class="sub">${esc(q.notes)}</div>`:''}${q.visitDate&&q.visitNotes?`<div class="sub">Visit: ${esc(q.visitNotes)}</div>`:''}${q.meetNotes?`<div class="meetnotes"><b>Meeting notes</b>${esc(q.meetNotes)}</div>`:''}${tags?`<div class="tags">${tags}</div>`:''}</div><div class="item-amt">${v?`<span class="amt">${money(v)}</span><span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span>`:''}</div><div class="item-act item-acts"><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}" aria-label="Status">${QSTATUS.map(s=>`<option${s===q.status?' selected':''}>${s}</option>`).join('')}</select>${visitBtn}<button type="button" class="btn sm${visitDue(q)?' ghost':''}" id="qp-${q.id}" data-act="priceQuote" data-id="${q.id}">${linked?'Open pricing':'Price it'}</button>${xqBtn}${v?`<button type="button" class="btn sm ghost" data-act="emailQuote" data-id="${q.id}">Email me</button>`:''}<button type="button" class="btn sm ghost" data-act="quoteToReminder" data-id="${q.id}">Make a reminder</button><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div>${xqPicker}</li>`;
+    return `<li class="item${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}"><div class="item-main"><strong>${esc(q.client)}</strong> · ${esc(q.job)}<div class="sub">${esc(q.workType||'')}${q.site?(q.workType?' · ':'')+esc(q.site)+mapLink(q.site):''}</div><div class="sub">${contact?contact+' · ':''}${esc(q.source||'Enquiry')} ${fmtD(q.received)}</div>${q.notes?`<div class="sub">${esc(q.notes)}</div>`:''}${q.visitDate&&q.visitNotes?`<div class="sub">Visit: ${esc(q.visitNotes)}</div>`:''}${q.meetNotes?`<div class="meetnotes"><b>Meeting notes</b>${esc(q.meetNotes)}</div>`:''}${q.docs&&q.docs.length?`<div class="sub">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}${tags?`<div class="tags">${tags}</div>`:''}</div><div class="item-amt">${v?`<span class="amt">${money(v)}</span><span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span>`:''}</div><div class="item-act item-acts"><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}" aria-label="Status">${QSTATUS.map(s=>`<option${s===q.status?' selected':''}>${s}</option>`).join('')}</select>${visitBtn}<button type="button" class="btn sm${visitDue(q)?' ghost':''}" id="qp-${q.id}" data-act="priceQuote" data-id="${q.id}">${linked?'Open pricing':'Price it'}</button>${xqBtn}${v?`<button type="button" class="btn sm ghost" data-act="emailQuote" data-id="${q.id}">Email me</button>`:''}<button type="button" class="btn sm ghost" data-act="quoteToReminder" data-id="${q.id}">Make a reminder</button><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit</button><label class="btn sm ghost filebtn" title="Attach a PDF, photo or .eml email — drop an email here to fill the blanks">Attach<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${del(key)}</div>${xqPicker}</li>`;
   };
   // Bands: new/unpriced → out on tender (has a figure) → decided. "Out on tender" carries its total
   // and ALSO lists direct tenders — projects priced straight on the Projects tab (like Nylo) that
@@ -1640,7 +1640,8 @@ const actions={
     const [kind,a,b]=d.key.split('/');ui.confirm=null;
     if(kind==='line'){const p=S.projects[a];if(p)write('projects',a,'update',{lines:(p.lines||[]).filter(l=>l.id!==b)});return;}
     if(kind==='vline'){const p=S.projects[a];if(p)write('projects',a,'update',{variations:(p.variations||[]).filter(l=>l.id!==b)});return;}
-    if(kind==='doc'){removeDoc(a,b);return;}
+    if(kind==='doc'){removeDoc('projects',a,b);return;}
+    if(kind==='qdoc'){removeDoc('quotes',a,b);return;}
     if(kind==='app'){const p=S.projects[a];if(p)write('projects',a,'update',{apps:(p.apps||[]).filter(x=>x.id!==b)});return;}
     if(kind==='projects'){
       const p=S.projects[a];
@@ -1648,6 +1649,7 @@ const actions={
       list('quotes').filter(q=>q.projectId===a).forEach(q=>write('quotes',q.id,'update',{projectId:''}));
       ui.project=null;
     }
+    if(kind==='quotes'){const q=S.quotes[a];if(q&&assets)(q.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));}
     write(kind,a,'delete');toast('Deleted');
   },
   qfilter(d){ui.quoteFilter=d.v;},
@@ -1778,6 +1780,8 @@ const changes={
   emp(d,v){write('employees',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
   empActive(d,v,el){write('employees',d.id,'update',{active:el.checked});},
   upload(d,v,el){const files=[...el.files];el.value='';uploadDocs(d.id,files,{readPO:true});},
+  emlNew(d,v,el){const f=(el.files||[])[0];el.value='';if(f)importEmailNew(f);},
+  enqFiles(d,v,el){const files=[...el.files];el.value='';if(files.length)enqDropFiles(d.id,files);},
   tenderFile(d,v,el){const f=(el.files||[])[0];el.value='';if(f)scanTenderFile(d.id,f);},
   boqFile(d,v,el){const f=(el.files||[])[0];el.value='';if(f)scanBoqFile(d.id,f);},
   importRates(d,v,el){const f=(el.files||[])[0];el.value='';if(f)importRates(f);},
@@ -1996,26 +2000,28 @@ function invBody(f,edit){
   if(edit){b.sent=f.sent||'';b.paid=f.paid||'';}else{b.sent='';b.paid='';b.created=todayISO();}
   return b;
 }
-async function uploadDocs(pid,files,opts){
-  if(!assets||!files.length)return;
+function uploadDocs(pid,files,opts){return uploadDocsTo('projects',pid,files,opts);}
+async function uploadDocsTo(col,recId,files,opts){
+  if(!assets||!files.length)return 0;
   ui.busy='upload';schedule();let ok=0;
   for(const file of files){
+    const isEml=/\.eml$/i.test(file.name)||file.type==='message/rfc822';
     const isPdf=/\.pdf$/i.test(file.name)||file.type==='application/pdf';
-    if(isPdf&&opts&&opts.readPO)readPurchaseOrder(pid,file);
-    const type=isPdf?'application/pdf':file.type;
-    if(!isPdf&&type!=='image/png'&&type!=='image/jpeg'){toast(file.name+' was skipped. Only PDF, PNG and JPG files can be attached.');continue;}
+    if(isPdf&&opts&&opts.readPO&&col==='projects')readPurchaseOrder(recId,file);
+    const type=isEml?'message/rfc822':isPdf?'application/pdf':file.type;
+    if(!isEml&&!isPdf&&type!=='image/png'&&type!=='image/jpeg'){toast(file.name+' was skipped. Only PDF, PNG, JPG and email (.eml) files can be attached.');continue;}
     const put=()=>assets.upload(file,{type});
     try{
       let res;
       try{res=await put();}catch(e){if(e&&e.code==='store_unavailable'){await new Promise(r=>setTimeout(r,900));res=await put();}else throw e;}
-      const p=S.projects[pid];if(!p)break;
-      await write('projects',pid,'update',{docs:(p.docs||[]).concat([{id:res.id,name:file.name,size:res.sizeBytes,added:todayISO()}])});ok++;
+      const rec=(col==='quotes'?S.quotes:S.projects)[recId];if(!rec)break;
+      await write(col,recId,'update',{docs:(rec.docs||[]).concat([{id:res.id,name:file.name,size:res.sizeBytes,added:todayISO()}])});ok++;
     }catch(e){
       const c=e&&e.code;
       toast(c==='upload_failed'?'Couldn\u2019t attach '+file.name+': '+((e&&e.message)||'upload refused')+'. Send Claude this message.':c==='too_large'?file.name+' is over the 20 MB limit.':c==='quota_or_state'?'Document storage for this page is full.':c==='rate_limited'?'Too many uploads at once. Wait a moment and try again.':c==='not_granted'||c==='capability_disabled'?'This view cannot add documents.':'Could not upload '+file.name+'. Try again.');
     }
   }
-  ui.busy='';if(ok)toast(ok+' document'+(ok===1?'':'s')+' attached');schedule();
+  ui.busy='';if(ok)toast(ok+' document'+(ok===1?'':'s')+' attached');schedule();return ok;
 }
 
 /* ---------- read a purchase order PDF and fill the project ----------
@@ -2109,11 +2115,122 @@ async function readPurchaseOrder(pid,file){
   await write('projects',pid,'update',patch);schedule();
   toastAction('Read PO '+(f.po||'')+' — updated: '+filled.join(', ')+'.','Undo',()=>{write('projects',pid,'update',before);toast('Undone — PO details removed');schedule();});
 }
-async function removeDoc(pid,aid){
-  const p=S.projects[pid];if(!p)return;
-  await write('projects',pid,'update',{docs:(p.docs||[]).filter(x=>x.id!==aid)});
+async function removeDoc(col,recId,aid){
+  const rec=(col==='quotes'?S.quotes:S.projects)[recId];if(!rec)return;
+  await write(col,recId,'update',{docs:(rec.docs||[]).filter(x=>x.id!==aid)});
   if(assets)assets.delete(aid).catch(()=>{});
   toast('Document removed');
+}
+/* ---------- read an email (.eml) and turn it into an enquiry ----------
+   Runs entirely in the browser — the file never leaves the app. Pulls the sender,
+   subject, date and body out of the raw email, then guesses the enquiry fields:
+   client from the sender's email domain, phone from the signature, and the
+   tender-return / "return by" date as the quote-due deadline. The original .eml
+   is kept as an attachment on the enquiry. */
+function emlDecodeWord(enc,txt){try{if(enc.toUpperCase()==='B')return decodeURIComponent(escape(atob(txt.replace(/\s+/g,''))));const q=txt.replace(/_/g,' ').replace(/=([0-9A-Fa-f]{2})/g,(_,h)=>String.fromCharCode(parseInt(h,16)));return decodeURIComponent(escape(q));}catch(e){return txt;}}
+function emlMime(s){return String(s||'').replace(/\?=\s+=\?/g,'?==?').replace(/=\?([^?]+)\?([bBqQ])\?([^?]*)\?=/g,(_,cs,enc,txt)=>emlDecodeWord(enc,txt));}
+function emlQP(s){const b=String(s||'').replace(/=\r?\n/g,'').replace(/=([0-9A-Fa-f]{2})/g,(_,h)=>String.fromCharCode(parseInt(h,16)));try{return decodeURIComponent(escape(b));}catch(e){return b;}}
+function emlB64(s){try{return decodeURIComponent(escape(atob(String(s||'').replace(/\s+/g,''))));}catch(e){try{return atob(String(s||'').replace(/\s+/g,''));}catch(_){return '';}}}
+function emlStripHtml(h){return String(h||'')
+  .replace(/<style[\s\S]*?<\/style>/gi,' ').replace(/<script[\s\S]*?<\/script>/gi,' ')
+  .replace(/<br\s*\/?>/gi,'\n').replace(/<\/(p|div|tr|li|h[1-6]|table)>/gi,'\n').replace(/<[^>]+>/g,' ')
+  .replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&#0?39;|&apos;/gi,"'").replace(/&quot;/gi,'"')
+  .replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();}
+function parseEml(raw){
+  raw=String(raw||'').replace(/\r\n/g,'\n');
+  let sep=raw.indexOf('\n\n');if(sep<0)sep=raw.length;
+  const H={};raw.slice(0,sep).replace(/\n[ \t]+/g,' ').split('\n').forEach(l=>{const m=l.match(/^([A-Za-z\-]+):\s*(.*)$/);if(m&&!(m[1].toLowerCase() in H))H[m[1].toLowerCase()]=m[2];});
+  let body=raw.slice(sep+2);const ctype=H['content-type']||'';let text='';
+  const bm=ctype.match(/boundary="?([^";]+)"?/i);
+  if(/multipart/i.test(ctype)&&bm){
+    let plain='',html='';
+    body.split('--'+bm[1]).forEach(pt=>{
+      const ps=pt.indexOf('\n\n');if(ps<0)return;
+      const ph=pt.slice(0,ps).replace(/\n[ \t]+/g,' ');
+      const pct=(ph.match(/content-type:\s*([^;\n]+)/i)||[])[1]||'',penc=((ph.match(/content-transfer-encoding:\s*([^\s;\n]+)/i)||[])[1]||'').toLowerCase();
+      let pb=pt.slice(ps+2);
+      if(penc==='base64')pb=emlB64(pb);else if(penc==='quoted-printable')pb=emlQP(pb);
+      if(/text\/plain/i.test(pct)&&!plain)plain=pb;else if(/text\/html/i.test(pct)&&!html)html=pb;
+    });
+    text=plain.trim()||emlStripHtml(html);
+  }else{
+    const enc=(H['content-transfer-encoding']||'').toLowerCase();
+    if(enc==='base64')body=emlB64(body);else if(enc==='quoted-printable')body=emlQP(body);
+    text=/text\/html/i.test(ctype)?emlStripHtml(body):body;
+  }
+  const from=emlMime(H['from']||'');
+  const fm=from.match(/"?([^"<]*?)"?\s*<([^>]+)>/)||from.match(/([^<\s]+@[^>\s]+)/);
+  let fromName='',fromEmail='';
+  if(fm){if(fm.length===3){fromName=(fm[1]||'').trim().replace(/^'|'$/g,'');fromEmail=(fm[2]||'').trim();}else fromEmail=(fm[1]||'').trim();}
+  return {fromName,fromEmail,subject:emlMime(H['subject']||'').trim(),date:H['date']||'',body:text.replace(/\n{3,}/g,'\n\n').trim()};
+}
+const GENERIC_MAIL={gmail:1,googlemail:1,outlook:1,hotmail:1,live:1,yahoo:1,ymail:1,icloud:1,me:1,mac:1,aol:1,btinternet:1,btconnect:1,sky:1,talktalk:1,virginmedia:1,msn:1,protonmail:1,proton:1,gmx:1,mail:1,ntlworld:1,blueyonder:1,fastmail:1,zoho:1,qq:1};
+function companyFromEmail(email,name){
+  const dom=(String(email||'').split('@')[1]||'').toLowerCase(),label=dom.split('.')[0]||'';
+  if(!label||GENERIC_MAIL[label])return (name||'').trim();
+  return label.replace(/[-_]+/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
+}
+function dayMonthToISO(s,ref){
+  const iso=toISODate(s);if(iso)return iso;
+  const M={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+  const m=String(s||'').match(/(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?([A-Za-z]{3,})/);
+  if(m&&M[m[2].slice(0,3).toLowerCase()]){
+    const day=+m[1],mon=M[m[2].slice(0,3).toLowerCase()];
+    const base=ref&&/^\d{4}-\d\d-\d\d/.test(ref)?new Date(ref+'T00:00:00'):new Date();
+    let y=base.getFullYear(),cand=new Date(y,mon-1,day);
+    if(cand<base){y++;}
+    return y+'-'+pad(mon)+'-'+pad(day);
+  }
+  return '';
+}
+function enqFromEmail(e){
+  const body=e.body||'',out={};
+  out.email=e.fromEmail||'';
+  out.client=companyFromEmail(e.fromEmail,e.fromName)||e.fromName||'';
+  const t=Date.parse(e.date);out.received=isFinite(t)?new Date(t).toISOString().slice(0,10):'';
+  const subj=e.subject.replace(/^\s*(re|fwd?|fw)\s*:\s*/i,'').trim();
+  out.job=subj;
+  const par=subj.match(/\(([^)]{3,60})\)\s*$/);
+  if(par&&/work|ground|drain|civil|build|concret|found|dig|demol|excavat|pav|road|kerb|landscap|\brc\b|slab/i.test(par[1]))out.workType=par[1].trim();
+  const ph=(body.match(/(?:\+?44\s?\(?0?\)?\s?|0)(?:7\d{3}|\d{2,4})[\s-]?\d{3}[\s-]?\d{2,4}/)||[])[0];
+  if(ph&&ph.replace(/\D/g,'').length>=10)out.phone=ph.replace(/\s{2,}/g,' ').trim();
+  const pcLine=(body.split('\n').map(l=>l.trim()).find(l=>UK_PC.test(l)&&l.length<90&&!/@/.test(l)&&!OUR_NAME.test(l))||'');
+  if(pcLine)out.site=pcLine.replace(/^(?:site|delivery\s*address|address|location|property|works\s*address)\s*:?\s*/i,'').replace(/\s{2,}/g,' ').trim();
+  const lines=body.split('\n');
+  for(let i=0;i<lines.length&&!out.due;i++){
+    if(/tender\s*return|return\s*date|returns?\s*(?:by|due)|to\s*be\s*returned|quotes?\s*(?:back|due|returned|in)\b|deadline|closing\s*date|due\s*(?:back|by|date)/i.test(lines[i])){
+      for(let k=i;k<=i+1&&k<lines.length;k++){const iso=dayMonthToISO(lines[k],out.received);if(iso){out.due=iso;break;}}
+    }
+  }
+  let n=body.replace(/\n{3,}/g,'\n\n').trim();if(n.length>900)n=n.slice(0,900).trim()+'\u2026';
+  out.notes=n;
+  return out;
+}
+function enqDropFiles(qid,files){
+  files.forEach(f=>{if(/\.eml$/i.test(f.name)||f.type==='message/rfc822')importEmailExisting(qid,f);else uploadDocsTo('quotes',qid,[f],{});});
+}
+async function importEmailNew(file){
+  let raw;try{raw=await file.text();}catch(e){toast('Could not read that email file.');return;}
+  const x=enqFromEmail(parseEml(raw));
+  if(!x.email&&!x.job){toast('That didn\u2019t look like an email. In Mail, drag the message to your desktop first to make a .eml file, then add that.');return;}
+  const id=uid();
+  await write('quotes',id,'set',{client:x.client||'',phone:x.phone||'',email:x.email||'',source:'Email',workType:x.workType||'',job:x.job||'',site:x.site||'',received:x.received||todayISO(),due:x.due||'',value:0,notes:x.notes||'',status:'New',projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO(),docs:[]});
+  uploadDocsTo('quotes',id,[file],{});
+  toastAction('Enquiry logged from email — '+(x.client||x.email||'new enquiry')+(x.due?' \u00b7 quote due '+fmtD(x.due):'')+'.','Undo',()=>{const q=S.quotes[id];if(q&&assets)(q.docs||[]).forEach(d=>assets.delete(d.id).catch(()=>{}));write('quotes',id,'delete');toast('Removed');schedule();});
+  schedule();
+}
+async function importEmailExisting(qid,file){
+  const q=S.quotes[qid];if(!q)return;
+  let raw;try{raw=await file.text();}catch(e){uploadDocsTo('quotes',qid,[file],{});return;}
+  const x=enqFromEmail(parseEml(raw));
+  const blank=v=>v==null||String(v).trim()==='';
+  const patch={},filled=[];
+  const put=(k,v,label)=>{if(v&&blank(q[k])){patch[k]=v;filled.push(label);}};
+  put('email',x.email,'email');put('phone',x.phone,'phone');put('client',x.client,'client');put('site',x.site,'site');put('due',x.due,'quote due');put('workType',x.workType,'type of work');put('notes',x.notes,'notes');
+  if(Object.keys(patch).length)await write('quotes',qid,'update',patch);
+  await uploadDocsTo('quotes',qid,[file],{});
+  schedule();
+  if(filled.length)toast('Email attached — filled in '+filled.join(', ')+'.');
 }
 /* --- read the £ figures out of an accepted-tender PDF, and file it too --- */
 let pdfLib=null;
@@ -3917,6 +4034,12 @@ view.addEventListener('drop',e=>{const z=e.target.closest('[data-dropdocs]');if(
 view.addEventListener('dragover',e=>{const z=e.target.closest('[data-dropboq]');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='copy';z.classList.add('dragover');});
 view.addEventListener('dragleave',e=>{const z=e.target.closest('[data-dropboq]');if(z&&!z.contains(e.relatedTarget))z.classList.remove('dragover');});
 view.addEventListener('drop',e=>{const z=e.target.closest('[data-dropboq]');if(!z)return;e.preventDefault();z.classList.remove('dragover');const f=(e.dataTransfer.files||[])[0];if(f)scanBoqFile(z.dataset.dropboq,f);});
+view.addEventListener('dragover',e=>{const z=e.target.closest('[data-dropenq]');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='copy';z.classList.add('dragover');});
+view.addEventListener('dragleave',e=>{const z=e.target.closest('[data-dropenq]');if(z&&!z.contains(e.relatedTarget))z.classList.remove('dragover');});
+view.addEventListener('drop',e=>{const z=e.target.closest('[data-dropenq]');if(!z)return;e.preventDefault();z.classList.remove('dragover');const files=[...(e.dataTransfer.files||[])];if(files.length)enqDropFiles(z.dataset.dropenq,files);});
+view.addEventListener('dragover',e=>{const z=e.target.closest('[data-dropenqnew]');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='copy';z.classList.add('dragover');});
+view.addEventListener('dragleave',e=>{const z=e.target.closest('[data-dropenqnew]');if(z&&!z.contains(e.relatedTarget))z.classList.remove('dragover');});
+view.addEventListener('drop',e=>{const z=e.target.closest('[data-dropenqnew]');if(!z)return;e.preventDefault();z.classList.remove('dragover');const files=[...(e.dataTransfer.files||[])].filter(f=>/\.eml$/i.test(f.name)||f.type==='message/rfc822');files.forEach(f=>importEmailNew(f));});
 
 /* ---------- Schedule: drag a job bar across the days to set how long it runs ----------
    Start stays pinned and you drag the end; drag before the start to pull the start earlier.
