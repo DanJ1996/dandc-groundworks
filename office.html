@@ -79,6 +79,9 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .stat .k{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .stat .v{font:600 1.55rem/1.2 var(--display)}
 .stat.bad .v{color:var(--bad)}
+.dn-item .item-main{width:100%}
+.dn-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.dn-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .dn-move{align-items:end;margin-top:8px}
 .dn-move .f{flex:1 1 170px}
 .wktag{align-self:center;white-space:nowrap}
@@ -690,6 +693,11 @@ const cdEnd=c=>(c.to&&c.to>=c.from)?c.to:c.from;
 const cdWhen=(c,today)=>{const d=dayDiff(c.from,today);if(d<=0&&cdEnd(c)>=today)return 'On now';if(d===0)return 'Today';if(d===1)return 'Tomorrow';return d>0?'In '+d+' days':'';};
 /* One company date as a card: date block on the left (weekday / day / month), then the type,
    title, the full span in words, time/place/note, and any buttons — same layout for every kind. */
+/* Day notes: a day can hold several notes. Stored as {date, items:[{id,text,created}], text}; the
+   joined `text` is kept for anything that reads one string. Older days with just `text` read as a
+   single note. */
+const dayNoteItems=day=>{const d=S.daynotes[day];if(!d)return [];if(Array.isArray(d.items))return d.items.filter(x=>x&&String(x.text||'').trim());const t=String(d.text||'').trim();return t?[{id:'n0',text:t,created:d.updated||0}]:[];};
+const saveDayNotes=(day,items)=>{items=items.filter(x=>String(x.text||'').trim());if(!items.length){if(S.daynotes[day])write('daynotes',day,'delete');return;}write('daynotes',day,'set',{date:day,items,text:items.map(x=>x.text.trim()).join('\n\n'),updated:Date.now()});};
 const cdFull=d=>DOW[(parse(d).getUTCDay()+6)%7]+' '+parse(d).getUTCDate()+' '+MON[parse(d).getUTCMonth()];
 const cdCard=(c,today,acts)=>{const k=cdKind(c.kind),e=cdEnd(c),n=dayDiff(e,c.from)+1,w=cdWhen(c,today),t=cdTime(c),f=parse(c.from);
   const span=n>1?`${cdFull(c.from)} → ${cdFull(e)} · ${n} days`:cdFull(c.from);
@@ -886,8 +894,8 @@ views.schedule=()=>{
   const dayDues=days.map(d=>list('quotes').filter(q=>q.due===d.day&&needsPrice(q)));
   const dueRow=dayDues.some(a=>a.length)?`<tr><th class="tcol">Quotes due</th>${days.map((d,i)=>`<td class="jcell ${d.we?'we':''}${d.isT?' today':''}" data-sday="${d.day}">${dayDues[i].map(q=>`<div class="vmark" data-qid="${esc(q.id)}" style="--c:var(--warn)">${esc(q.client||'')}</div>`).join('')}</td>`).join('')}</tr>`:'';
   // Free-text day notes — a coloured marker on each day that has one; tap to open that day.
-  const dayNotes=days.map(d=>String((S.daynotes[d.day]||{}).text||'').trim());
-  const notesRow=dayNotes.some(t=>t)?`<tr><th class="tcol">Notes</th>${days.map((d,i)=>`<td class="jcell ${d.we?'we':''}${d.isT?' today':''}" data-sday="${d.day}">${dayNotes[i]?`<button type="button" class="vmark note" data-act="schedDay" data-day="${d.day}" style="--c:var(--note)" title="${esc(dayNotes[i])}">${esc(dayNotes[i].length>44?dayNotes[i].slice(0,44)+'…':dayNotes[i])}</button>`:''}</td>`).join('')}</tr>`:'';
+  const dayNotes=days.map(d=>dayNoteItems(d.day));
+  const notesRow=dayNotes.some(a=>a.length)?`<tr><th class="tcol">Notes</th>${days.map((d,i)=>`<td class="jcell vcell ${d.we?'we':''}${d.isT?' today':''}" data-sday="${d.day}">${dayNotes[i].map(n=>{const t=n.text.trim();return `<button type="button" class="vmark note" data-act="schedDay" data-day="${d.day}" style="--c:var(--note)" title="${esc(t)}">${esc(t.length>44?t.slice(0,44)+'…':t)}</button>`;}).join('')}</td>`).join('')}</tr>`:'';
   // Approved holidays — everyone off on a SINGLE "Off" row. Each day lists whoever's off that
   // day as a chip, so two people off at once sit on the same line (not a row each).
   const hols=list('holidays').filter(h=>h.status==='approved'&&h.from&&h.to&&h.to>=wk&&h.from<=wkEnd).sort((a,b)=>String(a.from).localeCompare(String(b.from)));
@@ -959,8 +967,13 @@ views.schedule=()=>{
         (q.visitDone?'':`<button type="button" class="btn sm" data-act="visitDone" data-id="${q.id}" data-vkind="${q.vkind}">Meeting done</button>`)+(ui.edit==='vnote/'+q.vkind+'/'+q.id?'':`<button type="button" class="btn sm ghost" data-act="vnoteEditOpen" data-key="vnote/${q.vkind}/${q.id}">${q.meetNotes?'Edit notes':'Add notes'}</button>`+(q.meetNotes?`<button type="button" class="btn sm ghost" data-act="vnoteCopy" data-id="${esc(q.id)}" data-vkind="${q.vkind}">Copy</button>`:'')))))+
       sec('Quotes due',dDue.map(q=>li('--warn',`<strong>${esc(q.client||'Quote')}</strong>${q.job?' · '+esc(q.job):''}`,[contact(q.phone,q.site)])))+
       sec("Who's off",dOff.map(h=>li('--muted',`<strong>${esc(h.name||'Crew')}</strong>`,[holSpan(h)+((h.time&&h.from===h.to)?' · part day '+esc(h.time):'')+(h.reason?' · '+esc(h.reason):'')])));
-    const dNote=(S.daynotes[sd]||{}).text||'';
-    const noteSec=`<div class="sdsec">Notes for this day</div><form class="panel-b form" data-form="dayNote">${area('dayNote','text','Jot anything — reminders, who to call, access codes, deliveries…',dNote)}<div class="go"><button class="btn">${dNote?'Save note':'Add note'}</button>${dNote?`<button type="button" class="btn ghost" data-act="dayNoteDel" data-day="${sd}">Remove</button>`:''}</div>${dNote?`<div class="go dn-move"><label class="f"><span>Wrong day? Move this note to</span><input type="date" id="dn-move" value="${esc(sd)}"></label><button type="button" class="btn ghost" data-act="dayNoteMove" data-day="${sd}">Move note</button></div>`:''}</form>`;
+    const dNotes=dayNoteItems(sd);
+    const noteLi=n=>ui.edit==='dn/'+n.id
+      ?`<li class="item editing dn-item"><form class="form" data-form="dnEdit" style="width:100%">${area('dnEdit','text','Edit note',n.text)}<div class="go"><button class="btn sm">Save</button><button type="button" class="btn sm ghost" data-act="cancel">Cancel</button></div></form></li>`
+      :ui.dnMove===n.id
+      ?`<li class="item dn-item"><div class="item-main"><div class="dn-text">${esc(n.text)}</div><div class="go dn-move"><label class="f"><span>Move this note to</span><input type="date" id="dn-move-${esc(n.id)}" value="${esc(sd)}"></label><button type="button" class="btn sm" data-act="dayNoteMove" data-day="${sd}" data-id="${esc(n.id)}">Move</button><button type="button" class="btn sm ghost" data-act="dnMoveAsk" data-id="">Cancel</button></div></div></li>`
+      :`<li class="item dn-item"><div class="item-main"><div class="dn-text">${esc(n.text)}</div><div class="dn-acts"><button type="button" class="btn sm ghost" data-act="edit" data-key="dn/${esc(n.id)}">Edit</button><button type="button" class="btn sm ghost" data-act="dnMoveAsk" data-id="${esc(n.id)}">Move</button>${ui.confirm==='dn/'+n.id?`<button type="button" class="btn sm danger" data-act="dayNoteDel" data-day="${sd}" data-id="${esc(n.id)}">Delete</button><button type="button" class="btn sm ghost" data-act="cancel">Keep</button>`:`<button type="button" class="btn sm ghost" data-act="ask" data-key="dn/${esc(n.id)}">Delete</button>`}</div></div></li>`;
+    const noteSec=`<div class="sdsec">Notes for this day${dNotes.length?' <span class="sub">'+dNotes.length+'</span>':''}</div>${dNotes.length?`<ul class="items dn-list">${dNotes.map(noteLi).join('')}</ul>`:''}<form class="panel-b form" data-form="dayNote">${area('dayNote','text',dNotes.length?'Add another note':'Jot anything — reminders, who to call, access codes, deliveries…','')}<div class="go"><button class="btn">Add note</button></div></form>`;
     const retJobs=list('projects').filter(p=>p.status!=='Complete'&&!(p.startDate&&p.startDate<=sd&&((p.endDate&&p.endDate>=p.startDate)?p.endDate:p.startDate)>=sd)).sort(byName);
     const retPick=retJobs.length?`<div class="panel-b form"><label class="f wide"><span>Put an existing job on this day <span class="sub">— one you're going back to</span></span><select id="ret-${sd}" aria-label="Pick an existing job to put on this day"><option value="">Pick a job you're returning to…</option>${retJobs.map(p=>`<option value="${esc(p.id)}">${esc(p.name||'Job')}${p.client?' — '+esc(p.client):''}</option>`).join('')}</select></label><div class="go"><button type="button" class="btn sm" data-act="placeJobOnDay" data-day="${sd}">Put on this day</button></div></div>`:'';
     const addG=ui.addGang&&gangOf(ui.addGang)?ui.addGang:'';
@@ -977,8 +990,7 @@ views.schedule=()=>{
     schedVisits.filter(q=>q.visitDate===d.day).sort((a,b)=>String(a.visitTime||'').localeCompare(String(b.visitTime||''))).forEach(q=>L('--info',(q.visitTime?esc(q.visitTime)+' · ':'')+esc(q.client||'Visit'),['Site visit'+(q.visitBy?' · '+esc(q.visitBy):''),q.site?esc(q.site):'',q.visitDone?'Done':''].filter(Boolean).join(' · '),q.meetNotes?'<span class="tnote sdl-note">Notes</span>':''));
     list('quotes').filter(q=>q.due===d.day&&needsPrice(q)).forEach(q=>L('--warn',esc(q.client||'Quote'),'Quote due'));
     list('holidays').filter(h=>h.status==='approved'&&h.from&&h.to&&h.from<=d.day&&h.to>=d.day).forEach(h=>L('--muted',esc((h.name||'Crew')+' off'),h.time&&h.from===h.to?'from '+esc(h.time):''));
-    const note=String((S.daynotes[d.day]||{}).text||'').trim();
-    if(note)L('--note',esc(note.length>90?note.slice(0,90)+'…':note),'Note');
+    dayNoteItems(d.day).forEach(n=>{const t=n.text.trim();L('--note',esc(t.length>90?t.slice(0,90)+'…':t),'Note');});
     const f=parse(d.day);
     return `<li><button type="button" class="sdcard${d.isT?' today':''}${d.we?' we':''}${ui.schedDay===d.day?' picked':''}${it.length?'':' empty'}" data-act="schedDay" data-day="${d.day}"><div class="cd-date"><span class="cd-dow">${DOW[d.i]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="sd-body">${d.isT?'<span class="sd-today">Today</span>':''}${it.length?it.join(''):'<span class="sd-none">Nothing booked</span>'}</div><span class="sd-chev">›</span></button></li>`;}).join('');
   // A tappable "+" on every day → opens that day so you can PICK an existing job or start a new
@@ -1634,11 +1646,13 @@ const actions={
     const text=[[e.title,e.client].filter(x=>x&&x!=='—').join(' · '),e.site,'',e.notes].filter((x,i)=>x||i===2).join('\n').replace(/^\n+/,'');
     const ok=()=>toast('Copied — paste it into a message');
     if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(ok).catch(()=>dwClipFallback(text,ok));else dwClipFallback(text,ok);},
-  dayNoteMove(d){const el=document.getElementById('dn-move');const to=el&&el.value;const from=d.day;const n=S.daynotes[from];if(!n||!to)return;if(to===from){toast('Pick a different day');return;}
-    const text=String(n.text||'').trim();const had=String((S.daynotes[to]||{}).text||'').trim();
-    write('daynotes',to,'set',{date:to,text:had?had+'\n'+text:text,updated:Date.now()});write('daynotes',from,'delete');delete ui.drafts.dayNote;
+  dnMoveAsk(d){ui.dnMove=d.id||null;ui.edit=null;ui.confirm=null;},
+  // Move ONE note to another day (added after any notes already there).
+  dayNoteMove(d){const el=document.getElementById('dn-move-'+d.id);const to=el&&el.value;const from=d.day;if(!to)return;if(to===from){toast('Pick a different day');return;}
+    const items=dayNoteItems(from),n=items.find(x=>x.id===d.id);if(!n)return;
+    saveDayNotes(to,dayNoteItems(to).concat([{...n,id:uid()}]));saveDayNotes(from,items.filter(x=>x.id!==d.id));ui.dnMove=null;
     ui.schedDay=to;ui.schedWeek=mondayOf(to);ui.focusNext='sd-close';toast('Note moved to '+fmtD(to));},
-  dayNoteDel(d){if(d.day&&S.daynotes[d.day])write('daynotes',d.day,'delete');delete ui.drafts.dayNote;toast('Note removed');},
+  dayNoteDel(d){if(!d.day)return;ui.confirm=null;saveDayNotes(d.day,dayNoteItems(d.day).filter(x=>x.id!==d.id));toast('Note deleted');},
   ovSec(d){ui.ovOpen[d.k]=!ui.ovOpen[d.k];},
   tsGrid(){ui.tsGridOpen=!ui.tsGridOpen;},
   newDW(d){openDW({mode:d.mode||'dayworks',jobid:d.jobid,project:d.job});},
@@ -1683,8 +1697,8 @@ const actions={
   tsDel(d){const rows=rowsOf(ui.week,d.e);rows.splice(+d.r,1);saveSheet(ui.week,d.e,rows);},
   ask(d){ui.confirm=d.key;ui.focusNext='cf-'+d.key;},
   cdClearTime(d){if(!S.company_dates[d.id])return;write('company_dates',d.id,'update',{time:''});ui.edit=null;delete ui.drafts.cdEdit;toast('Time removed');},
-  cancel(){ui.confirm=null;ui.edit=null;delete ui.drafts.cdEdit;delete ui.drafts.vnoteEdit;delete ui.drafts.evnote;ui.moveDW=null;ui.dwEdit=null;delete ui.drafts.quoteEdit;delete ui.drafts.invoiceEdit;delete ui.drafts.visit;delete ui.drafts.remEdit;delete ui.drafts.eventEdit;},
-  edit(d){ui.edit=d.key;ui.confirm=null;delete ui.drafts.quoteEdit;delete ui.drafts.invoiceEdit;delete ui.drafts.visit;if(d.key.indexOf('visit/')===0)ui.focusNext='visit-visitDate';if(d.key.indexOf('rem/')===0){delete ui.drafts.remEdit;ui.focusNext='remEdit-text';}if(d.key.indexOf('ev/')===0){delete ui.drafts.eventEdit;ui.focusNext='eventEdit-title';}},
+  cancel(){ui.confirm=null;ui.edit=null;ui.dnMove=null;delete ui.drafts.dnEdit;delete ui.drafts.cdEdit;delete ui.drafts.vnoteEdit;delete ui.drafts.evnote;ui.moveDW=null;ui.dwEdit=null;delete ui.drafts.quoteEdit;delete ui.drafts.invoiceEdit;delete ui.drafts.visit;delete ui.drafts.remEdit;delete ui.drafts.eventEdit;},
+  edit(d){ui.edit=d.key;ui.confirm=null;ui.dnMove=null;delete ui.drafts.dnEdit;delete ui.drafts.quoteEdit;delete ui.drafts.invoiceEdit;delete ui.drafts.visit;if(d.key.indexOf('visit/')===0)ui.focusNext='visit-visitDate';if(d.key.indexOf('rem/')===0){delete ui.drafts.remEdit;ui.focusNext='remEdit-text';}if(d.key.indexOf('ev/')===0){delete ui.drafts.eventEdit;ui.focusNext='eventEdit-title';}},
   // Open the existing job a diary meeting is linked to.
   evOpenJob(d){if(!S.projects[d.id]){toast('That job has been removed');return;}ui.tab='projects';ui.project=d.id;ui.projectFrom='schedule';window.scrollTo(0,0);},
   // Jump from a job card to that meeting's week on the schedule, with its day open.
@@ -1949,7 +1963,10 @@ function remCheck(){
 setInterval(()=>{try{remCheck();}catch(e){}},30000);
 function addReminder(owner,f){const t=(f.text||'').trim();if(!t)return false;const when=f.when||'';write('reminders',uid(),'set',{owner,text:t,when,done:false,created:Date.now()});if(when)askNotify();ui.focusNext='reminder'+(owner==='dan'?'Dan':'Chris')+'-text';return true;}
 const forms={
-  dayNote(f){const d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();if(text)write('daynotes',d,'set',{date:d,text,updated:Date.now()});else if(S.daynotes[d])write('daynotes',d,'delete');toast(text?'Note saved for '+fmtD(d):'Note cleared');return true;},
+  dayNote(f){const d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();if(!text){toast('Type a note first');return false;}
+    saveDayNotes(d,dayNoteItems(d).concat([{id:uid(),text,created:Date.now()}]));ui.focusNext='dayNote-text';toast('Note added to '+fmtD(d));return true;},
+  dnEdit(f){if(!ui.edit||ui.edit.indexOf('dn/')!==0)return true;const id=ui.edit.slice(3),d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();
+    saveDayNotes(d,dayNoteItems(d).map(x=>x.id===id?{...x,text}:x));ui.edit=null;toast(text?'Note saved':'Note deleted');return true;},
   reminderDan(f){return addReminder('dan',f);},
   reminderChris(f){return addReminder('chris',f);},
   event(f){
