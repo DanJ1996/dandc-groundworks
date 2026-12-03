@@ -79,6 +79,11 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .stat .k{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .stat .v{font:600 1.55rem/1.2 var(--display)}
 .stat.bad .v{color:var(--bad)}
+.xlinks{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.xl-row{display:grid;grid-template-columns:1fr 130px;gap:6px}
+.xl-row select,.xl-row input{min-width:0;width:100%}
+.inv-multi summary{cursor:pointer;color:var(--muted);font-size:.86rem;padding:4px 0}
+.inv-multi-b{margin-top:8px}
 .dn-item .item-main{width:100%}
 .dn-text{white-space:pre-wrap;overflow-wrap:anywhere}
 .dn-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
@@ -774,8 +779,8 @@ views.overview=()=>{
   // A job's schedule has run out (end date reached) but nothing's been invoiced against it yet —
   // remind to raise the invoice. Skips pricing stubs (an enquiry still being priced) and clears
   // once any invoice is linked to the project or it's marked Complete.
-  const xeroLinked=pid=>XERO.rows.some(x=>x.project_id===pid);
-  list('projects').filter(p=>{if(p.status==='Complete'||!p.endDate||p.endDate>today)return false;const q=qByProj[p.id];if(q&&q.status!=='Won')return false;return !inv.some(i=>i.projectId===p.id)&&!xeroLinked(p.id);}).forEach(p=>{const d=dayDiff(p.endDate,today);att.push([d,d<-3?'bad':'warn','Invoice due — job finished',`${p.name}${p.client?' · '+p.client:''} · finished ${fmtD(p.endDate)}`,'invoices',null,null,p.client||p.name]);});
+  const xeroLinked=pid=>XERO.rows.some(x=>xHas(x,pid));
+  list('projects').filter(p=>{if(p.status==='Complete'||!p.endDate||p.endDate>today)return false;const q=qByProj[p.id];if(q&&q.status!=='Won')return false;return !inv.some(i=>invHas(i,p.id))&&!xeroLinked(p.id);}).forEach(p=>{const d=dayDiff(p.endDate,today);att.push([d,d<-3?'bad':'warn','Invoice due — job finished',`${p.name}${p.client?' · '+p.client:''} · finished ${fmtD(p.endDate)}`,'invoices',null,null,p.client||p.name]);});
   list('reminders').filter(r=>r.when&&!r.done).forEach(r=>{const d=dayDiff(r.when.slice(0,10),today);if(d<=0)att.push([d,'warn','Reminder · '+(r.owner==='chris'?'Chris':'Dan'),`${r.text} · ${d===0?'today':fmtD(r.when.slice(0,10))} ${r.when.slice(11,16)}`,'reminders']);});
   // Crew holiday requests waiting on a decision — pinned to the top so they're seen first,
   // with Approve / Decline right here (no need to go to the Holidays tab).
@@ -801,9 +806,9 @@ views.overview=()=>{
   // still being priced or merely ready to start. (An enquiry being priced lives as a linked
   // "project" record and belongs in Enquiries; a Won one still needs its status set to Live here.)
   const live=list('projects').filter(p=>{const q=qByProj[p.id];return p.status==='Live'&&(!q||q.status==='Won');}).sort(byName);
-  const invBy={};inv.forEach(i=>{if(i.projectId)invBy[i.projectId]=(invBy[i.projectId]||0)+num(i.net);});
+  const invBy={};inv.forEach(i=>invLinks(i).forEach(l=>{invBy[l.id]=(invBy[l.id]||0)+num(i.net)*invShare(i,l.id);}));
   // Xero invoices linked to a job count toward that job's invoiced total too.
-  XERO.rows.forEach(x=>{if(x.project_id)invBy[x.project_id]=(invBy[x.project_id]||0)+num(x.total);});
+  XERO.rows.forEach(x=>xLinks(x).forEach(l=>{invBy[l.id]=(invBy[l.id]||0)+num(x.total)*xShare(x,l.id);}));
   const ovTot=live.reduce((t,p)=>{const h=hb[p.id]||{h:0,cost:0};t.priced+=num(p.tender)||projTotals(p).total;t.inv+=invBy[p.id]||0;t.cost+=h.cost;t.h+=h.h;return t;},{priced:0,inv:0,cost:0,h:0});
   const projBody=live.length?`<div class="scroll-x" id="sx-ov"><table class="grid" style="min-width:620px"><thead><tr><th>Project</th><th>Stage</th><th class="n">Priced</th><th class="n">Invoiced</th><th class="n">Labour to date</th><th class="n">Hours</th></tr></thead><tbody>${live.map(p=>{const h=hb[p.id]||{h:0,cost:0};return `<tr><td><button type="button" class="link" data-act="openProject" data-id="${p.id}">${esc(p.name)}</button><div class="sub">${esc(p.client||'')}</div></td><td>${pill(projPill(p.status),p.status||'Pricing')}${p.status==='Ready to start'?`<div class="startrow">${p.startDate?pill('good','Starts '+fmtD(p.startDate)):pill('warn','Set start date')}</div>`:''}</td><td class="n">${p.tender?money(num(p.tender)):money(projTotals(p).total)}</td><td class="n">${money(invBy[p.id]||0)}</td><td class="n">${money(h.cost)}</td><td class="n">${hrs(h.h)}</td></tr>`;}).join('')}</tbody><tfoot><tr class="tot"><th>Total</th><td></td><td class="n">${money(ovTot.priced)}</td><td class="n">${money(ovTot.inv)}</td><td class="n">${money(ovTot.cost)}</td><td class="n">${hrs(ovTot.h)}</td></tr></tfoot></table></div><div class="panel-b">${goBtn('projects','All projects')}</div>`:empty('No projects yet','Add a project to price it off the rate card and attach its drawings.',goBtn('projects','Add a project'));
   const projects=dropSec('projects','Current projects'+(live.length?' <span class="sub">'+live.length+' on</span>':''),`Priced <strong>${money(ovTot.priced)}</strong> · Invoiced <strong>${money(ovTot.inv)}</strong>`,projBody);
@@ -1228,7 +1233,21 @@ function dwLoggedFor(p){
   return DWDATA.sheets.reduce((s,x)=>s+(String(x.project||'').trim().toLowerCase()===nm?num(x.grand):0),0);
 }
 // £ invoiced against a job = total of the Xero invoices linked to it (ex VAT).
-function xeroInvoicedFor(pid){return XERO.rows.filter(x=>x.project_id===pid).reduce((s,x)=>s+num(x.total),0);}
+/* One invoice can cover several jobs (a combined invoice). Links are [{id, amt}] — amt = the £ (ex VAT)
+   of this invoice that belongs to that job; leave it blank and the jobs share what's left evenly.
+   Site Office invoices keep them in projectIds (projectId = the first, for older code); a Xero
+   invoice keeps them in its project_id text as "jobA=2500,jobB" (one job = just its id, as before). */
+const parseLinks=v=>String(v||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>{const k=t.split('=');return {id:k[0],amt:(k[1]!=null&&k[1]!=='')?num(k[1]):null};});
+const encodeLinks=L=>(L||[]).filter(l=>l&&l.id).map(l=>l.id+(l.amt!=null&&l.amt>0?'='+(Math.round(l.amt*100)/100):'')).join(',')||null;
+const invLinks=i=>Array.isArray(i.projectIds)&&i.projectIds.length?i.projectIds.filter(l=>l&&l.id):(i.projectId?[{id:i.projectId,amt:null}]:[]);
+const xLinks=x=>parseLinks(x.project_id);
+function linkShare(L,pid,total){const me=L.find(l=>l.id===pid);if(!me)return 0;if(L.length===1)return 1;total=num(total);if(total<=0)return 1/L.length;
+  const fixed=L.filter(l=>l.amt!=null).reduce((s,l)=>s+l.amt,0),free=L.filter(l=>l.amt==null).length;
+  if(me.amt!=null)return Math.min(1,me.amt/total);return free?Math.max(0,total-fixed)/free/total:0;}
+const invHas=(i,pid)=>invLinks(i).some(l=>l.id===pid), xHas=(x,pid)=>xLinks(x).some(l=>l.id===pid);
+const invShare=(i,pid)=>linkShare(invLinks(i),pid,num(i.net)), xShare=(x,pid)=>linkShare(xLinks(x),pid,num(x.total));
+const linksLabel=(L,total)=>L.map(l=>projName(l.id)+(L.length>1?' ('+money(num(total)*linkShare(L,l.id,total))+')':'')).join(' + ');
+function xeroInvoicedFor(pid){return XERO.rows.reduce((s,x)=>s+num(x.total)*xShare(x,pid),0);}
 // One compact "£X invoiced · £Y logged · £Z to bill" tally for a cost-plus job.
 function costPlusTally(p){
   const logged=dwLoggedFor(p),inv=xeroInvoicedFor(p.id);
@@ -1241,11 +1260,11 @@ views.projects=()=>{
   const p=ui.project&&S.projects[ui.project];
   if(p)return vProject({...p,id:ui.project});
   const hb=hoursByProject(), invBy={}, invDueBy={};
-  list('invoices').forEach(i=>{if(i.projectId){invBy[i.projectId]=(invBy[i.projectId]||0)+num(i.net);if(!i.paid)invDueBy[i.projectId]=(invDueBy[i.projectId]||0)+num(i.net);}});
+  list('invoices').forEach(i=>invLinks(i).forEach(l=>{const v=num(i.net)*invShare(i,l.id);invBy[l.id]=(invBy[l.id]||0)+v;if(!i.paid)invDueBy[l.id]=(invDueBy[l.id]||0)+v;}));
   // Money still owed per job = unpaid Xero amount-due + unpaid app invoices. Drives the
   // "Awaiting £X / Paid" marker so a finished-but-unpaid job reads its money status at a glance.
   const xDueBy={},xPaidBy={};
-  XERO.rows.forEach(x=>{if(x.project_id){xDueBy[x.project_id]=(xDueBy[x.project_id]||0)+num(x.amount_due);xPaidBy[x.project_id]=(xPaidBy[x.project_id]||0)+num(x.amount_paid);}});
+  XERO.rows.forEach(x=>xLinks(x).forEach(l=>{const sh=xShare(x,l.id);xDueBy[l.id]=(xDueBy[l.id]||0)+num(x.amount_due)*sh;xPaidBy[l.id]=(xPaidBy[l.id]||0)+num(x.amount_paid)*sh;}));
   const owedFor=id=>(xDueBy[id]||0)+(invDueBy[id]||0);
   // Enquiries still being priced live a "project" record (created by Price it) linked from an
   // open quote. Those belong in Dayworks/enquiries, not here — only show them as projects once
@@ -1254,7 +1273,7 @@ views.projects=()=>{
   const all=list('projects').filter(p=>{const q=qByProj[p.id];return !q||q.status==='Won';}).sort((a,b)=>PSTATUS.indexOf(a.status)-PSTATUS.indexOf(b.status)||byName(a,b));
   // A job counts as "has an invoice" once a Xero invoice is linked to it or an app invoice is
   // raised against it — that's when the Interim / Complete buttons appear on its row.
-  const xByProj={};XERO.rows.forEach(x=>{if(x.project_id)xByProj[x.project_id]=true;});
+  const xByProj={};XERO.rows.forEach(x=>xLinks(x).forEach(l=>{xByProj[l.id]=true;}));
   const hasInv=q=>!!xByProj[q.id]||(invBy[q.id]||0)>0;
   // Three sections: live jobs still running, jobs part-billed on interim/valuation (still on site),
   // and finished jobs. Interim and Completed live in their own collapsible dropdowns.
@@ -1313,17 +1332,17 @@ function vProject(p){
   ui.vmDone=ui.vmDone||{};
   if(!ui.vmDone[p.id]){const _vm=migrateVarApps(p);if(_vm){ui.vmDone[p.id]=1;setTimeout(()=>{if(S.projects[p.id])write('projects',p.id,'update',{variations:_vm});},0);}}
   const t=projTotals(p), h=hoursByProject()[p.id]||{h:0,cost:0};
-  const inv=list('invoices').filter(i=>i.projectId===p.id), paid=sum(inv.filter(i=>i.paid).map(i=>i.net));
+  const inv=list('invoices').filter(i=>invHas(i,p.id)), paid=sum(inv.filter(i=>i.paid).map(i=>num(i.net)*invShare(i,p.id)));
   // Invoiced shown in Details = the applications-for-payment total when any are raised
   // (matches the Applications box below), else the separate 'invoices' records.
-  const _appInv=appCalc(p).invoicedToDate, _xInvFP=xeroInvoicedFor(p.id), invNet=_appInv>0?_appInv:(_xInvFP>0?_xInvFP:sum(inv.map(i=>i.net)));
+  const _appInv=appCalc(p).invoicedToDate, _xInvFP=xeroInvoicedFor(p.id), invNet=_appInv>0?_appInv:(_xInvFP>0?_xInvFP:sum(inv.map(i=>num(i.net)*invShare(i,p.id))));
   // Cost-plus job: pull in the day-works figures (lazy-load if needed) and the Xero
   // invoiced/paid totals so the whole money picture sits on the job itself.
   const isDW=p.basis==='dayworks';
   if(isDW&&!DWDATA.loaded&&typeof dwLoad==='function')dwLoad();
   const dwLogged=isDW?dwLoggedFor(p):null;
   const xInv=isDW?xeroInvoicedFor(p.id):0;
-  const xPaid=isDW?XERO.rows.filter(x=>x.project_id===p.id).reduce((s,x)=>s+num(x.amount_paid),0):0;
+  const xPaid=isDW?XERO.rows.filter(x=>xHas(x,p.id)).reduce((s,x)=>s+num(x.amount_paid)*xShare(x,p.id),0):0;
   const cpToBill=dwLogged==null?null:dwLogged-xInv;
   const cpKv=isDW?`<div><span class="sub">Day works logged</span><strong>${dwLogged==null?'…':money(dwLogged)}</strong></div><div><span class="sub">Invoiced (Xero)</span><strong>${money(xInv)}</strong></div><div><span class="sub">Still to bill</span><strong>${cpToBill==null?'…':money(Math.max(0,cpToBill))}</strong></div><div><span class="sub">Paid (Xero)</span><strong>${money(xPaid)}</strong></div>`:'';
   const pf=(k,label,o={})=>`<label class="f ${o.cls||''}"><span>${label}</span><input id="pf-${k}" value="${esc(p[k]??'')}" data-chg="pf" data-id="${p.id}" data-k="${k}" ${o.attrs||''}></label>`;
@@ -1402,7 +1421,7 @@ function vProject(p){
   // Make the Xero button actually useful: if an invoice is already linked to this job, open
   // THAT invoice in Xero; otherwise jump to the Invoices tab with this client pre-searched so
   // you can link (or see) the right one — rather than dumping you on the generic Xero list.
-  const xHere=XERO.rows.filter(x=>x.project_id===p.id&&x.xero_id);
+  const xHere=XERO.rows.filter(x=>xHas(x,p.id)&&x.xero_id);
   const xeroBtn=xHere.length
     ?`<a class="btn sm" href="https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID=${encodeURIComponent(xHere[0].xero_id)}" target="_blank" rel="noopener">Open ${esc(xHere[0].number||'invoice')} in Xero</a>`
     :`<button type="button" class="btn sm" data-act="findInvoice" data-q="${esc(p.client||p.name)}">Find invoice</button>`;
@@ -1415,7 +1434,10 @@ function vProject(p){
 
 const invFields=(f,i,edit)=>{
   const projs=[['','No project']].concat(list('projects').sort(byName).map(p=>[p.id,p.name]));
-  return fld(f,'number','Invoice no.',i.number,{attrs:'placeholder="INV-0001"'})+sel(f,'projectId','Project',i.projectId||'',projs,{cls:'wide'})+fld(f,'client','Client',i.client,{attrs:'list="dl-clients" autocomplete="off" placeholder="Filled from project if blank"'})+fld(f,'desc','For',i.desc,{cls:'wide',attrs:'placeholder="e.g. Valuation 3, Block B foundations"'})+fld(f,'net','Net £',nf(i.net||''),{attrs:'required inputmode="decimal"'})+sel(f,'vat','VAT',i.vat||'std',Object.entries(VAT))+fld(f,'sendBy','Send by',i.sendBy,{type:'date'})+fld(f,'terms','Terms (days)',nf(i.terms??30),{attrs:'inputmode="numeric"'})+(edit?fld(f,'sent','Sent on',i.sent,{type:'date'})+fld(f,'paid','Paid on',i.paid,{type:'date'}):'');
+  const L=invLinks(i),ex=L.slice(1);
+  const amtF=(k,v)=>fld(f,'amt'+k,'£ for this job (ex VAT, optional)',v!=null?nf(v):'',{attrs:'inputmode="decimal" placeholder="blank = split evenly"'});
+  const multi=`<details class="f full inv-multi"${ex.length?' open':''}><summary>Combined invoice — covers more than one job?</summary><div class="form inv-multi-b">${amtF(0,L[0]&&L[0].amt)}${[1,2,3].map(k=>sel(f,'also'+k,'Also covers',(ex[k-1]&&ex[k-1].id)||'',[['','—']].concat(projs.slice(1)),{cls:'wide'})+amtF(k,ex[k-1]&&ex[k-1].amt)).join('')}</div></details>`;
+  return fld(f,'number','Invoice no.',i.number,{attrs:'placeholder="INV-0001"'})+sel(f,'projectId','Project',(L[0]&&L[0].id)||'',projs,{cls:'wide'})+multi+fld(f,'client','Client',i.client,{attrs:'list="dl-clients" autocomplete="off" placeholder="Filled from project if blank"'})+fld(f,'desc','For',i.desc,{cls:'wide',attrs:'placeholder="e.g. Valuation 3, Block B foundations"'})+fld(f,'net','Net £',nf(i.net||''),{attrs:'required inputmode="decimal"'})+sel(f,'vat','VAT',i.vat||'std',Object.entries(VAT))+fld(f,'sendBy','Send by',i.sendBy,{type:'date'})+fld(f,'terms','Terms (days)',nf(i.terms??30),{attrs:'inputmode="numeric"'})+(edit?fld(f,'sent','Sent on',i.sent,{type:'date'})+fld(f,'paid','Paid on',i.paid,{type:'date'}):'');
 };
 views.invoices=()=>{
   const today=todayISO(), month=today.slice(0,7);
@@ -1447,11 +1469,12 @@ views.invoices=()=>{
   const projOpts=selId=>[['','— not linked to a job —']].concat(list('projects').sort(byName).map(p=>[p.id,p.name+(p.client?' · '+p.client:'')])).map(([v,l])=>`<option value="${esc(v)}"${v===(selId||'')?' selected':''}>${esc(l)}</option>`).join('');
   const xHref=x=>x.xero_id?`https://go.xero.com/AccountsReceivable/View.aspx?InvoiceID=${encodeURIComponent(x.xero_id)}`:'';
   const xRow=x=>{
-    const linked=x.project_id?projName(x.project_id):'';
+    const linked=x.project_id?linksLabel(xLinks(x),x.total):'';
     const editing=ui.xlink===x.ref;
     const href=xHref(x);
     const subs=[x.date?fmtD(x.date):'',(x.ref&&x.ref!==x.number)?esc(x.ref):'',linked?'Linked to '+esc(linked):''].filter(Boolean).join(' · ');
-    return `<li class="item"><div class="item-main"><strong>${esc(x.number||x.ref||'—')}</strong>${x.contact?' · '+esc(x.contact):''}${subs?`<div class="sub">${subs}</div>`:''}${editing?`<div class="sub"><select data-chg="xlinkPick" data-ref="${esc(x.ref)}" aria-label="Link this invoice to a job">${projOpts(x.project_id)}</select></div>`:''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:num(x.amount_due)?`<span class="sub">${money(num(x.amount_due))} due</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Done':x.project_id?'Change job':'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}</div></li>`;
+    return `<li class="item"><div class="item-main"><strong>${esc(x.number||x.ref||'—')}</strong>${x.contact?' · '+esc(x.contact):''}${subs?`<div class="sub">${subs}</div>`:''}${editing?(()=>{const L=xLinks(x);const rows=L.concat([{id:'',amt:null}]).map((l,k)=>`<div class="xl-row"><select data-xl-p aria-label="Job ${k+1}">${projOpts(l.id)}</select><input data-xl-a inputmode="decimal" placeholder="£ ex VAT (optional)" value="${l.amt!=null?esc(String(l.amt)):''}" aria-label="Amount for job ${k+1}"></div>`).join('');
+      return `<div class="xlinks"><div class="sub">One job, or several if this is a combined invoice. Leave the £ blank to split it evenly.</div>${rows}<div class="go"><button type="button" class="btn sm" data-act="xlinkSave" data-ref="${esc(x.ref)}">Save</button><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">Cancel</button></div></div>`;})():''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:num(x.amount_due)?`<span class="sub">${money(num(x.amount_due))} due</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Close':x.project_id?(xLinks(x).length>1?'Change jobs':'Change job'):'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}</div></li>`;
   };
   const xLinked=XERO.rows.filter(x=>x.project_id);
   const xFind=String(ui.xfind||'').trim().toLowerCase();
@@ -1486,7 +1509,7 @@ views.invoices=()=>{
     const act=i.st==='paid'?`<button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="">Not paid</button>`
       :i.sent?`<button type="button" class="btn sm" id="ip-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="today">Mark paid</button><button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="">Not sent</button>`
       :`<button type="button" class="btn sm" id="is-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="today">Mark sent</button>`;
-    return `<li class="item"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[projName(i.projectId),i.desc].filter(Boolean).map(esc).join(' · ')}</div></div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div></li>`;
+    return `<li class="item"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div></div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div></li>`;
   };
   const sec=(title,rows,emptyT,emptyD)=>`<section class="panel"><div class="panel-h"><h3>${title}</h3><span class="sub">${rows.length?money(rows.reduce((t,i)=>t+num(i.net),0))+' net':''}</span></div>${rows.length?`<ul class="items">${rows.map(row).join('')}</ul>`:empty(emptyT,emptyD)}</section>`;
   const headHtml=`<div class="head"><div><h2>Invoices</h2><p class="sub">What needs sending, what has been sent, and what has been paid.</p></div></div>`;
@@ -1672,6 +1695,10 @@ const actions={
   xeroSync(){xeroSyncNow();},
   // Open/close the little "link this invoice to a job" picker on a Xero row.
   xeroLink(d){ui.xlink=ui.xlink===d.ref?null:d.ref;},
+  xlinkSave(d,el){if(!SB){toast('Not connected — try again');return;}const box=el.closest('.xlinks');if(!box)return;const seen={};
+    const L=[...box.querySelectorAll('.xl-row')].map(r=>{const id=r.querySelector('[data-xl-p]').value;const a=r.querySelector('[data-xl-a]').value.trim();return {id,amt:a?num(a):null};}).filter(l=>l.id&&!seen[l.id]&&(seen[l.id]=1));
+    const v=encodeLinks(L);const row=XERO.rows.find(x=>x.ref===d.ref);if(row)row.project_id=v;ui.xlink=null;
+    SB.from('xero_status').update({project_id:v}).eq('ref',d.ref).then(r=>{if(r.error){toast('Could not link — '+(r.error.message||'try again'));xeroLoad();return;}toast(!L.length?'Invoice unlinked':L.length>1?'Invoice linked to '+L.length+' jobs':'Invoice linked to '+projName(L[0].id));});},
   dwInv(d,el){const on=!!(el&&el.checked);write('dw_invoiced',d.id,'set',{on:on,at:Date.now(),by:DWME.name||''});toast(on?'Marked invoiced':'Marked not invoiced');},
   dwInvWk(d,el){const want=!!(el&&el.checked);const ids=(DWDATA.sheets||[]).filter(x=>(x.project||'—')===d.job&&(x.work_date?mondayOf(x.work_date):'—')===d.week).map(x=>x.id);if(!ids.length)return;ids.forEach(id=>write('dw_invoiced',id,'set',{on:want,at:Date.now(),by:DWME.name||''}));toast(want?'Whole week marked invoiced':'Week marked not invoiced');},
   dwCombine(d){ui.dwPick=ui.dwPick||{};ui.dwSel=ui.dwSel||{};ui.dwPick[d.job]=true;ui.dwSel[d.job]={};},
@@ -2084,7 +2111,8 @@ const forms={
 function enqBody(f){return {client:f.client.trim(),phone:f.phone.trim(),email:f.email.trim(),source:f.source,workType:f.workType,job:f.job.trim(),site:f.site.trim(),received:f.received||'',due:f.due||'',value:num(f.value),notes:f.notes.trim()};}
 function invBody(f,edit){
   const p=f.projectId&&S.projects[f.projectId];
-  const b={number:f.number.trim(),projectId:f.projectId||'',client:f.client.trim()||(p&&p.client)||'',desc:f.desc.trim(),net:num(f.net),vat:f.vat||'std',sendBy:f.sendBy||'',terms:f.terms===''?30:num(f.terms)};
+  const seen={},links=[[f.projectId,f.amt0],[f.also1,f.amt1],[f.also2,f.amt2],[f.also3,f.amt3]].filter(([id])=>id&&!seen[id]&&(seen[id]=1)).map(([id,a])=>({id,amt:String(a||'').trim()?num(a):null}));
+  const b={number:f.number.trim(),projectId:(links[0]&&links[0].id)||'',projectIds:links,client:f.client.trim()||(p&&p.client)||'',desc:f.desc.trim(),net:num(f.net),vat:f.vat||'std',sendBy:f.sendBy||'',terms:f.terms===''?30:num(f.terms)};
   if(edit){b.sent=f.sent||'';b.paid=f.paid||'';}else{b.sent='';b.paid='';b.created=todayISO();}
   return b;
 }
