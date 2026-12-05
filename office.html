@@ -80,6 +80,10 @@ tr.inactive td{opacity:.55}
 .bc-list .item{padding-top:8px;padding-bottom:8px}
 .lab-hist{margin-top:10px}.lab-wk{display:flex;justify-content:space-between;width:100%;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card,#fff);font:inherit;cursor:pointer;min-height:40px}
 .bc-list .item{gap:8px;flex-wrap:wrap}.bc-name{width:100%;min-width:140px}.bc-amt{display:flex;align-items:center;gap:6px}.bc-amt .rt{width:6.5em}
+.bc-grp{margin:0 0 10px}.bc-grp-h{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.lab-plant{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-weight:600}.lab-plant input{width:20px;height:20px}
+.bc-men{min-width:640px}
+@media (max-width:640px){.bc-men{min-width:0;width:100%}.bc-men th:nth-child(2),.bc-men td:nth-child(2),.bc-men th:nth-child(3),.bc-men td:nth-child(3),.bc-men th:nth-child(4),.bc-men td:nth-child(4){display:none}.bc-men th,.bc-men td{padding-left:6px;padding-right:6px}}
 .linkish{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .note.warn{border-color:#e0b45a;background:#fff6e0;color:#6b4b00}
 .note.bad{border-color:var(--bad)}
@@ -683,12 +687,17 @@ function weekTotals(wk){
    using the Business costs set on the Team page. */
 function bizRates(){
   const b=(S.biz_costs&&S.biz_costs.main)||{},items=b.items||[];
-  const perWeek=items.reduce((t,i)=>t+num(i.amount)*(i.per==='year'?1/52:i.per==='month'?12/52:i.per==='day'?5:1),0);
+  const monthly=i=>num(i.amount)*(i.per==='year'?1/12:i.per==='week'?52/12:1);
+  const alwaysM=items.filter(i=>i.kind!=='plant').reduce((t,i)=>t+monthly(i),0),plantM=items.filter(i=>i.kind==='plant').reduce((t,i)=>t+monthly(i),0);
   const active=Object.values(S.employees||{}).filter(e=>e&&e.active!==false).length;
-  const heads=num(b.heads)||active||1, wh=num(b.weekHours)||45;
-  return {perWeek,ohHr:perWeek/(heads*wh),oncost:num(b.oncostPct)/100,heads,wh,set:perWeek>0||num(b.oncostPct)>0,items,b};
+  const days=num(b.daysMonth)||20,hpd=num(b.hoursDay)||8.5,crew=num(b.heads)||active||1;
+  const ohDay=alwaysM/(days*crew),plantDay=plantM/(days*crew),hudson=num(b.hudson),margin=num(b.marginPct)/100;
+  return {alwaysM,plantM,perWeek:(alwaysM+plantM)*12/52,ohDay,plantDay,ohHr:ohDay/hpd,plantHr:plantDay/hpd,hudson,hudsonHr:hudson/hpd,hpd,days,crew,margin,set:alwaysM+plantM>0,items,b};
 }
-const fullRate=(rate,R)=>(+rate||0)*(1+R.oncost)+R.ohHr;
+const isDirName=n=>{const k=String(n||'').trim().toLowerCase();if(!k)return false;const e=Object.values(S.employees||{}).find(x=>x&&(x.name||'').trim().toLowerCase()===k);if(e&&/director/i.test(e.role||''))return true;return PEOPLE.some(p=>p.role==='director'&&(p.full_name||'').trim().toLowerCase()===k);};
+// cost of one hour: wage + overheads + Hudson top-up (non-directors) + plant (only when the job uses our plant)
+const fullRate=(rate,R,o)=>{o=o||{};return (+rate||0)+R.ohHr+(o.dir?0:R.hudsonHr)+(o.plant?R.plantHr:0);};
+const usesPlant=pid=>!!(S.projects[pid]&&S.projects[pid].ourPlant);
 function weekEntries(wk){
   const emps=S.employees||{},rateByName={};for(const id in emps){const e=emps[id]||{};if(e.name)rateByName[e.name.trim().toLowerCase()]=num(e.rate);}
   const locKey={};Object.entries(S.projects||{}).forEach(([id,p])=>{if(!p||p.binned)return;[p.site,p.name].forEach(v=>{const k=String(v||'').trim().toLowerCase();if(k&&!locKey[k])locKey[k]=id;});});
@@ -704,27 +713,32 @@ function weekEntries(wk){
   return {rows,submitted,noRate};
 }
 function weekAll(wk){const E=weekEntries(wk),R=bizRates();const byProject={};let hours=0,cost=0,full=0;
-  E.rows.forEach(x=>{const f=x.h*fullRate(x.rate,R);hours+=x.h;cost+=x.h*x.rate;full+=f;const b=byProject[x.pid]||(byProject[x.pid]={h:0,cost:0,full:0});b.h+=x.h;b.cost+=x.h*x.rate;b.full+=f;});
+  E.rows.forEach(x=>{const f=x.h*fullRate(x.rate,R,{dir:isDirName(x.name),plant:usesPlant(x.pid)});hours+=x.h;cost+=x.h*x.rate;full+=f;const b=byProject[x.pid]||(byProject[x.pid]={h:0,cost:0,full:0});b.h+=x.h;b.cost+=x.h*x.rate;b.full+=f;});
   return {hours,cost,full,byProject,noRate:E.noRate,submitted:E.submitted.size};}
 function labourWeeks(){const wks=new Set(Object.keys(S.timesheets||{}));Object.values(S.crew_hours||{}).forEach(x=>{if(x&&x.week)wks.add(x.week);});return [...wks].sort();}
 // One job: per week, per day, per person
 function jobLabour(pid){const R=bizRates();const out={weeks:{},h:0,cost:0,full:0};
   for(const wk of labourWeeks()){const E=weekEntries(wk);const mine=E.rows.filter(x=>x.pid===pid);if(!mine.length)continue;
     const W=out.weeks[wk]={h:0,cost:0,full:0,days:Array.from({length:7},()=>({h:0,cost:0,full:0,people:{}}))};
-    mine.forEach(x=>{const f=x.h*fullRate(x.rate,R),c=x.h*x.rate,D=W.days[x.d]||W.days[0];D.h+=x.h;D.cost+=c;D.full+=f;D.people[x.name]=(D.people[x.name]||0)+x.h;W.h+=x.h;W.cost+=c;W.full+=f;});
+    const pl=usesPlant(pid);mine.forEach(x=>{const f=x.h*fullRate(x.rate,R,{dir:isDirName(x.name),plant:pl}),c=x.h*x.rate,D=W.days[x.d]||W.days[0];D.h+=x.h;D.cost+=c;D.full+=f;D.people[x.name]=(D.people[x.name]||0)+x.h;W.h+=x.h;W.cost+=c;W.full+=f;});
     out.h+=W.h;out.cost+=W.cost;out.full+=W.full;}
   return out;}
 function bizCostsPanel(all){
   const R=bizRates(),b=R.b,items=R.items;
-  const perLbl={week:'a week',month:'a month',year:'a year',day:'a day'};
-  const rows=items.map((it,i)=>`<li class="item"><div class="item-main"><input class="bc-name" value="${esc(it.name||'')}" data-chg="bcItem" data-i="${i}" data-k="name" aria-label="Cost"></div><div class="item-act bc-amt"><span>£</span><input class="rt" inputmode="decimal" value="${esc(nf(it.amount))}" data-chg="bcItem" data-i="${i}" data-k="amount" aria-label="Amount"><select data-chg="bcItem" data-i="${i}" data-k="per" aria-label="How often">${['week','month','year'].map(k=>`<option value="${k}"${(it.per||'month')===k?' selected':''}>${perLbl[k]}</option>`).join('')}</select><button type="button" class="btn sm ghost x" data-act="bcDel" data-i="${i}" aria-label="Remove">×</button></div></li>`).join('');
+  const perLbl={week:'a week',month:'a month',year:'a year'};
+  const row=(it,i)=>`<li class="item"><div class="item-main"><input class="bc-name" value="${esc(it.name||'')}" data-chg="bcItem" data-i="${i}" data-k="name" aria-label="Cost"></div><div class="item-act bc-amt"><span>£</span><input class="rt" inputmode="decimal" value="${esc(nf(it.amount))}" data-chg="bcItem" data-i="${i}" data-k="amount" aria-label="Amount"><select data-chg="bcItem" data-i="${i}" data-k="per" aria-label="How often">${['week','month','year'].map(k=>`<option value="${k}"${(it.per||'month')===k?' selected':''}>${perLbl[k]}</option>`).join('')}</select><button type="button" class="btn sm ghost x" data-act="bcDel" data-i="${i}" aria-label="Remove">×</button></div></li>`;
+  const grp=(kind,title,sub,tot)=>{const rs=items.map((it,i)=>[it,i]).filter(([it])=>(it.kind==='plant')===(kind==='plant'));return `<div class="bc-grp"><div class="bc-grp-h"><b>${title}</b><span>${money(tot)} a month</span></div><p class="sub" style="margin:2px 0 6px">${sub}</p>${rs.length?`<ul class="items bc-list">${rs.map(([it,i])=>row(it,i)).join('')}</ul>`:''}</div>`;};
   const act=all.filter(e=>e.active!==false);
-  const perLad=act.length?`<div class="scroll-x"><table class="grid" style="min-width:0"><thead><tr><th>Lad</th><th class="n">Rate</th><th class="n">Full cost / h</th><th class="n">Per 9h day</th></tr></thead><tbody>${act.map(e=>{const f=fullRate(num(e.rate),R);return `<tr><td>${esc(e.name||'')}</td><td class="n">${num(e.rate)?money(num(e.rate)):'<span class="sub">no rate</span>'}</td><td class="n"><b>${money(f)}</b></td><td class="n">${money(f*9)}</td></tr>`;}).join('')}</tbody></table></div>`:'';
-  return `<section class="panel" id="biz-costs"><div class="panel-h"><h3>Business costs</h3><span class="sub">Your overheads, spread over every hour the lads work, so each job shows what its labour really costs.</span></div><div class="panel-b">
-  ${items.length?`<ul class="items bc-list">${rows}</ul>`:'<p class="sub">No costs yet. Add your overheads below: van leases, fuel, insurance, yard rent, phones, accountant, office wages, software and so on.</p>'}
-  <form class="form bc-add" data-form="bcAdd"><label class="f wide"><span>Cost</span><input id="bcAdd-name" name="name" placeholder="e.g. Van leases" autocomplete="off" required></label><label class="f"><span>£</span><input id="bcAdd-amount" name="amount" inputmode="decimal" required></label><label class="f"><span>How often</span><select id="bcAdd-per" name="per"><option value="month">a month</option><option value="week">a week</option><option value="year">a year</option></select></label><div class="go"><button class="btn sm">Add cost</button></div></form>
-  <div class="form" style="margin-top:12px"><label class="f"><span>On-costs on wages %</span><input inputmode="decimal" value="${esc(nf(b.oncostPct||''))}" placeholder="e.g. 18" data-chg="bcSet" data-k="oncostPct" title="Employer NI, pension, holiday pay"></label><label class="f"><span>Paid hours per lad a week</span><input inputmode="decimal" value="${esc(nf(b.weekHours||''))}" placeholder="45" data-chg="bcSet" data-k="weekHours"></label><label class="f"><span>Lads carrying the overheads</span><input inputmode="numeric" value="${esc(nf(b.heads||''))}" placeholder="${act.length||1}" data-chg="bcSet" data-k="heads"></label></div>
-  <div class="lab-top" style="margin-top:12px"><div><span class="sub">Overheads</span><b>${money(R.perWeek)}</b><span class="sub">a week · ${money(R.perWeek*52/12)} a month</span></div><div><span class="sub">Overhead per hour worked</span><b>${money(R.ohHr)}</b><span class="sub">${R.heads} lads × ${hrs(R.wh)} h a week</span></div></div>
+  const m=1+R.margin;
+  const perLad=act.length&&R.set?`<div class="sub" style="margin:14px 0 6px"><b>Per man, per ${hrs(R.hpd)}h day</b> — what each lad costs you, and what to charge${R.margin?' at '+Math.round(R.margin*100)+'%':''}</div><div class="scroll-x"><table class="grid bc-men"><thead><tr><th>Lad</th><th class="n">Wage</th><th class="n">Overhead</th><th class="n">Hudson</th><th class="n">Cost / day</th><th class="n">Charge (no plant)</th><th class="n">Charge (with plant)</th></tr></thead><tbody>${act.map(e=>{const dir=/director/i.test(e.role||'')||isDirName(e.name);const lab=num(e.rate)*R.hpd,hud=dir?0:R.hudson,cost=lab+R.ohDay+hud;return `<tr><td>${esc(e.name||'')}${num(e.rate)?'':' <span class="sub">no rate</span>'}</td><td class="n">${money(lab)}</td><td class="n">${money(R.ohDay)}</td><td class="n">${hud?money(hud):'—'}</td><td class="n"><b>${money(cost)}</b></td><td class="n">${money(cost*m)}</td><td class="n">${money((cost+R.plantDay)*m)}</td></tr>`;}).join('')}</tbody></table></div>`:'';
+  const diffs=(ui.rateDiffs||[]).length?`<div class="note warn" style="margin:0 0 12px"><b>Your spreadsheet's labour rates don't match Team:</b><ul style="margin:6px 0 0;padding-left:18px">${ui.rateDiffs.map((d,i)=>`<li style="margin:4px 0">${esc(d.name)} — ${d.id?`Team £${nf(d.app)}/h, sheet £${nf(d.sheet)}/h <button type="button" class="btn sm" data-act="bcRateFix" data-i="${i}">Use £${nf(d.sheet)}</button>`:`not on Team (sheet £${nf(d.sheet)}/h) <button type="button" class="btn sm" data-act="bcRateFix" data-i="${i}">Add to Team</button>`}</li>`).join('')}</ul><button type="button" class="btn sm ghost" data-act="bcDiffsClose" style="margin-top:6px">Leave as they are</button></div>`:'';
+  return `<section class="panel" id="biz-costs"><div class="panel-h"><h3>Business costs</h3><span class="sub">Your overheads spread over every man-day, so each job shows what its labour really costs.</span><label class="btn sm ghost" style="cursor:pointer">Import spreadsheet<input type="file" accept=".xlsx,.xlsm" data-bcimport hidden></label></div><div class="panel-b">
+  ${b.importedFrom?`<p class="sub" style="margin:0 0 10px">From <b>${esc(b.importedFrom)}</b>${b.importedAt?' · '+fmtD(String(b.importedAt).slice(0,10)):''}. Edit any figure below.</p>`:''}${diffs}
+  ${grp('always','Always-on overheads','Run every month whether jobs are on or not. Spread across every man-day.',R.alwaysM)}
+  ${grp('plant','Plant overheads','Tipper and diggers. Only added to jobs where you tick “Our plant on this job”.',R.plantM)}
+  <form class="form bc-add" data-form="bcAdd"><label class="f wide"><span>Add a cost</span><input id="bcAdd-name" name="name" placeholder="e.g. Van insurance" autocomplete="off" required></label><label class="f"><span>£</span><input id="bcAdd-amount" name="amount" inputmode="decimal" required></label><label class="f"><span>How often</span><select id="bcAdd-per" name="per"><option value="month">a month</option><option value="week">a week</option><option value="year">a year</option></select></label><label class="f"><span>Type</span><select id="bcAdd-kind" name="kind"><option value="always">Always-on</option><option value="plant">Plant</option></select></label><div class="go"><button class="btn sm">Add cost</button></div></form>
+  <div class="form" style="margin-top:12px">${[['daysMonth','Working days a month','20'],['hoursDay','Hours a working day','8.5'],['heads','Men sharing the overheads',String(act.length||1)],['hudson','Hudson top-up £ a day (not directors)','15'],['marginPct','Profit margin %','20']].map(([k,l,ph])=>`<label class="f"><span>${l}</span><input inputmode="decimal" value="${esc(nf(b[k]||''))}" placeholder="${ph}" data-chg="bcSet" data-k="${k}"></label>`).join('')}</div>
+  <div class="lab-top" style="margin-top:12px"><div><span class="sub">Overhead per man / day</span><b>${money(R.ohDay)}</b><span class="sub">${money(R.ohHr)} an hour</span></div><div><span class="sub">Plant per man / day</span><b>${money(R.plantDay)}</b><span class="sub">only on jobs using it</span></div><div><span class="sub">Spread over</span><b>${R.crew} × ${hrs(R.days)}</b><span class="sub">men × days a month</span></div></div>
   ${perLad}</div></section>`;
 }
 function labourBox(p){
@@ -741,7 +755,7 @@ function labourBox(p){
   const past=wks.slice().reverse().filter(w=>w!==wk).slice(0,ui.labAll?999:6);
   const hist=past.length?`<div class="lab-hist"><div class="sub" style="margin:4px 0 6px">Other weeks</div>${past.map(w=>{const o=L.weeks[w];return `<button type="button" class="lab-wk" data-act="labWk" data-v="${w}"><span>Week of ${fmtD(w)}</span><span>${hrs(o.h)} h · <b>${money(c(o))}</b></span></button>`;}).join('')}${wks.length-1>6?`<button type="button" class="btn sm ghost" data-act="labAll">${ui.labAll?'Show fewer':'All '+(wks.length-1)+' weeks'}</button>`:''}</div>`:'';
   const toDate=`<div class="lab-top"><div><span class="sub">Labour to date</span><b>${money(c(L))}</b><span class="sub">${hrs(L.h)} h${R.set?' · wages '+money(L.cost):''}</span></div><div><span class="sub">${wk===cur?'This week':'That week'}</span><b>${money(c(W))}</b><span class="sub">${hrs(W.h)} h</span></div>${pct!=null?`<div><span class="sub">Of the tender</span><b${pct>=40?' class="bad"':''}>${pct}%</b><span class="sub">of ${money(tender)}</span></div>`:''}</div>`;
-  const note=R.set?`<p class="sub" style="margin:8px 0 0">Full cost = each lad's rate${R.oncost?' + '+Math.round(R.oncost*100)+'% on-costs':''} + ${money(R.ohHr)}/h overheads.</p>`:`<p class="note warn" style="margin:8px 0 0">These are wages only. Add your business costs on <button type="button" class="linkish" data-act="tab" data-tab="team">Team</button> to see the full cost of each hour.</p>`;
+  const note=R.set?`<label class="lab-plant"><input type="checkbox" data-chg="ourPlant" data-id="${p.id}"${p.ourPlant?' checked':''}> Our plant on this job (tipper / diggers) <span class="sub">adds ${money(R.plantDay)} a man-day</span></label><p class="sub" style="margin:6px 0 0">Full cost = wage + ${money(R.ohDay)} overheads${R.hudson?' + £'+nf(R.hudson)+' Hudson (not directors)':''}${p.ourPlant?' + '+money(R.plantDay)+' plant':''} per man-day.</p>`:`<p class="note warn" style="margin:8px 0 0">These are wages only. Add your business costs on <button type="button" class="linkish" data-act="tab" data-tab="team">Team</button> to see the full cost of each hour.</p>`;
   return `<section class="panel" id="job-labour"><div class="panel-h"><h3>Labour</h3>${nav}</div><div class="panel-b">${toDate}${L.h?`<ul class="items lab-days">${dayRows}</ul>`:`<p class="sub">No hours booked to this job yet. When the lads pick this job on their hours (or you enter them on Timesheets), the cost shows here day by day.</p>`}${hist}${note}</div></section>`;
 }
 function hoursByProject(){const out={};const wks=new Set(Object.keys(S.timesheets||{}));Object.values(S.crew_hours||{}).forEach(x=>{if(x&&x.week)wks.add(x.week);});for(const wk of wks){const bp=weekAll(wk).byProject;for(const p in bp){const o=out[p]||(out[p]={h:0,cost:0,full:0});o.h+=bp[p].h;o.cost+=bp[p].cost;o.full+=bp[p].full||0;}}return out;}
@@ -1921,6 +1935,8 @@ views.crew=()=>{
 let signDocUrl=null;
 const bcSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.main)||{};write('biz_costs','main','set',{...cur,...patch});};
 const actions={
+  bcDiffsClose(){ui.rateDiffs=null;render();},
+  bcRateFix(d){const x=(ui.rateDiffs||[])[+d.i];if(!x)return;if(x.id)write('employees',x.id,'update',{rate:x.sheet});else write('employees',uid(),'set',{name:x.name,role:x.role||'',rate:x.sheet,active:true});ui.rateDiffs=ui.rateDiffs.filter((_,i)=>i!==+d.i);toast(x.id?'Rate updated':'Added to Team');},
   bcDel(d){const it=[...(bizRates().items)];it.splice(+d.i,1);bcSave({items:it});},
   empLeft(d){write('employees',d.id,'update',{active:false});toast('Moved off timesheets — past hours kept');},
   openJobLab(d){ui.tab='projects';ui.project=d.id;ui.labWk=null;ui.scrollToLab=true;window.scrollTo(0,0);render();},
@@ -2206,6 +2222,7 @@ const actions={
   ics(d){const col=d.vkind==='p'?'projects':'quotes';const r=S[col][d.id];if(!r||!r.visitDate)return;const v=asVisit(d.vkind==='p'?'p':'q',r);const txt=icsForVisit(v);if(!txt)return;const nm='site-visit-'+((v.client||'visit').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||'visit')+'.ics';dwDownload(new Blob([txt],{type:'text/calendar;charset=utf-8'}),nm);toast('Opening in Calendar…');}
 };
 const changes={
+  ourPlant(d,v,el){write('projects',d.id,'update',{ourPlant:el.checked});},
   bcItem(d,v){const it=[...(bizRates().items)].map(x=>({...x}));const i=+d.i;if(!it[i])return;it[i][d.k]=d.k==='amount'?num(v):v;bcSave({items:it});},
   bcSet(d,v){bcSave({[d.k]:num(v)||''});},
   // Assign/change a job's gang from the schedule peek — recolours the bar into that gang's line; peek stays open.
@@ -2335,7 +2352,7 @@ function remCheck(){
 setInterval(()=>{try{remCheck();}catch(e){}},30000);
 function addReminder(owner,f){const t=(f.text||'').trim();if(!t)return false;const when=f.when||'';write('reminders',uid(),'set',{owner,text:t,when,done:false,created:Date.now()});if(when)askNotify();ui.focusNext='reminder'+(owner==='dan'?'Dan':'Chris')+'-text';return true;}
 const forms={
-  bcAdd(f){const name=(f.name||'').trim();if(!name)return false;const it=[...(bizRates().items),{id:uid(),name,amount:num(f.amount),per:f.per||'month'}];bcSave({items:it});ui.focusNext='bcAdd-name';return true;},
+  bcAdd(f){const name=(f.name||'').trim();if(!name)return false;const it=[...(bizRates().items),{id:uid(),name,amount:num(f.amount),per:f.per||'month',kind:f.kind==='plant'?'plant':'always'}];bcSave({items:it});ui.focusNext='bcAdd-name';return true;},
   dayNote(f){const d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();if(!text){toast('Type a note first');return false;}
     saveDayNotes(d,dayNoteItems(d).concat([{id:uid(),text,created:Date.now()}]));ui.focusNext='dayNote-text';toast('Note added to '+fmtD(d));return true;},
   dnEdit(f){if(!ui.edit||ui.edit.indexOf('dn/')!==0)return true;const id=ui.edit.slice(3),d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();
@@ -2852,6 +2869,50 @@ async function readZipText(z,name){
   const data=z.u8.subarray(start,start+e.compSize);
   const raw=e.method===0?data:await inflateRaw(data);
   return new TextDecoder().decode(raw);
+}
+// whole workbook -> {sheetName:{A1:value}} (strings resolved, formulas use their saved value)
+async function readXlsxCells(file){
+  const z=readZip(await file.arrayBuffer());
+  const dec=t=>t.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+  const ss=[];const sx=await readZipText(z,'xl/sharedStrings.xml');(sx.match(/<si>[\s\S]*?<\/si>/g)||[]).forEach(si=>{ss.push(dec((si.match(/<t[^>]*>([\s\S]*?)<\/t>/g)||[]).map(t=>t.replace(/<[^>]+>/g,'')).join('')));});
+  const wb=await readZipText(z,'xl/workbook.xml'),rels=await readZipText(z,'xl/_rels/workbook.xml.rels');
+  const relMap={};(rels.match(/<Relationship\b[^>]*>/g)||[]).forEach(r=>{const id=(r.match(/Id="([^"]+)"/)||[])[1],t=(r.match(/Target="([^"]+)"/)||[])[1];if(id&&t)relMap[id]=t.replace(/^\/?xl\//,'');});
+  const out={};
+  for(const sh of (wb.match(/<sheet\b[^>]*>/g)||[])){
+    const name=dec((sh.match(/name="([^"]*)"/)||[])[1]||''),rid=(sh.match(/r:id="([^"]+)"/)||[])[1];const path='xl/'+(relMap[rid]||'');
+    const xml=await readZipText(z,path);if(!xml)continue;const cells={};let m;const re=/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g;
+    while(m=re.exec(xml)){const at=m[1],body=m[2]||'';const ref=(at.match(/r="([A-Z]+\d+)"/)||[])[1];if(!ref)continue;const t=(at.match(/t="([^"]+)"/)||[])[1];
+      let v=(body.match(/<v>([\s\S]*?)<\/v>/)||[])[1];if(t==='inlineStr')v=(body.match(/<t[^>]*>([\s\S]*?)<\/t>/)||[])[1];if(v==null)continue;
+      cells[ref]=t==='s'?ss[+v]:(t==='str'||t==='inlineStr')?dec(v):(t==='b'?v==='1':isFinite(+v)?+v:dec(v));}
+    out[name]=cells;}
+  return out;
+}
+async function importBizCosts(file){
+  try{
+    const W=await readXlsxCells(file);
+    const find=re=>Object.keys(W).find(n=>re.test(n));
+    const rowsOf=c=>{const r={};for(const k in c){const m=k.match(/^([A-Z]+)(\d+)$/);if(!m)continue;(r[+m[2]]=r[+m[2]]||{})[m[1]]=c[k];}return Object.keys(r).map(Number).sort((a,b)=>a-b).map(n=>r[n]);};
+    const patch={};
+    const inp=W[find(/^inputs/i)]||{};rowsOf(inp).forEach(r=>{const l=String(r.A||''),v=r.B;if(typeof v!=='number')return;
+      if(/working days per month/i.test(l))patch.daysMonth=v;else if(/hours per (working )?day/i.test(l))patch.hoursDay=v;else if(/crew size|sharing overheads/i.test(l))patch.heads=v;
+      else if(/profit margin/i.test(l))patch.marginPct=v<=1?Math.round(v*1000)/10:v;else if(/hudson/i.test(l))patch.hudson=v;});
+    const oh=W[find(/^overheads/i)]||{};const items=[];let kind='always';
+    rowsOf(oh).forEach(r=>{const l=String(r.A||'').trim();if(!l)return;
+      if(/^always/i.test(l)&&typeof r.B!=='number'){kind='always';return;}if(/^plant/i.test(l)&&typeof r.B!=='number'){kind='plant';return;}
+      if(/^total|^item$/i.test(l))return;const mo=typeof r.B==='number'?r.B:typeof r.C==='number'?r.C/12:0;if(!(mo>0))return;
+      items.push({id:uid(),name:l,amount:Math.round(mo*100)/100,per:'month',kind,note:r.D?String(r.D):''});});
+    if(!items.length){toast('Could not find an Overheads tab with monthly figures in that file');return;}
+    patch.items=items;patch.importedFrom=file.name;patch.importedAt=todayISO();
+    // labour rates vs Team
+    const lab=W[find(/^labour/i)]||{};const diffs=[];const emps=list('employees');
+    rowsOf(lab).forEach(r=>{const nm=String(r.A||'').trim(),rate=r.C;if(!nm||typeof rate!=='number'||/^person$/i.test(nm))return;
+      const k=nm.toLowerCase(),first=k.split(' ')[0];let e=emps.find(x=>(x.name||'').trim().toLowerCase()===k);
+      if(!e){const c=emps.filter(x=>(x.name||'').trim().toLowerCase().split(' ')[0]===first);if(c.length===1)e=c[0];}
+      if(e){if(Math.abs(num(e.rate)-rate)>0.001)diffs.push({id:e.id,name:e.name,app:num(e.rate),sheet:rate});}
+      else diffs.push({id:null,name:nm,role:String(r.B||''),sheet:rate});});
+    bcSave(patch);ui.rateDiffs=diffs;
+    toast('Loaded '+items.length+' costs'+(diffs.length?' — check the labour rates':''));render();
+  }catch(err){toast('Could not read that spreadsheet: '+(err&&err.message||err));}
 }
 function extractSheetAmounts(xml){
   // numeric cells, INCLUDING formula cells: <c ...><f>SUM(..)</f><v>NUMBER</v></c>.
@@ -4662,7 +4723,7 @@ function render(){
 
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.stat[data-act]')){e.preventDefault();e.target.click();}});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=actions[el.dataset.act];if(fn){fn(el.dataset,el);schedule();}});
-view.addEventListener('change',e=>{const el=e.target;if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
+view.addEventListener('change',e=>{const el=e.target;if(el&&el.hasAttribute&&el.hasAttribute('data-bcimport')){const f=el.files&&el.files[0];el.value='';if(f)importBizCosts(f);return;}if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
 view.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.inp){ui[el.dataset.inp]=el.value;schedule();return;}const f=el.closest('form[data-form]');if(f&&el.name){(ui.drafts[f.dataset.form]||(ui.drafts[f.dataset.form]={}))[el.name]=el.value;}});
 view.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const name=f.dataset.form,fn=forms[name];if(!fn)return;const data=Object.fromEntries(new FormData(f));if(fn(data,f)===true)delete ui.drafts[name];schedule();});
 view.addEventListener('dragover',e=>{const z=e.target.closest('[data-droptender]');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='copy';z.classList.add('dragover');});
