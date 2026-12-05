@@ -88,6 +88,22 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .sv-th img{width:100%;height:100%;object-fit:cover;display:block}
 .sv-th .btn.x,.sv-th .confirm{position:absolute;top:3px;right:3px}
 .sv-notes textarea{min-height:7em}
+.sv-cam{font-size:1.05rem;padding:12px 16px}
+.sv-lib{position:relative;align-self:flex-start;font-size:.86rem;color:var(--muted);text-decoration:underline;cursor:pointer}
+.cam-ov{position:fixed;inset:0;z-index:200;background:#000;display:flex;flex-direction:column}
+.cam-v{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cam-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.cam-flash.go{animation:camfl .25s ease-out}
+@keyframes camfl{0%{opacity:.85}100%{opacity:0}}
+.cam-top{position:relative;display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));background:linear-gradient(rgba(0,0,0,.55),transparent);color:#fff}
+.cam-x{background:#fff;color:#111;border:0;border-radius:999px;padding:9px 18px;font:600 16px Arial}
+.cam-n{font:500 14px Arial;text-align:right}
+.cam-bot{position:relative;margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 12px max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6))}
+.cam-strip{display:flex;gap:6px;overflow-x:auto;max-width:100%;min-height:52px}
+.cam-strip img{height:52px;width:52px;object-fit:cover;border-radius:6px;border:2px solid #fff;flex:0 0 auto}
+.cam-shut{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.35);box-shadow:inset 0 0 0 4px #000}
+.cam-shut:active{background:#fff}
+body.cam-open{overflow:hidden}
 .doc-th{float:left;width:56px;height:56px;margin:0 10px 0 0;border-radius:6px;overflow:hidden;background:var(--sunk)}
 .doc-th img{width:100%;height:100%;object-fit:cover;display:block}
 .xlinks{display:flex;flex-direction:column;gap:6px;margin-top:8px}
@@ -1212,8 +1228,8 @@ views.quotes=()=>{
     const thumbs=ph.length?`<div class="sv-thumbs">${ph.map(d=>`<span class="sv-th"><a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener" aria-label="Open ${esc(d.name)}"><img data-thumb="${esc(d.id)}" alt=""></a>${siteOpen?del('qphoto/'+q.id+'/'+d.id,'×'):''}</span>`).join('')}</div>`:'';
     const busy=ui.busy==='photos'&&siteOpen;
     const sitePanel=siteOpen?`<div class="sv-panel"><div class="sv-h">Site visit</div>
-      ${assets?`<div class="sv-btns"><label class="btn filebtn${busy?' disabled':''}">${busy?'Saving '+(ui.photoCount||'')+' photo'+((ui.photoCount||0)===1?'':'s')+'…':'Take photo'}<input class="vh" type="file" accept="image/*" capture="environment" data-chg="sitePhotos" data-id="${q.id}"${busy?' disabled':''}></label><label class="btn ghost filebtn">From photos<input class="vh" type="file" accept="image/*" multiple data-chg="sitePhotos" data-id="${q.id}"${busy?' disabled':''}></label></div>`:`<div class="sub">Photos can be added once you're connected.</div>`}
-      ${thumbs||'<div class="sub">No photos yet — tap Take photo for each one.</div>'}
+      ${assets?`<div class="sv-btns"><button type="button" class="btn sv-cam" data-act="openCamera" data-id="${q.id}"${busy?' disabled':''}>${busy?'Saving '+(ui.photoCount||'')+' photo'+((ui.photoCount||0)===1?'':'s')+'…':'📷 Take photos'}</button></div><label class="sv-lib">or add from your photo library<input class="vh" type="file" accept="image/*" multiple data-chg="sitePhotos" data-id="${q.id}"></label>`:`<div class="sub">Photos can be added once you're connected.</div>`}
+      ${thumbs||'<div class="sub">No photos yet — tap Take photos and snap away.</div>'}
       <label class="f full sv-notes"><span>Site notes — measurements, access, materials, what they want</span><textarea id="sv-notes-${q.id}" data-chg="siteNotes" data-id="${q.id}" rows="5" placeholder="e.g. 18m² patio, 150mm dig, skip on drive, side access 900mm">${esc(q.meetNotes||'')}</textarea></label>
       <div class="sub">Notes save when you tap away. Tap <b>Price it</b> when you're done — the photos and notes go with it.</div></div>`:(ph.length?thumbs:'');
     return `<li class="item${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}"><div class="item-main"><strong>${esc(q.client)}</strong> · ${esc(q.job)}<div class="sub">${esc(q.workType||'')}${q.site?(q.workType?' · ':'')+esc(q.site)+mapLink(q.site):''}</div><div class="sub">${contact?contact+' · ':''}${esc(q.source||'Enquiry')} ${fmtD(q.received)}</div>${q.notes?`<div class="sub">${esc(q.notes)}</div>`:''}${q.visitDate&&q.visitNotes?`<div class="sub">Visit: ${esc(q.visitNotes)}</div>`:''}${q.meetNotes?`<div class="meetnotes"><b>Meeting notes</b>${esc(q.meetNotes)}</div>`:''}${q.docs&&q.docs.length?`<div class="sub">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}${tags?`<div class="tags">${tags}</div>`:''}${sitePanel}</div><div class="item-amt">${v?`<span class="amt">${money(v)}</span><span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span>`:''}</div><div class="item-act item-acts"><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}" aria-label="Status">${QSTATUS.map(s=>`<option${s===q.status?' selected':''}>${s}</option>`).join('')}</select>${visitBtn}${siteBtn}<button type="button" class="btn sm${visitDue(q)?' ghost':''}" id="qp-${q.id}" data-act="priceQuote" data-id="${q.id}">${linked?'Open pricing':'Price it'}</button>${xqBtn}${v?`<button type="button" class="btn sm ghost" data-act="emailQuote" data-id="${q.id}">Email me</button>`:''}<button type="button" class="btn sm ghost" data-act="quoteToReminder" data-id="${q.id}">Make a reminder</button><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit</button><label class="btn sm ghost filebtn" title="Attach a PDF, photo or .eml email — drop an email here to fill the blanks">Attach<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${del(key)}</div>${xqPicker}</li>`;
@@ -1790,6 +1806,7 @@ const actions={
     write(kind,a,'delete');toast('Deleted');
   },
   qfilter(d){ui.quoteFilter=d.v;},
+  openCamera(d){openCamera(d.id);},
   siteOpen(d){ui.siteQ=ui.siteQ===d.id?null:d.id;ui.confirm=null;},
   ovEnq(){ui.ovEnq=!ui.ovEnq;if(ui.ovEnq)ui.focusNext='qe-client';},
   priceQuote(d){
@@ -2270,6 +2287,35 @@ async function readPurchaseOrder(pid,file){
 /* ---------- site-visit photos on an enquiry ----------
    Taken on the phone, shrunk to ~1600px JPEG (quick on 4G), stored privately like documents and
    listed on the enquiry as q.photos. Thumbnails load through short-lived signed links. */
+/* ---------- in-app camera (site visits) ----------
+   A live camera view over the app: tap the shutter for each photo, as many as you like; every shot
+   is saved to the enquiry straight away, then Done. If the phone won't give us the camera (no
+   permission / old phone), fall back to the phone's own camera screen. */
+function openCamera(qid){
+  const fallback=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';i.onchange=()=>{if(i.files&&i.files.length)addSitePhotos(qid,[...i.files]);};i.click();};
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fallback();return;}
+  const ov=document.createElement('div');ov.className='cam-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Camera');
+  ov.innerHTML='<video class="cam-v" playsinline autoplay muted></video><div class="cam-flash"></div>'+
+    '<div class="cam-top"><button type="button" class="cam-x" aria-label="Close camera">Done</button><span class="cam-n">Point at the site and tap the button</span></div>'+
+    '<div class="cam-bot"><div class="cam-strip"></div><button type="button" class="cam-shut" aria-label="Take photo"></button></div>';
+  document.body.appendChild(ov);document.body.classList.add('cam-open');
+  const v=ov.querySelector('.cam-v'),strip=ov.querySelector('.cam-strip'),n=ov.querySelector('.cam-n');let stream=null,count=0,closed=false;
+  const close=()=>{if(closed)return;closed=true;if(stream)stream.getTracks().forEach(t=>t.stop());ov.remove();document.body.classList.remove('cam-open');ui.siteQ=qid;schedule();};
+  ov.querySelector('.cam-x').onclick=close;
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1440}},audio:false}).then(st=>{
+    if(closed){st.getTracks().forEach(t=>t.stop());return;}stream=st;v.srcObject=st;v.play().catch(()=>{});
+  }).catch(()=>{close();fallback();});
+  ov.querySelector('.cam-shut').onclick=()=>{
+    if(!v.videoWidth)return;
+    const k=Math.min(1,1600/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=Math.round(v.videoWidth*k);c.height=Math.round(v.videoHeight*k);
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    const fl=ov.querySelector('.cam-flash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');
+    try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}
+    const th=document.createElement('img');th.src=c.toDataURL('image/jpeg',0.5);strip.prepend(th);
+    count++;n.textContent=count+' photo'+(count===1?'':'s')+' — saving as you go';
+    c.toBlob(b=>{if(!b)return;const t=new Date();addSitePhotos(qid,[new File([b],'Site photo '+todayISO()+' '+pad(t.getHours())+pad(t.getMinutes())+pad(t.getSeconds())+'-'+count+'.jpg',{type:'image/jpeg'})]);},'image/jpeg',0.85);
+  };
+}
 function shrinkPhoto(file){
   return new Promise(res=>{
     if(!/^image\//.test(file.type||'')&&!/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name||'')){res(file);return;}
