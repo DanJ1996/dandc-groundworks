@@ -690,7 +690,7 @@ function bizRates(){
   const monthly=i=>num(i.amount)*(i.per==='year'?1/12:i.per==='week'?52/12:1);
   const alwaysM=items.filter(i=>i.kind!=='plant').reduce((t,i)=>t+monthly(i),0),plantM=items.filter(i=>i.kind==='plant').reduce((t,i)=>t+monthly(i),0);
   const active=Object.values(S.employees||{}).filter(e=>e&&e.active!==false).length;
-  const days=num(b.daysMonth)||19.33,hpd=num(b.hoursDay)||8.5,crew=num(b.heads)||active||1;
+  const days=num(b.daysMonth)||20,hpd=num(b.hoursDay)||8.5,crew=num(b.heads)||active||1;
   const ohDay=alwaysM/(days*crew),plantDay=plantM/(days*crew),hudson=num(b.hudson),margin=num(b.marginPct)/100;
   return {alwaysM,plantM,perWeek:(alwaysM+plantM)*12/52,ohDay,plantDay,ohHr:ohDay/hpd,plantHr:plantDay/hpd,hudson,hudsonHr:hudson/hpd,hpd,days,crew,margin,set:alwaysM+plantM>0,items,b};
 }
@@ -737,7 +737,7 @@ function bizCostsPanel(all){
   ${grp('always','Always-on overheads','Run every month whether jobs are on or not. Spread across every man-day.',R.alwaysM)}
   ${grp('plant','Plant overheads','Tipper and diggers. Only added to jobs where you tick “Our plant on this job”.',R.plantM)}
   <form class="form bc-add" data-form="bcAdd"><label class="f wide"><span>Add a cost</span><input id="bcAdd-name" name="name" placeholder="e.g. Van insurance" autocomplete="off" required></label><label class="f"><span>£</span><input id="bcAdd-amount" name="amount" inputmode="decimal" required></label><label class="f"><span>How often</span><select id="bcAdd-per" name="per"><option value="month">a month</option><option value="week">a week</option><option value="year">a year</option></select></label><label class="f"><span>Type</span><select id="bcAdd-kind" name="kind"><option value="always">Always-on</option><option value="plant">Plant</option></select></label><div class="go"><button class="btn sm">Add cost</button></div></form>
-  <div class="form" style="margin-top:12px">${[['daysMonth','Working days a month (232 a year ÷ 12 = 19.33)','19.33'],['hoursDay','Hours a working day','8.5'],['heads','Men sharing the overheads',String(act.length||1)],['hudson','Hudson top-up £ a day (not directors)','15'],['marginPct','Profit margin %','20']].map(([k,l,ph])=>`<label class="f"><span>${l}</span><input inputmode="decimal" value="${esc(nf(b[k]||''))}" placeholder="${ph}" data-chg="bcSet" data-k="${k}"></label>`).join('')}</div>
+  <div class="form" style="margin-top:12px">${[['daysMonth','Working days a month','20'],['hoursDay','Hours a working day','8.5'],['heads','Men sharing the overheads',String(act.length||1)],['hudson','Hudson top-up £ a day (not directors)','15'],['marginPct','Profit margin %','20']].map(([k,l,ph])=>`<label class="f"><span>${l}</span><input inputmode="decimal" value="${esc(nf(b[k]||''))}" placeholder="${ph}" data-chg="bcSet" data-k="${k}"></label>`).join('')}</div>
   <div class="lab-top" style="margin-top:12px"><div><span class="sub">Overhead per man / day</span><b>${money(R.ohDay)}</b><span class="sub">${money(R.ohHr)} an hour</span></div><div><span class="sub">Plant per man / day</span><b>${money(R.plantDay)}</b><span class="sub">only on jobs using it</span></div><div><span class="sub">Spread over</span><b>${R.crew} × ${hrs(R.days)}</b><span class="sub">men × days a month</span></div></div>
   ${perLad}</div></section>`;
 }
