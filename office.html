@@ -4869,8 +4869,16 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.sheet){ui.sheet=null;schedule();}});
 function syncClientList(){let dl=document.getElementById('dl-clients');if(!dl){dl=document.createElement('datalist');dl.id='dl-clients';document.body.appendChild(dl);}
   const names=Object.keys(knownClients()).sort((a,b)=>a.localeCompare(b));const sig=names.join('|');if(dl.dataset.sig===sig)return;dl.dataset.sig=sig;dl.innerHTML=names.map(n=>`<option value="${esc(n)}"></option>`).join('');}
+// While a file picker is open, don't rebuild the page: on iPhone a live update can
+// replace the file box mid-pick and the chosen file is then silently lost.
+const PICK={t:0,again:false};
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[type=file]')){PICK.t=Date.now();setTimeout(()=>{if(PICK.t&&Date.now()-PICK.t>=89000){PICK.t=0;if(PICK.again){PICK.again=false;schedule();}}},90000);}},true);
+const pickDone=()=>{if(!PICK.t)return;PICK.t=0;if(PICK.again){PICK.again=false;setTimeout(schedule,50);}};
+document.addEventListener('change',e=>{if(e.target&&e.target.type==='file')setTimeout(pickDone,0);},true);
+document.addEventListener('cancel',e=>{if(e.target&&e.target.type==='file')pickDone();},true);
 function render(){
   if(document.body.classList.contains('crew-mode'))return;
+  if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}
   syncClientList();
   autoGoLive();
   const ae=document.activeElement;let keep=null;
@@ -4905,7 +4913,7 @@ function render(){
 
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.stat[data-act]')){e.preventDefault();e.target.click();}});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=actions[el.dataset.act];if(fn){fn(el.dataset,el);schedule();}});
-view.addEventListener('change',e=>{const el=e.target;if(el&&el.hasAttribute&&el.hasAttribute('data-bqimport')){const f=el.files&&el.files[0],pid=el.getAttribute('data-bqimport');el.value='';if(f)importBoq(pid,f);return;}if(el&&el.hasAttribute&&el.hasAttribute('data-rbimport')){const f=el.files&&el.files[0];el.value='';if(f)importRateBook(f);return;}if(el&&el.hasAttribute&&el.hasAttribute('data-bcimport')){const f=el.files&&el.files[0];el.value='';if(f)importBizCosts(f);return;}if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
+view.addEventListener('change',e=>{const el=e.target;if(el&&el.hasAttribute&&el.hasAttribute('data-bqimport')){const f=el.files&&el.files[0],pid=el.getAttribute('data-bqimport');el.value='';if(f){toast('Reading the BOQ…');importBoq(pid,f);}return;}if(el&&el.hasAttribute&&el.hasAttribute('data-rbimport')){const f=el.files&&el.files[0];el.value='';if(f){toast('Loading the rate book…');importRateBook(f);}return;}if(el&&el.hasAttribute&&el.hasAttribute('data-bcimport')){const f=el.files&&el.files[0];el.value='';if(f){toast('Reading your costs…');importBizCosts(f);}return;}if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
 view.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.inp){ui[el.dataset.inp]=el.value;schedule();return;}const f=el.closest('form[data-form]');if(f&&el.name){(ui.drafts[f.dataset.form]||(ui.drafts[f.dataset.form]={}))[el.name]=el.value;}});
 view.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const name=f.dataset.form,fn=forms[name];if(!fn)return;const data=Object.fromEntries(new FormData(f));if(fn(data,f)===true)delete ui.drafts[name];schedule();});
 view.addEventListener('dragover',e=>{const z=e.target.closest('[data-droptender]');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='copy';z.classList.add('dragover');});
