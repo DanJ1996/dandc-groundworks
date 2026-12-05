@@ -118,8 +118,9 @@ Deno.serve(async (req) => {
   // Skip deleted/voided — not real money owed/paid. DRAFT / SUBMITTED / AUTHORISED
   // / PAID all kept. Build ONE batch and save it in a single round-trip: hundreds
   // of one-by-one upserts would be slow enough to time the whole function out.
-  const invoices = allInvoices.filter((i: { Type?: string; Status?: string }) =>
-    i.Type === "ACCREC" && i.Status !== "DELETED" && i.Status !== "VOIDED");
+  // Voided/deleted invoices are kept too (with nothing due), so one voided AFTER it was first
+  // synced stops counting as owed in the office instead of sitting there as AUTHORISED forever.
+  const invoices = allInvoices.filter((i: { Type?: string; Status?: string }) => i.Type === "ACCREC");
   const seen = new Set<string>();
   const rows: Array<Record<string, unknown>> = [];
   for (const inv of invoices) {
@@ -140,13 +141,22 @@ Deno.serve(async (req) => {
       status: inv.Status || "",
       date: xdate(inv.DateString || inv.Date),
       total: inv.Total ?? 0,
-      amount_due: inv.AmountDue ?? 0,
+      amount_due: (inv.Status === "VOIDED" || inv.Status === "DELETED") ? 0 : (inv.AmountDue ?? 0),
       amount_paid: inv.AmountPaid ?? 0,
       paid_date: paidDate,
+      // ex-VAT figure (the office compares jobs ex VAT) and the due date (for Overdue)
+      sub_total: inv.SubTotal ?? null,
+      due_date: xdate(inv.DueDateString || inv.DueDate),
       updated_at: new Date().toISOString(),
     });
   }
-  const { error: upErr } = await db.from("xero_status").upsert(rows, { onConflict: "ref" });
+  let { error: upErr } = await db.from("xero_status").upsert(rows, { onConflict: "ref" });
+  // Database not updated yet (xero-vat.sql not run)? Save without the two new columns so the
+  // sync keeps working exactly as before.
+  if (upErr && /sub_total|due_date/.test(String(upErr.message || ""))) {
+    const slim = rows.map(({ sub_total: _s, due_date: _d, ...r }) => r);
+    ({ error: upErr } = await db.from("xero_status").upsert(slim, { onConflict: "ref" }));
+  }
   // Surface a save problem (e.g. a missing column / stale schema cache) instead of
   // silently reporting success — the office can then show the real reason.
   if (upErr) return json({ connected: true, synced: 0, fetched: allInvoices.length, xero_error: "save failed: " + (upErr.message || upErr.code || "unknown") });

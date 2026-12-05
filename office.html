@@ -102,6 +102,9 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .sh-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sh-item{position:relative;text-align:left;font:600 1rem var(--body);padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
 .sh-item.on{border-color:var(--accent)}
+.sh-item .count{background:var(--bad);color:#fff}
+@media(min-width:761px){#fab{display:none}}
+.tab.tab-add{margin-left:auto;color:var(--on-band);font-weight:600}
 .sh-search{width:100%;text-align:left;font:500 .95rem var(--body);padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--muted);cursor:pointer}
 .sh-add{width:100%;display:flex;gap:14px;align-items:center;text-align:left;padding:12px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .sh-add:last-child{border-bottom:0}.sh-add b{display:block;font-size:1.02rem}
@@ -110,7 +113,7 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .sq-list{list-style:none;margin:0;padding:0}
 .sq-list button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px;font:inherit;color:var(--ink);cursor:pointer;display:block}
 .sq-list b{display:block}.sq-k{float:right;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
-.enq.flash{animation:enqfl 1.6s ease-out}@keyframes enqfl{0%{background:color-mix(in srgb,var(--warn) 25%,var(--surface))}100%{background:transparent}}
+.enq.flash,.item.flash{animation:enqfl 1.6s ease-out}@keyframes enqfl{0%{background:color-mix(in srgb,var(--warn) 25%,var(--surface))}100%{background:transparent}}
 @media(max-width:760px){
   .band .tabs{display:none}
   .hdr-search{display:none}
@@ -120,6 +123,8 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
   #bnav .bn-ic{font-size:1.3rem;line-height:1}
   #bnav .count{position:absolute;top:2px;left:calc(50% + 6px);background:var(--bad);color:#fff;font-size:.62rem;border-radius:999px;padding:0 5px;min-width:16px;text-align:center}
   #fab{bottom:calc(74px + env(safe-area-inset-bottom))}
+  .stat{flex-basis:130px}
+  #toast{bottom:calc(142px + env(safe-area-inset-bottom));z-index:80}
   body.crew-mode .band .tabs{display:none}
   #cbnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px max(6px,env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.08)}
   #cbnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:6px 2px;font:600 .72rem var(--body);color:var(--muted);cursor:pointer}
@@ -418,7 +423,7 @@ table.grid{border-collapse:collapse;width:100%}
 .sched.gantt .addjob{all:unset;box-sizing:border-box;display:block;width:100%;text-align:center;cursor:pointer;color:var(--muted);font-size:.72rem;font-weight:600;padding:5px 2px;border:1px dashed color-mix(in srgb,var(--line) 85%,transparent);border-radius:6px}
 .sched.gantt .addjob:hover,.sched.gantt .addjob:focus-visible{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .sdpanel{border:2px solid var(--accent)}
-.mdov{position:fixed;inset:0;z-index:40;background:rgba(15,24,34,.55);display:flex;align-items:flex-start;justify-content:center;padding:8vh 14px 14px;overflow:auto}
+.mdov{position:fixed;inset:0;z-index:80;background:rgba(15,24,34,.55);display:flex;align-items:flex-start;justify-content:center;padding:8vh 14px 14px;overflow:auto}
 .mdbox{width:100%;max-width:560px;margin:0;box-shadow:0 18px 50px rgba(0,0,0,.35)}
 .mdbox textarea{width:100%;min-height:150px;font:inherit}
 .meetnotes{margin-top:6px;padding:8px 10px;border-left:3px solid var(--info);background:color-mix(in srgb,var(--info) 10%,var(--surface));border-radius:4px;font-size:.88rem;white-space:pre-wrap}
@@ -662,6 +667,10 @@ function projTotals(p){const sub=(p.lines||[]).reduce((t,l)=>t+num(l.qty)*num(l.
 // previous one, so earlier applications stay on file and the latest shows
 // what's now due. A voided application is kept on file but counts for nothing.
 const vLineClaim=l=>num(l.qty)*num(l.rate)*(l.claimed===''||l.claimed==null?100:num(l.claimed))/100;
+const r2=x=>Math.round((+x||0)*100)/100;
+// Before a job's tender changes, stamp the old tender onto applications already issued, so their
+// figures (and certificates already sent) never move.
+const stampAppTenders=p=>(p.apps||[]).map(a=>num(a.tender)?a:{...a,tender:num(p.tender)});
 function appCalc(p){
   const tender=num(p.tender);
   const apps=(p.apps||[]).slice().sort((x,y)=>num(x.n)-num(y.n));
@@ -678,17 +687,18 @@ function appCalc(p){
     // An application is valued either as a % of the tender or — when you need it to match your
     // BOQ to the penny — as an exact £ figure (amt) that overrides the %. The percentage shown
     // everywhere is then derived back from that figure, so there's no rounding drift.
-    const worksVal=amt>0?amt:tender*num(a.pct)/100;
-    const pct=tender>0?worksVal/tender*100:num(a.pct);
+    const T=num(a.tender)||tender;   // the tender as it was when this application went out
+    const worksVal=r2(amt>0?amt:T*num(a.pct)/100);
+    const pct=T>0?worksVal/T*100:num(a.pct);
     let ownVars;
     if(tagged)ownVars=vlines.filter(l=>l.app===a.id).reduce((t,l)=>t+vLineClaim(l),0);
     else{ownVars=Math.max(0,num(a.vars)-prevStored);prevStored=num(a.vars);}
     const cumV=a.void?cumVars:cumVars+ownVars;
-    const vars=cumV;
-    const subtotal=worksVal+vars;
-    const retention=subtotal*retPct/100;
-    const netToDate=subtotal-retention;
-    const thisApp=a.void?0:netToDate-prevNet;
+    const vars=r2(cumV);
+    const subtotal=r2(worksVal+vars);
+    const retention=r2(subtotal*retPct/100);
+    const netToDate=r2(subtotal-retention);
+    const thisApp=a.void?0:r2(netToDate-prevNet);
     if(!a.void){prevNet=netToDate;cumVars=cumV;}
     return {...a,pct,ownVars:a.void?0:ownVars,vars,retPct,worksVal,subtotal,retention,netToDate,thisApp};
   });
@@ -907,7 +917,7 @@ views.overview=()=>{
   const live=list('projects').filter(p=>{const q=qByProj[p.id];return p.status==='Live'&&(!q||q.status==='Won');}).sort(byName);
   const invBy={};inv.forEach(i=>invLinks(i).forEach(l=>{invBy[l.id]=(invBy[l.id]||0)+num(i.net)*invShare(i,l.id);}));
   // Xero invoices linked to a job count toward that job's invoiced total too.
-  XERO.rows.forEach(x=>xLinks(x).forEach(l=>{invBy[l.id]=(invBy[l.id]||0)+num(x.total)*xShare(x,l.id);}));
+  XERO.rows.forEach(x=>xLinks(x).forEach(l=>{invBy[l.id]=(invBy[l.id]||0)+xNet(x)*xShare(x,l.id);}));
   const ovTot=live.reduce((t,p)=>{const h=hb[p.id]||{h:0,cost:0};t.priced+=num(p.tender)||projTotals(p).total;t.inv+=invBy[p.id]||0;t.cost+=h.cost;t.h+=h.h;return t;},{priced:0,inv:0,cost:0,h:0});
   const projBody=live.length?`<div class="scroll-x" id="sx-ov"><table class="grid" style="min-width:620px"><thead><tr><th>Project</th><th>Stage</th><th class="n">Priced</th><th class="n">Invoiced</th><th class="n">Labour to date</th><th class="n">Hours</th></tr></thead><tbody>${live.map(p=>{const h=hb[p.id]||{h:0,cost:0};return `<tr><td><button type="button" class="link" data-act="openProject" data-id="${p.id}">${esc(p.name)}</button><div class="sub">${esc(p.client||'')}</div></td><td>${pill(projPill(p.status),p.status||'Pricing')}${p.status==='Ready to start'?`<div class="startrow">${p.startDate?pill('good','Starts '+fmtD(p.startDate)):pill('warn','Set start date')}</div>`:''}</td><td class="n">${p.tender?money(num(p.tender)):money(projTotals(p).total)}</td><td class="n">${money(invBy[p.id]||0)}</td><td class="n">${money(h.cost)}</td><td class="n">${hrs(h.h)}</td></tr>`;}).join('')}</tbody><tfoot><tr class="tot"><th>Total</th><td></td><td class="n">${money(ovTot.priced)}</td><td class="n">${money(ovTot.inv)}</td><td class="n">${money(ovTot.cost)}</td><td class="n">${hrs(ovTot.h)}</td></tr></tfoot></table></div><div class="panel-b">${goBtn('projects','All projects')}</div>`:empty('No projects yet','Add a project to price it off the rate card and attach its drawings.',goBtn('projects','Add a project'));
   const projects=dropSec('projects','Current projects'+(live.length?' <span class="sub">'+live.length+' on</span>':''),`Priced <strong>${money(ovTot.priced)}</strong> · Invoiced <strong>${money(ovTot.inv)}</strong>`,projBody);
@@ -924,12 +934,12 @@ views.overview=()=>{
     const spans=[[p.startDate,e]].concat((p.visits||[]).map(v=>[v.from,v.to||v.from]));if(!spans.some(([a,b])=>a&&a<=today&&b>=today))return;
     const g=gangOf(p.gang);TL(g?g.c:'--nogang',`<button type="button" class="link sdl-t" data-act="openProject" data-id="${p.id}">${esc(p.name||'Job')}</button>`,[g?esc(g.name):'No gang yet',p.site?esc(p.site)+mapLink(p.site):''].filter(Boolean).join(' · '));});
   const tVis=list('quotes').filter(q=>q.visitDate===today).map(q=>asVisit('q',q)).concat(list('projects').filter(p=>p.visitDate===today).map(p=>asVisit('p',p))).sort((a,b)=>String(a.visitTime||'').localeCompare(String(b.visitTime||'')));
-  tVis.forEach(v=>TL('--info',`<span class="sdl-t">${v.visitTime?esc(v.visitTime)+' · ':''}${esc(v.client||'Visit')}</span>`,['Site visit'+(v.visitBy?' · '+esc(v.visitBy):''),v.site?esc(v.site)+mapLink(v.site):'',v.visitDone?'Done':''].filter(Boolean).join(' · '),v.phone?`<a class="td-call" href="${esc(telHref(v.phone))}">📞 ${esc(v.phone)}</a>`:''));
+  tVis.forEach(v=>TL('--info',`<button type="button" class="link sdl-t" ${v.vkind==='p'?`data-act="openProject" data-id="${v.id}"`:`data-act="searchGo" data-k="q" data-id="${v.id}"`}>${v.visitTime?esc(v.visitTime)+' · ':''}${esc(v.client||'Visit')}</button>`,['Site visit'+(v.visitBy?' · '+esc(v.visitBy):''),v.site?esc(v.site)+mapLink(v.site):'',v.visitDone?'Done':''].filter(Boolean).join(' · '),v.phone?`<a class="td-call" href="${esc(telHref(v.phone))}">📞 ${esc(v.phone)}</a>`:''));
   list('events').filter(e=>e.from&&e.from<=today&&evEnd(e)>=today).forEach(e=>{const g=gangOf(e.gang);TL(g?g.c:evCat(e).c,`<span class="sdl-t">${esc(evLabel(e))}</span>`,e.site?esc(e.site)+mapLink(e.site):'');});
   list('holidays').filter(h=>h.status==='approved'&&h.from&&h.to&&h.from<=today&&h.to>=today).forEach(h=>TL('--muted',`<span class="sdl-t">${esc((h.name||'Crew')+' off')}</span>`,h.time&&h.from===h.to?'from '+esc(h.time):''));
   dayNoteItems(today).forEach(n=>TL('--note',`<span class="sdl-t td-note">${esc(n.text)}</span>`,'Note'));
-  const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="tab" data-tab="schedule">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
-  return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${todaySec}${statsSec}${setup}${attention}${diary}${timeoff}${projects}`;
+  const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="thisWeek">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
+  return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${todaySec}${attention}${diary}${statsSec}${setup}${timeoff}${projects}`;
 };
 
 views.schedule=()=>{
@@ -1327,16 +1337,17 @@ views.quotes=()=>{
     const vWhen=q.visitDate?dayLabel(q.visitDate,today)+(q.visitTime?' '+q.visitTime:'')+(q.visitBy?' · '+q.visitBy:''):'';
     const B=(act,label,o={})=>`<button type="button" class="btn${o.ghost?' ghost':''}${o.sm?' sm':''}" data-act="${act}" data-id="${q.id}"${o.attrs||''}>${label}</button>`;
     let nextT='',nextB='';
-    if(stage===1&&!vBooked){nextT='Book a site visit — or skip it if you can price from what they’ve told you.';nextB=`<button type="button" class="btn" data-act="edit" data-key="${vkey}">Book site visit</button>${B('siteOpen','On site now',{ghost:1})}${B('priceQuote','No visit — price it',{ghost:1})}`;}
-    else if(stage===1){nextT=`Site visit <b>${esc(vWhen)}</b>${q.visitNotes?' — '+esc(q.visitNotes):''}`;nextB=`${B('siteOpen',siteOpen?'Close site visit':'Start site visit')}<button type="button" class="btn ghost" data-act="edit" data-key="${vkey}">Change date</button>`;}
+    if(stage===1&&!vBooked&&siteOpen){nextT='On site now — take photos and notes, then finish.';nextB=`${B('finishVisit','Finish visit')}${B('siteOpen','Close',{ghost:1})}`;}
+    else if(stage===1&&!vBooked){nextT='Book a site visit — or skip it if you can price from what they’ve told you.';nextB=`<button type="button" class="btn" data-act="edit" data-key="${vkey}">Book site visit</button>${B('siteOpen','On site now',{ghost:1})}${B('priceQuote','No visit — price it',{ghost:1})}`;}
+    else if(stage===1){nextT=`Site visit <b>${esc(vWhen)}</b>${q.visitNotes?' — '+esc(q.visitNotes):''}`;nextB=siteOpen?`${B('finishVisit','Finish visit')}${B('siteOpen','Close',{ghost:1})}`:`${B('siteOpen','Start site visit')}<button type="button" class="btn ghost" data-act="edit" data-key="${vkey}">Change date</button>`;}
     else if(stage===2){nextT=(vDone?'Visited'+(q.visitDate?' '+fmtD(q.visitDate):'')+'. ':'')+'Price it up — the photos and notes go with it.';nextB=`${B('priceQuote',linked?'Open pricing':'Price it')}${xqBtn}`;}
     else if(stage===3){nextT=`Priced at <b>${money(v)}</b>. Send it, then mark it sent.`;nextB=`${B('qSent','Mark quote sent')}${B('priceQuote','Open pricing',{ghost:1})}${B('emailQuote','Email me',{ghost:1})}`;}
-    else if(stage===4){nextT=`Quote sent — <b>${money(v)}</b>. Waiting to hear back.`;nextB=`${B('qWon','Won')}${B('qLost','Lost',{ghost:1})}${B('priceQuote','Open pricing',{ghost:1})}`;}
+    else if(stage===4){nextT=v?`Quote sent — <b>${money(v)}</b>. Waiting to hear back.`:'Quote sent. Waiting to hear back.';nextB=`${B('qWon','Won')}${B('qLost','Lost',{ghost:1})}${B('priceQuote','Open pricing',{ghost:1})}`;}
     else if(stage===5){nextT='Won — it’s a job now.';nextB=B('priceQuote','Open the job');}
     else {nextT='Lost.';nextB='';}
     const hasSite=ph.length||String(q.meetNotes||'').trim();
     const siteSum=!siteOpen&&hasSite?`<button type="button" class="enq-site-sum" data-act="siteOpen" data-id="${q.id}">${ph.length?thumbs:''}<span>${[ph.length?ph.length+' photo'+(ph.length===1?'':'s'):'',String(q.meetNotes||'').trim()?'site notes':''].filter(Boolean).join(' · ')} — tap to open</span></button>`:'';
-    const finish=siteOpen&&vBooked?`<div class="go">${B('finishVisit','Finish visit')}</div>`:'';
+    const finish='';
     return `<li class="enq${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}">
       <div class="enq-h"><div class="enq-t"><strong>${esc(q.client||'—')}</strong><div class="enq-job">${esc(q.job||'')}${q.workType?' <span class="sub">· '+esc(q.workType)+'</span>':''}</div></div>${v?`<div class="enq-val">${money(v)}<span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span></div>`:''}</div>
       ${meta?`<div class="enq-meta">${meta}</div>`:''}
@@ -1346,7 +1357,7 @@ views.quotes=()=>{
       <div class="enq-next"><div class="enq-next-t">${nextT}</div>${nextB?`<div class="enq-next-b">${nextB}</div>`:''}</div>
       ${siteOpen?sitePanel.replace('</div>`','</div>')+finish:siteSum}
       ${q.docs&&q.docs.length?`<div class="sub enq-docs">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}
-      <details class="enq-more"><summary>More</summary><div class="enq-more-b"><label class="f"><span>Status</span><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}">${QSTATUS.map(x=>`<option${x===q.status?' selected':''}>${x}</option>`).join('')}</select></label><div class="item-act"><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit details</button>${q.visitDate?`<button type="button" class="btn sm ghost" data-act="edit" data-key="${vkey}">Change site visit</button>`:''}<label class="btn sm ghost filebtn">Attach file<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${stage<3?xqBtn:''}${v?B('emailQuote','Email me',{ghost:1,sm:1}):''}${B('quoteToReminder','Make a reminder',{ghost:1,sm:1})}${del(key)}</div></div></details>
+      <details class="enq-more"><summary>More</summary><div class="enq-more-b"><label class="f"><span>Status</span><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}">${QSTATUS.map(x=>`<option${x===q.status?' selected':''}>${x}</option>`).join('')}</select></label><div class="item-act"><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit details</button>${q.visitDate?`<button type="button" class="btn sm ghost" data-act="edit" data-key="${vkey}">Change site visit</button>`:''}<label class="btn sm ghost filebtn">Attach file<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${stage!==2&&stage<3?xqBtn:''}${v?B('emailQuote','Email me',{ghost:1,sm:1}):''}${B('quoteToReminder','Make a reminder',{ghost:1,sm:1})}${del(key)}</div></div></details>
       ${xqPicker}</li>`;
   };
   // Bands: new/unpriced → out on tender (has a figure) → decided. "Out on tender" carries its total
@@ -1394,14 +1405,19 @@ function dwLoggedFor(p){
 const parseLinks=v=>String(v||'').split(',').map(t=>t.trim()).filter(Boolean).map(t=>{const k=t.split('=');return {id:k[0],amt:(k[1]!=null&&k[1]!=='')?num(k[1]):null};});
 const encodeLinks=L=>(L||[]).filter(l=>l&&l.id).map(l=>l.id+(l.amt!=null&&l.amt>0?'='+(Math.round(l.amt*100)/100):'')).join(',')||null;
 const invLinks=i=>Array.isArray(i.projectIds)&&i.projectIds.length?i.projectIds.filter(l=>l&&l.id):(i.projectId?[{id:i.projectId,amt:null}]:[]);
-const xLinks=x=>parseLinks(x.project_id);
-function linkShare(L,pid,total){const me=L.find(l=>l.id===pid);if(!me)return 0;if(L.length===1)return 1;total=num(total);if(total<=0)return 1/L.length;
-  const fixed=L.filter(l=>l.amt!=null).reduce((s,l)=>s+l.amt,0),free=L.filter(l=>l.amt==null).length;
-  if(me.amt!=null)return Math.min(1,me.amt/total);return free?Math.max(0,total-fixed)/free/total:0;}
+const xDead=x=>/^(VOIDED|DELETED)$/i.test(String(x.status||''));
+const xNet=x=>x.sub_total!=null&&x.sub_total!==''?num(x.sub_total):num(x.total);   // ex VAT once xero-vat.sql + new sync are in
+const xLinks=x=>xDead(x)?[]:parseLinks(x.project_id);
+function linkShare(L,pid,total){const me=L.find(l=>l.id===pid);if(!me)return 0;if(L.length===1)return 1;total=num(total);
+  // Typed amounts first; blanks split whatever's left. Then scale so the jobs' shares always add up
+  // to exactly the whole invoice (amounts typed too high or too low can't create or lose money).
+  const fixed=L.filter(l=>l.amt!=null).reduce((s,l)=>s+num(l.amt),0),free=L.filter(l=>l.amt==null).length;
+  const left=Math.max(0,total-fixed);const raw=L.map(l=>l.amt!=null?num(l.amt):(free?left/free:0));const sum=raw.reduce((a,b)=>a+b,0);
+  if(sum<=0)return 1/L.length;return raw[L.indexOf(me)]/sum;}
 const invHas=(i,pid)=>invLinks(i).some(l=>l.id===pid), xHas=(x,pid)=>xLinks(x).some(l=>l.id===pid);
-const invShare=(i,pid)=>linkShare(invLinks(i),pid,num(i.net)), xShare=(x,pid)=>linkShare(xLinks(x),pid,num(x.total));
+const invShare=(i,pid)=>linkShare(invLinks(i),pid,num(i.net)), xShare=(x,pid)=>linkShare(xLinks(x),pid,xNet(x));
 const linksLabel=(L,total)=>L.map(l=>projName(l.id)+(L.length>1?' ('+money(num(total)*linkShare(L,l.id,total))+')':'')).join(' + ');
-function xeroInvoicedFor(pid){return XERO.rows.reduce((s,x)=>s+num(x.total)*xShare(x,pid),0);}
+function xeroInvoicedFor(pid){return XERO.rows.reduce((s,x)=>s+xNet(x)*xShare(x,pid),0);}
 // One compact "£X invoiced · £Y logged · £Z to bill" tally for a cost-plus job.
 function costPlusTally(p){
   const logged=dwLoggedFor(p),inv=xeroInvoicedFor(p.id);
@@ -1414,11 +1430,11 @@ views.projects=()=>{
   const p=ui.project&&S.projects[ui.project];
   if(p)return vProject({...p,id:ui.project});
   const hb=hoursByProject(), invBy={}, invDueBy={};
-  list('invoices').forEach(i=>invLinks(i).forEach(l=>{const v=num(i.net)*invShare(i,l.id);invBy[l.id]=(invBy[l.id]||0)+v;if(!i.paid)invDueBy[l.id]=(invDueBy[l.id]||0)+v;}));
+  list('invoices').forEach(i=>invLinks(i).forEach(l=>{const v=num(i.net)*invShare(i,l.id);invBy[l.id]=(invBy[l.id]||0)+v;if(i.sent&&!i.paid)invDueBy[l.id]=(invDueBy[l.id]||0)+v;}));
   // Money still owed per job = unpaid Xero amount-due + unpaid app invoices. Drives the
   // "Awaiting £X / Paid" marker so a finished-but-unpaid job reads its money status at a glance.
-  const xDueBy={},xPaidBy={};
-  XERO.rows.forEach(x=>xLinks(x).forEach(l=>{const sh=xShare(x,l.id);xDueBy[l.id]=(xDueBy[l.id]||0)+num(x.amount_due)*sh;xPaidBy[l.id]=(xPaidBy[l.id]||0)+num(x.amount_paid)*sh;}));
+  const xDueBy={},xPaidBy={},xInvBy={};
+  XERO.rows.forEach(x=>xLinks(x).forEach(l=>{const sh=xShare(x,l.id);xDueBy[l.id]=(xDueBy[l.id]||0)+num(x.amount_due)*sh;xPaidBy[l.id]=(xPaidBy[l.id]||0)+num(x.amount_paid)*sh;xInvBy[l.id]=(xInvBy[l.id]||0)+xNet(x)*sh;}));
   const owedFor=id=>(xDueBy[id]||0)+(invDueBy[id]||0);
   // Enquiries still being priced live a "project" record (created by Price it) linked from an
   // open quote. Those belong in Dayworks/enquiries, not here — only show them as projects once
@@ -1428,7 +1444,7 @@ views.projects=()=>{
   // A job counts as "has an invoice" once a Xero invoice is linked to it or an app invoice is
   // raised against it — that's when the Interim / Complete buttons appear on its row.
   const xByProj={};XERO.rows.forEach(x=>xLinks(x).forEach(l=>{xByProj[l.id]=true;}));
-  const hasInv=q=>!!xByProj[q.id]||(invBy[q.id]||0)>0;
+  const hasInv=q=>!!xByProj[q.id]||(invBy[q.id]||0)>0||appCalc(q).invoicedToDate>0;
   // Three sections: live jobs still running, jobs part-billed on interim/valuation (still on site),
   // and finished jobs. Interim and Completed live in their own collapsible dropdowns.
   // If any job is on a day-works basis, make sure the Dayworks figures are loaded so
@@ -1443,7 +1459,7 @@ views.projects=()=>{
     let acts='';
     if(sec==='done')acts=`<button type="button" class="btn sm ghost" data-act="projReopen" data-id="${q.id}">Reopen</button>`;
     else if(sec==='interim')acts=`<button type="button" class="btn sm" data-act="projComplete" data-id="${q.id}">Complete</button><button type="button" class="btn sm ghost" data-act="projActive" data-id="${q.id}">Back to current</button>`;
-    else if(hasInv(q))acts=`<button type="button" class="btn sm ghost" data-act="projInterim" data-id="${q.id}">Interim</button><button type="button" class="btn sm" data-act="projComplete" data-id="${q.id}">Complete</button>`;
+    else if(hasInv(q)||(q.endDate&&q.endDate<=todayISO()))acts=`<button type="button" class="btn sm ghost" data-act="projInterim" data-id="${q.id}">Interim</button><button type="button" class="btn sm" data-act="projComplete" data-id="${q.id}">Complete</button>`;
     // Bin button on every row — a recoverable soft-delete (lands in the Bin tab).
     acts+=`<button type="button" class="btn sm ghost binbtn" data-act="binJob" data-id="${q.id}" aria-label="Move ${esc(q.name||'job')} to the Bin" title="Move to Bin">🗑</button>`;
     const isDW=q.basis==='dayworks';
@@ -1453,7 +1469,7 @@ views.projects=()=>{
     const appInv=appCalc(q).invoicedToDate;
     // Count the Xero invoices linked to this job too — otherwise a fixed-price job that's been
     // invoiced in Xero (and is just awaiting payment) wrongly shows £0 invoiced here.
-    const xInv=xeroInvoicedFor(q.id);
+    const xInv=xInvBy[q.id]||0;
     const invAmt=appInv>0?appInv:(xInv>0?xInv:(invBy[q.id]||0));
     // Left figure = the job's own price (tender, or priced lines). When neither's been set but
     // it's been invoiced straight through Xero, show the invoiced figure instead of a bare £0.
@@ -1462,11 +1478,11 @@ views.projects=()=>{
     const amtRight=isDW?costPlusTally(q):`<span>${money(invAmt)} invoiced</span><span class="sub">${hrs(h.h)} h · ${money(h.cost)} labour</span>`;
     // Money marker: once a job has an invoice (Xero or app), show amber "Awaiting £X" while any
     // money's still owed, or "Paid" when it's all in — so a done-but-unpaid job reads at a glance.
-    const hasInvoice=(xDueBy[q.id]!=null||xPaidBy[q.id]!=null||(invBy[q.id]||0)>0);
+    const hasInvoice=(xDueBy[q.id]!=null||xPaidBy[q.id]!=null||(invBy[q.id]||0)>0||appInv>0);
     const owed=owedFor(q.id);
     const moneyPill=hasInvoice?(owed>0.5?pill('warn','Awaiting '+money0(owed)):pill('info','Paid')):'';
-    const jStep=q.status==='Complete'?(owed>0.5?3:4):(q.interim||(q.status==='Live'&&hasInvoice))?3:q.status==='Live'?2:q.status==='Ready to start'?1:0;
-    const jSteps=stepBarHTML(['Priced','Booked','On site','Billed','Paid'],jStep,q.status==='Complete'&&owed<=0.5);
+    const jStep=q.status==='Complete'?((!hasInvoice||owed>0.5)?3:4):(q.interim||(q.status==='Live'&&hasInvoice))?3:q.status==='Live'?2:q.status==='Ready to start'?1:0;
+    const jSteps=stepBarHTML(['Priced','Booked','On site','Billed','Paid'],jStep,q.status==='Complete'&&hasInvoice&&owed<=0.5);
     return `<li class="item"><div class="item-main"><button type="button" class="link" id="po-${q.id}" data-act="openProject" data-id="${q.id}">${esc(q.name)}</button><div class="sub">${[q.client,q.site,q.po?'PO '+q.po:''].filter(Boolean).map(esc).join(' · ')}${mapLink(q.site)}</div>${jSteps}</div><div>${pill(projPill(q.status),q.status||'Pricing')}${isDW?' '+pill('info','Cost-plus'):''}${moneyPill?' '+moneyPill:''}${q.status==='Ready to start'?`<div class="startrow"><button type="button" data-act="setStartAsk" data-id="${q.id}" style="background:none;border:0;padding:0;cursor:pointer;font:inherit">${q.startDate?pill('good','Starts '+fmtD(q.startDate)):pill('warn','Set start date')}</button></div>`:''}</div><div class="item-amt">${amtMain}</div><div class="item-amt">${amtRight}</div>${acts?`<div class="item-act">${acts}</div>`:''}</li>`;};
   // Current jobs split into their own collapsible dropdowns by stage, so the live jobs are
   // clearly apart from ones still being priced (a "Pricing" job is still a tender, not on site).
@@ -1502,7 +1518,7 @@ function vProject(p){
   const cpToBill=dwLogged==null?null:dwLogged-xInv;
   const cpKv=isDW?`<div><span class="sub">Day works logged</span><strong>${dwLogged==null?'…':money(dwLogged)}</strong></div><div><span class="sub">Invoiced (Xero)</span><strong>${money(xInv)}</strong></div><div><span class="sub">Still to bill</span><strong>${cpToBill==null?'…':money(Math.max(0,cpToBill))}</strong></div><div><span class="sub">Paid (Xero)</span><strong>${money(xPaid)}</strong></div>`:'';
   const pf=(k,label,o={})=>`<label class="f ${o.cls||''}"><span>${label}</span><input id="pf-${k}" value="${esc(p[k]??'')}" data-chg="pf" data-id="${p.id}" data-k="${k}" ${o.attrs||''}></label>`;
-  const details=`<section class="panel"><div class="panel-h"><h3>Details</h3><div class="item-act">${p.site?mapLink(p.site):''}${del('projects/'+p.id,'Delete project')}</div></div><div class="panel-b form">${pf('name','Project',{cls:'wide'})}${pf('client','Client',{attrs:'list="dl-clients" autocomplete="off"'})}${pf('site','Site',{attrs:'data-addr autocomplete="off"'})}${pf('po','PO number')}<label class="f"><span>Stage</span><select id="pf-status" data-chg="pf" data-id="${p.id}" data-k="status">${PSTATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></label><label class="f"><span>Billing basis</span><select id="pf-basis" data-chg="pf" data-id="${p.id}" data-k="basis"><option value=""${!p.basis?' selected':''}>Fixed price / tender</option><option value="dayworks"${p.basis==='dayworks'?' selected':''}>Day works / cost-plus</option></select></label>${isDW?`<label class="f"><span>Day works folder</span><select id="pf-dwJob" data-chg="pf" data-id="${p.id}" data-k="dwJob"><option value="">Match by project name (${esc(p.name||'—')})</option>${(DWDATA.jobs||[]).map(j=>`<option value="${esc(j.title)}"${p.dwJob===j.title?' selected':''}>${esc(j.title)}${j.client?' · '+esc(j.client):''}</option>`).join('')}${p.dwJob&&!(DWDATA.jobs||[]).some(j=>j.title===p.dwJob)?`<option value="${esc(p.dwJob)}" selected>${esc(p.dwJob)}</option>`:''}</select></label>`:''}<label class="f"><span>Start date</span><input id="pf-startDate" type="date" value="${esc(p.startDate||'')}" data-chg="pf" data-id="${p.id}" data-k="startDate"></label><label class="f"><span>End date</span><input id="pf-endDate" type="date" value="${esc(p.endDate||'')}" data-chg="pf" data-id="${p.id}" data-k="endDate"></label><label class="f"><span>Gang on this job</span><select id="pf-gang" data-chg="pf" data-id="${p.id}" data-k="gang"><option value="">Unassigned</option>${GANGS.map(g=>`<option value="${g.k}"${p.gang===g.k?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label><label class="f full"><span>Notes</span><textarea id="pf-notes" data-chg="pf" data-id="${p.id}" data-k="notes">${esc(p.notes||'')}</textarea></label></div><div class="panel-b kv">${isDW?cpKv:`<div><span class="sub">Priced</span><strong>${money(t.total)}</strong></div><div><span class="sub">Tender</span><strong>${p.tender?money(num(p.tender)):'—'}</strong></div><div><span class="sub">Invoiced</span><strong>${money(invNet)}</strong></div><div><span class="sub">Paid</span><strong>${money(paid)}</strong></div>`}<div><span class="sub">Labour to date</span><strong>${money(h.cost)}</strong></div><div><span class="sub">Hours booked</span><strong>${hrs(h.h)}</strong></div></div></section>`;
+  const details=`<section class="panel"><div class="panel-h"><h3>Details</h3><div class="item-act">${p.site?mapLink(p.site):''}<button type="button" class="btn sm ghost" data-act="binJob" data-id="${p.id}">Move to Bin</button></div></div><div class="panel-b form">${pf('name','Project',{cls:'wide'})}${pf('client','Client',{attrs:'list="dl-clients" autocomplete="off"'})}${pf('site','Site',{attrs:'data-addr autocomplete="off"'})}${pf('po','PO number')}<label class="f"><span>Stage</span><select id="pf-status" data-chg="pf" data-id="${p.id}" data-k="status">${PSTATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></label><label class="f"><span>Billing basis</span><select id="pf-basis" data-chg="pf" data-id="${p.id}" data-k="basis"><option value=""${!p.basis?' selected':''}>Fixed price / tender</option><option value="dayworks"${p.basis==='dayworks'?' selected':''}>Day works / cost-plus</option></select></label>${isDW?`<label class="f"><span>Day works folder</span><select id="pf-dwJob" data-chg="pf" data-id="${p.id}" data-k="dwJob"><option value="">Match by project name (${esc(p.name||'—')})</option>${(DWDATA.jobs||[]).map(j=>`<option value="${esc(j.title)}"${p.dwJob===j.title?' selected':''}>${esc(j.title)}${j.client?' · '+esc(j.client):''}</option>`).join('')}${p.dwJob&&!(DWDATA.jobs||[]).some(j=>j.title===p.dwJob)?`<option value="${esc(p.dwJob)}" selected>${esc(p.dwJob)}</option>`:''}</select></label>`:''}<label class="f"><span>Start date</span><input id="pf-startDate" type="date" value="${esc(p.startDate||'')}" data-chg="pf" data-id="${p.id}" data-k="startDate"></label><label class="f"><span>End date</span><input id="pf-endDate" type="date" value="${esc(p.endDate||'')}" data-chg="pf" data-id="${p.id}" data-k="endDate"></label><label class="f"><span>Gang on this job</span><select id="pf-gang" data-chg="pf" data-id="${p.id}" data-k="gang"><option value="">Unassigned</option>${GANGS.map(g=>`<option value="${g.k}"${p.gang===g.k?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label><label class="f full"><span>Notes</span><textarea id="pf-notes" data-chg="pf" data-id="${p.id}" data-k="notes">${esc(p.notes||'')}</textarea></label></div><div class="panel-b kv">${isDW?cpKv:`<div><span class="sub">Priced</span><strong>${money(t.total)}</strong></div><div><span class="sub">Tender</span><strong>${p.tender?money(num(p.tender)):'—'}</strong></div><div><span class="sub">Invoiced</span><strong>${money(invNet)}</strong></div><div><span class="sub">Paid</span><strong>${money(paid)}</strong></div>`}<div><span class="sub">Labour to date</span><strong>${money(h.cost)}</strong></div><div><span class="sub">Hours booked</span><strong>${hrs(h.h)}</strong></div></div></section>`;
   const rates=list('rates'), cats=[...new Set(rates.map(r=>r.cat||'Other'))].sort();
   const lines=p.lines||[];
   const ln=(l,k,cls,extra='')=>`<input id="ln-${l.id}-${k}" class="${cls}" value="${esc(nf(l[k]))}" data-chg="line" data-id="${p.id}" data-l="${l.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
@@ -1583,7 +1599,8 @@ function vProject(p){
     :`<button type="button" class="btn sm" data-act="findInvoice" data-q="${esc(p.client||p.name)}">Find invoice</button>`;
   const backBtn=ui.projectFrom==='schedule'
     ?`<button type="button" class="btn ghost sm" id="p-back" data-act="backToSchedule">‹ Back to schedule</button>`
-    :`<button type="button" class="btn ghost sm" id="p-back" data-act="closeProject">‹ All projects</button>`;
+    :ui.projectFrom==='quotes'?`<button type="button" class="btn ghost sm" id="p-back" data-act="backToEnq">‹ Back to enquiry</button>`
+    :`<button type="button" class="btn ghost sm" id="p-back" data-act="closeProject">‹ All jobs</button>`;
   const lead=leadOf(p.gang);
   return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${tenderBox}${variations}${appsBox}${pricing}${meetings}${documents}`;
 }
@@ -1612,12 +1629,13 @@ views.invoices=()=>{
   const xPaidM=XERO.rows.filter(x=>x.paid_date&&String(x.paid_date).slice(0,7)===month);
   const xDraftSum=xDraft.reduce((t,x)=>t+num(x.total),0);
   const xAwaitSum=xSent.reduce((t,x)=>t+num(x.amount_due),0);
+  const xOver=xSent.filter(x=>x.due_date&&String(x.due_date)<today), xOverSum=xOver.reduce((t,x)=>t+num(x.amount_due),0);
   const xPaidSum=xPaidM.reduce((t,x)=>t+num(x.amount_paid),0);
   // Each card is a tap target — tap it to see exactly those invoices (app + Xero) in one
   // focused list; tap again (or "Show everything") to go back to the full page.
   const sf=ui.invFilter||'';
   const stat=(f,k,v,sub,bad)=>`<div class="stat${bad?' bad':''}${sf===f?' on':''}" data-act="invFilter" data-f="${f}" role="button" tabindex="0" title="Show ${esc(k)}"><span class="k">${k}</span><span class="v">${v}</span><span class="sub">${sub}</span></div>`;
-  const stats=`<div class="stats">${stat('tosend','To send',money0(g(toSend)+xDraftSum),(toSend.length+xDraft.length)+' to go out')}${stat('awaiting','Awaiting payment',money0(g(awaiting)+xAwaitSum),(awaiting.length+xSent.length)+' sent')}${stat('overdue','Overdue',money0(g(overdue)),overdue.length+' past terms',overdue.length)}${stat('paid','Paid in '+MON[+month.slice(5)-1],money0(g(paidM)+xPaidSum),(paidM.length+xPaidM.length)+' received')}</div>`;
+  const stats=`<div class="stats">${stat('tosend','To send',money0(g(toSend)+xDraftSum),(toSend.length+xDraft.length)+' to go out')}${stat('awaiting','Awaiting payment',money0(g(awaiting)+xAwaitSum),(awaiting.length+xSent.length)+' sent')}${stat('overdue','Overdue',money0(g(overdue)+xOverSum),(overdue.length+xOver.length)+' past terms',overdue.length+xOver.length)}${stat('paid','Paid in '+MON[+month.slice(5)-1],money0(g(paidM)+xPaidSum),(paidM.length+xPaidM.length)+' received')}</div>`;
   const add=`<section class="panel"><div class="panel-h"><h3>Add an invoice to send</h3></div><form class="panel-b form" data-form="invoice">${invFields('invoice',{sendBy:today},false)}<div class="go"><button class="btn">Add invoice</button></div></form></section>`;
   const xPill=s=>{s=String(s||'').toUpperCase();const paid=s==='PAID',sent=s==='AUTHORISED'||s==='SUBMITTED';return `<span class="inv-badge" style="background:${paid?'#2e9e5b':sent?'#c9892b':'#8a8f99'}">${paid?'Paid':sent?'Sent':s==='DRAFT'?'Draft':s==='VOIDED'?'Voided':esc(s||'—')}</span>`;};
   // Show the client alongside the job so near-identical descriptions (two "Patio works",
@@ -1630,7 +1648,7 @@ views.invoices=()=>{
     const href=xHref(x);
     const subs=[x.date?fmtD(x.date):'',(x.ref&&x.ref!==x.number)?esc(x.ref):'',linked?'Linked to '+esc(linked):''].filter(Boolean).join(' · ');
     return `<li class="item"><div class="item-main"><strong>${esc(x.number||x.ref||'—')}</strong>${x.contact?' · '+esc(x.contact):''}${subs?`<div class="sub">${subs}</div>`:''}${editing?(()=>{const L=xLinks(x);const rows=L.concat([{id:'',amt:null}]).map((l,k)=>`<div class="xl-row"><select data-xl-p aria-label="Job ${k+1}">${projOpts(l.id)}</select><input data-xl-a inputmode="decimal" placeholder="£ ex VAT (optional)" value="${l.amt!=null?esc(String(l.amt)):''}" aria-label="Amount for job ${k+1}"></div>`).join('');
-      return `<div class="xlinks"><div class="sub">One job, or several if this is a combined invoice. Leave the £ blank to split it evenly.</div>${rows}<div class="go"><button type="button" class="btn sm" data-act="xlinkSave" data-ref="${esc(x.ref)}">Save</button><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">Cancel</button></div></div>`;})():''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:num(x.amount_due)?`<span class="sub">${money(num(x.amount_due))} due</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Close':x.project_id?(xLinks(x).length>1?'Change jobs':'Change job'):'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}</div></li>`;
+      return `<div class="xlinks"><div class="sub">One job, or several if this is a combined invoice. Leave the £ blank to split it evenly.</div>${rows}<div class="go"><button type="button" class="btn sm" data-act="xlinkSave" data-ref="${esc(x.ref)}">Save</button><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">Cancel</button></div></div>`;})():''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${num(x.amount_due)>0?`<span class="sub">${money(num(x.amount_due))} due${x.paid_date?' · part-paid '+fmtD(x.paid_date):''}${x.due_date&&String(x.due_date)<todayISO()?' · overdue':''}</span>`:x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Close':x.project_id?(xLinks(x).length>1?'Change jobs':'Change job'):'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}</div></li>`;
   };
   const xLinked=XERO.rows.filter(x=>x.project_id);
   const xFind=String(ui.xfind||'').trim().toLowerCase();
@@ -1665,7 +1683,7 @@ views.invoices=()=>{
     const act=i.st==='paid'?`<button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="">Not paid</button>`
       :i.sent?`<button type="button" class="btn sm" id="ip-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="today">Mark paid</button><button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="">Not sent</button>`
       :`<button type="button" class="btn sm" id="is-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="today">Mark sent</button>`;
-    return `<li class="item"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div>${stepBarHTML(['To send','Sent','Paid'],i.st==='paid'?2:(i.st==='awaiting'||i.st==='overdue')?1:0,i.st==='paid')}</div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div></li>`;
+    return `<li class="item" data-inv="${esc(i.id)}"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div>${stepBarHTML(['To send','Sent','Paid'],i.st==='paid'?2:(i.st==='awaiting'||i.st==='overdue')?1:0,i.st==='paid')}</div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div></li>`;
   };
   const sec=(title,rows,emptyT,emptyD)=>`<section class="panel"><div class="panel-h"><h3>${title}</h3><span class="sub">${rows.length?money(rows.reduce((t,i)=>t+num(i.net),0))+' net':''}</span></div>${rows.length?`<ul class="items">${rows.map(row).join('')}</ul>`:empty(emptyT,emptyD)}</section>`;
   const headHtml=`<div class="head"><div><h2>Invoices</h2><p class="sub">What needs sending, what has been sent, and what has been paid.</p></div></div>`;
@@ -1675,7 +1693,7 @@ views.invoices=()=>{
     const M={
       tosend:{t:'To send',app:toSend,x:xDraft,tot:g(toSend)+xDraftSum,note:'Drafts in Xero plus any invoices you still need to send.'},
       awaiting:{t:'Awaiting payment',app:awaiting,x:xSent,tot:g(awaiting)+xAwaitSum,note:'Sent and still owed to you.'},
-      overdue:{t:'Overdue',app:overdue,x:[],tot:g(overdue),note:'Past their payment terms.'},
+      overdue:{t:'Overdue',app:overdue,x:xOver,tot:g(overdue)+xOverSum,note:'Past their payment terms.'},
       paid:{t:'Paid in '+MON[+month.slice(5)-1],app:paidM,x:xPaidM,tot:g(paidM)+xPaidSum,note:'Money received this month.'}
     }[ui.invFilter];
     if(M){
@@ -1796,7 +1814,7 @@ const actions={
     if(!String(dr.received||'').trim())dr.received=x.received||todayISO();
     toast('Filled from the email \u2014 check it over and tap Add enquiry.');
   },
-  tab(d){ui.sheet=null;ui.tab=d.tab;ui.edit=null;ui.confirm=null;ui.projectFrom='';if(d.tab==='projects')ui.project=null;try{localStorage.setItem('dc-tab',d.tab);}catch(e){}try{history.replaceState(null,'','#'+d.tab);}catch(e){}window.scrollTo(0,0);},
+  tab(d){ui.sheet=null;ui.setStart=null;ui.meetDone=null;ui.jobPeek=null;ui.cert=null;ui.invFilter=null;ui.tab=d.tab;ui.edit=null;ui.confirm=null;ui.projectFrom='';if(d.tab==='projects')ui.project=null;try{localStorage.setItem('dc-tab',d.tab);}catch(e){}try{history.replaceState(null,'','#'+d.tab);}catch(e){}window.scrollTo(0,0);},
   week(d){ui.week=+d.d?addDays(ui.week,+d.d):mondayOf(todayISO());},
   schedWeek(d){ui.schedWeek=+d.d?addDays(ui.schedWeek,+d.d):mondayOf(todayISO());ui.schedDay=null;delete ui.drafts.event;},
   schedDay(d){ui.addGang=null;ui.schedDay=(d.day&&d.day!==ui.schedDay)?d.day:null;if(ui.schedDay)ui.focusNext='sd-close';},
@@ -1927,16 +1945,18 @@ const actions={
   pastePhone(d){const el=document.getElementById(d.target);if(!el)return;
     const how='Copy it first: Phone app › Recents › ⓘ › press and hold the number › Copy.';
     if(!navigator.clipboard||!navigator.clipboard.readText){el.focus();toast(how+' Then press and hold in the Phone box › Paste.');return;}
-    navigator.clipboard.readText().then(t=>{let m=String(t||'').match(/\+?\d[\d\s().-]{8,}\d/);if(!m){toast('No phone number copied. '+how);return;}
+    navigator.clipboard.readText().then(t=>{let m=String(t||'').replace(/\(0\)/g,'').match(/\+?\d[\d\s().-]{8,}\d/);if(!m){toast('No phone number copied. '+how);return;}
       let n=m[0].replace(/[^\d+]/g,'');if(n.startsWith('+44'))n='0'+n.slice(3);else if(n.startsWith('0044'))n='0'+n.slice(4);
       if(/^07\d{9}$/.test(n))n=n.slice(0,5)+' '+n.slice(5);else if(/^0\d{10}$/.test(n))n=n.slice(0,5)+' '+n.slice(5);
       const box=document.getElementById(d.target)||el;box.value=n;box.dispatchEvent(new Event('input',{bubbles:true}));toast('Number pasted');}).catch(()=>{const box=document.getElementById(d.target)||el;box.focus();toast(how);});},
+  thisWeek(){ui.sheet=null;ui.tab='schedule';ui.schedWeek=mondayOf(todayISO());ui.schedDay=null;try{history.replaceState(null,'','#schedule');}catch(e){}window.scrollTo(0,0);},
   sheet(d){ui.sheet=(d.v&&ui.sheet!==d.v)?d.v:null;},
   searchOpen(){ui.sheet='search';},
   searchGo(d){ui.sheet=null;const k=d.k,id=d.id;
     if(k==='p'){actions.openProject({id});return;}
-    if(k==='q'){ui.tab='quotes';ui.quoteFilter='all';ui.flashEnq=id;try{history.replaceState(null,'','#quotes');}catch(e){}return;}
-    if(k==='i'){ui.tab='invoices';ui.xfind=id;try{history.replaceState(null,'','#invoices');}catch(e){}window.scrollTo(0,0);return;}
+    if(k==='q'){ui.tab='quotes';const fq=S.quotes[id];if(fq&&!isOpenQ(fq))ui.quoteFilter='all';ui.ovOpen.qNew=ui.ovOpen.qTender=true;ui.flashEnq=id;try{history.replaceState(null,'','#quotes');}catch(e){}return;}
+    if(k==='ai'){ui.tab='invoices';ui.invFilter=null;ui.flashInv=id;try{history.replaceState(null,'','#invoices');}catch(e){}return;}
+    if(k==='i'){ui.tab='invoices';ui.invFilter=null;ui.xfind=id;try{history.replaceState(null,'','#invoices');}catch(e){}window.scrollTo(0,0);return;}
     if(k==='e'){const e=S.events[id];if(!e)return;ui.tab='schedule';ui.schedWeek=mondayOf(e.from);ui.schedDay=e.from;ui.focusNext='sd-close';return;}},
   plusDo(d){ui.sheet=null;const v=d.v,go=(t,f)=>{ui.tab=t;ui.edit=null;ui.focusNext=f||null;try{history.replaceState(null,'','#'+t);}catch(e){}window.scrollTo(0,0);};
     if(v==='enq'){actions.goNewEnq();return;}
@@ -1946,7 +1966,7 @@ const actions={
     if(v==='off'){go('crew','timeoff-from');return;}
     if(v==='inv'){go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
-  finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
+  finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,visitDate:q.visitDate||todayISO(),status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
   qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent');},
   qWon(d){changes.qstatus({id:d.id},'Won');},
   qLost(d){changes.qstatus({id:d.id},'Lost');toast('Marked as lost');},
@@ -1957,12 +1977,8 @@ const actions={
     const q=S.quotes[d.id];if(!q)return;
     let pid=q.projectId&&S.projects[q.projectId]?q.projectId:'';
     if(!pid){pid=uid();write('projects',pid,'set',{name:q.job||'Untitled',client:q.client||'',site:q.site||'',status:'Pricing',lines:[],markup:0,docs:[],notes:[q.notes,q.meetNotes].filter(Boolean).join('\n\n'),created:todayISO()});write('quotes',d.id,'update',{projectId:pid,status:q.status==='New'||(q.status==='Visit booked'&&q.visitDone)?'Pricing':q.status});}
-    // Site-visit photos (and any attached files) go onto the job's Documents; added again only if new.
-    {const p=S.projects[pid]||{};const have=new Set((p.docs||[]).map(x=>x.id));const add=(q.photos||[]).concat(q.docs||[]).filter(x=>x&&!have.has(x.id));
-      const notes=String(q.meetNotes||'').trim();const pn=String(p.notes||'');
-      const patch={};if(add.length)patch.docs=(p.docs||[]).concat(add);if(notes&&pn&&pn.indexOf(notes)<0)patch.notes=pn+'\n\n'+notes;
-      if(Object.keys(patch).length)write('projects',pid,'update',patch);}
-    ui.tab='projects';ui.project=pid;window.scrollTo(0,0);
+    carryEnqToJob(q,pid);
+    ui.tab='projects';ui.project=pid;ui.projectFrom='quotes';ui.backQ=d.id;window.scrollTo(0,0);
   },
   // Turn an enquiry that's really just a task (e.g. "Book scaff tower") into a reminder
   // for whoever's signed in, then drop it off the enquiries list.
@@ -1986,7 +2002,7 @@ const actions={
   cancelXqPick(){ui.xqPick=null;},
   linkXeroQuote(d){const total=num(d.v);write('quotes',d.id,'update',{value:total,status:'Quoted',xeroQuote:d.ref||'',xeroQuoteNo:d.no||''});ui.xqPick=null;toast('Linked Xero quote'+(d.no?' '+d.no:'')+' — '+money(total)+', moved to Out on tender');},
   quoteToReminder(d){const q=S.quotes[d.id];if(!q)return;const me=/chris/i.test(DWME.name||'')?'chris':'dan';const text=[q.client,q.job].filter(Boolean).join(' · ')||'Reminder';const when=q.visitDate?q.visitDate+'T'+(q.visitTime||'08:00'):'';write('reminders',uid(),'set',{owner:me,text,when,done:false,created:Date.now()});write('quotes',d.id,'delete');if(when)askNotify();toast('Moved to your reminders'+(when?' — pings '+fmtD(q.visitDate):''));},
-  openProject(d){ui.tab='projects';ui.project=d.id;ui.projectFrom=d.from||'';ui.confirm=null;ui.jobPeek=null;window.scrollTo(0,0);},
+  openProject(d){if(ui.tab==='projects'&&!ui.project)ui.listY=window.scrollY;ui.tab='projects';ui.project=d.id;ui.projectFrom=d.from||'';ui.confirm=null;ui.jobPeek=null;window.scrollTo(0,0);},
   // Tapping a job bar on the schedule pops a quick preview instead of yanking you to the Projects tab.
   jobPeek(d){ui.jobPeek={id:d.id,vi:null};},
   jobPeekClose(){ui.jobPeek=null;},
@@ -2019,7 +2035,7 @@ const actions={
   projInterim(d){write('projects',d.id,'update',{interim:true});toast('Marked interim — still on site');},
   projActive(d){write('projects',d.id,'update',{interim:false});toast('Back in current jobs');},
   projReopen(d){write('projects',d.id,'update',{status:'Live',interim:false});toast('Reopened');},
-  useTender(d){write('projects',d.id,'update',{tender:num(d.v)});ui.tenderScan=null;toast('Tender set to '+money(num(d.v)));},
+  useTender(d){const p=S.projects[d.id]||{};write('projects',d.id,'update',{tender:num(d.v),...((p.apps||[]).length?{apps:stampAppTenders(p)}:{})});ui.tenderScan=null;toast('Tender set to '+money(num(d.v)));},
   // Fill the next application from the uploaded BOQ: the BOQ is the priced source, so set
   // the tender to its works total and pre-fill the % complete it read. Retention/variations
   // are left for the director; the existing app maths then deducts earlier applications.
@@ -2030,8 +2046,9 @@ const actions={
     // tender and the new app go together so there's only one round-trip to the backend.
     const A=appCalc(p);
     const n=(p.apps||[]).reduce((m,a)=>Math.max(m,num(a.n)),0)+1;
-    const app={id:uid(),n,date:todayISO(),pct,amt:num(b.invoiced)>0?num(b.invoiced):0,ret:A.last?num(A.last.retPct):0,void:false,created:Date.now()};
-    write('projects',d.id,'update',{...(num(b.tender)>0?{tender:num(b.tender)}:{}),apps:(p.apps||[]).concat([app])});
+    const newT=num(b.tender)>0?num(b.tender):num(p.tender);
+    const app={id:uid(),n,date:todayISO(),pct,amt:num(b.invoiced)>0?num(b.invoiced):0,ret:A.last?num(A.last.retPct):0,tender:newT,void:false,created:Date.now()};
+    write('projects',d.id,'update',{...(num(b.tender)>0?{tender:num(b.tender)}:{}),apps:stampAppTenders(p).concat([app])});
     ui.boqScan=null;ui.appEdit=null;delete ui.drafts.appAdd;toast('Application '+n+' added from your BOQ');},
   appEditAsk(d){ui.appEdit=d.a;delete ui.drafts.appEdit;ui.focusNext='appEdit-date';},
   appEditCancel(){ui.appEdit=null;delete ui.drafts.appEdit;},
@@ -2042,10 +2059,11 @@ const actions={
   stmtPdf(d){const p=S.projects[d.id];if(!p)return;stmtPrint(stmtModel(p));},
   appVoid(d){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{apps:(p.apps||[]).map(a=>a.id===d.a?{...a,void:true}:a)});toast('Application voided — kept on file');},
   appUnvoid(d){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{apps:(p.apps||[]).map(a=>a.id===d.a?{...a,void:false}:a)});toast('Application reinstated');},
-  closeProject(){ui.project=null;ui.projectFrom='';ui.confirm=null;},
+  closeProject(){ui.project=null;ui.projectFrom='';ui.confirm=null;if(ui.listY!=null){const y=ui.listY;ui.listY=null;setTimeout(()=>window.scrollTo(0,y),30);}},
+  backToEnq(){const id=ui.backQ;ui.project=null;ui.projectFrom='';ui.tab='quotes';ui.ovOpen.qNew=ui.ovOpen.qTender=true;ui.flashEnq=id;try{history.replaceState(null,'','#quotes');}catch(e){}},
   // Bin = recoverable soft-delete. The job drops off every list but stays in the data until
   // the Bin tab is emptied. Restore clears the flag; Empty bin deletes for good (with confirm).
-  binJob(d){write('projects',d.id,'update',{binned:Date.now()});if(ui.project===d.id){ui.project=null;ui.projectFrom='';}toast('Moved to the Bin — restore it from the Bin tab');},
+  binJob(d){const nm=(S.projects[d.id]||{}).name||'Job';write('projects',d.id,'update',{binned:Date.now()});if(ui.project===d.id){ui.project=null;ui.projectFrom='';}toastAction('“'+nm+'” moved to the Bin.','Undo',()=>{write('projects',d.id,'update',{binned:0});schedule();});},
   restoreJob(d){write('projects',d.id,'update',{binned:0});toast('Restored from the Bin');},
   emptyBinAsk(){ui.confirm='bin-empty';ui.focusNext='cf-bin-empty';},
   emptyBin(){binnedJobs().forEach(p=>{if(assets)(p.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));list('quotes').filter(q=>q.projectId===p.id).forEach(q=>write('quotes',q.id,'update',{projectId:''}));write('projects',p.id,'delete');});ui.confirm=null;toast('Bin emptied');},
@@ -2070,6 +2088,7 @@ const changes={
       else if((S.projects[pid]||{}).status==='Pricing'){write('projects',pid,'update',{status:'Ready to start'});}
       // Ask for the start date straight away so it lands in the schedule without
       // Dan having to hunt the job down later to allocate one.
+      carryEnqToJob(S.quotes[d.id]||q,pid);
       ui.setStart=pid;
     }
   },
@@ -2077,7 +2096,7 @@ const changes={
   // folder, and clears it off whichever project was linked before). Also flips the
   // project to cost-plus so its tally shows. d.job = folder title, v = project id.
   dwLinkProj(d,v){const title=d.job;list('projects').filter(p=>p.dwJob===title&&p.id!==v).forEach(p=>write('projects',p.id,'update',{dwJob:''}));if(v){const p=S.projects[v];if(p){write('projects',v,'update',{dwJob:title,basis:p.basis||'dayworks'});toast('Linked to '+(p.name||'project'));}}else toast('Unlinked');},
-  pf(d,v){write('projects',d.id,'update',{[d.k]:d.k==='markup'?num(v):v});},
+  pf(d,v){const p=S.projects[d.id];if(d.k==='tender'&&p&&(p.apps||[]).length&&num(v)!==num(p.tender)){write('projects',d.id,'update',{tender:v,apps:stampAppTenders(p)});return;}write('projects',d.id,'update',{[d.k]:d.k==='markup'?num(v):v});},
   line(d,v){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{lines:(p.lines||[]).map(l=>l.id===d.l?{...l,[d.k]:(d.k==='qty'||d.k==='rate')?num(v):v}:l)});},
   vline(d,v){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{variations:(p.variations||[]).map(l=>l.id===d.l?{...l,[d.k]:(d.k==='qty'||d.k==='rate'||d.k==='claimed')?num(v):v}:l)});},
   rate(d,v){write('rates',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
@@ -2256,7 +2275,7 @@ const forms={
     const p=S.projects[ui.project];if(!p)return false;
     const pct=num(f.pct), amt=num(f.amt);if(!f.date||!(pct>0||amt>0))return false;
     const n=(p.apps||[]).reduce((m,a)=>Math.max(m,num(a.n)),0)+1;
-    const app={id:uid(),n,date:f.date,pct,amt,ret:num(f.ret),dueDate:(f.dueDate||'').trim(),void:false,created:Date.now()};
+    const app={id:uid(),n,date:f.date,pct,amt,ret:num(f.ret),tender:num(p.tender),dueDate:(f.dueDate||'').trim(),void:false,created:Date.now()};
     write('projects',ui.project,'update',{apps:(p.apps||[]).concat([app])});
     toast('Application '+n+' added');return true;
   },
@@ -2391,7 +2410,7 @@ function parsePO(lines,fileName){
   const ref=near(/^(?:reference|your\s*ref(?:erence)?|ref\.?|project(?:\s*name)?|job(?:\s*name)?|contract(?:\s*name)?|site\s*name)\b/i,v=>v.length>1&&!/^(no|number)$/i.test(v));
   if(ref&&ref.v!==out.po)out.ref=ref.v;
   // money: net (ex VAT) preferred
-  const money=v=>{const m=String(v).replace(/,/g,'').match(/(\d+\.\d{2})(?!.*\d+\.\d{2})/);return m?parseFloat(m[1]):NaN;};
+  const money=v=>{const t=String(v).replace(/,/g,'');let m=t.match(/(\d+\.\d{2})(?!.*\d+\.\d{2})/);if(!m)m=t.match(/£\s?(\d{2,})(?!.*£\s?\d)/);return m?parseFloat(m[1]):NaN;};
   const amt=re=>{const r=near(re,v=>isFinite(money(v)));if(!r)return NaN;const row=lines[r.i].map(c=>c.t).join(' ');const last=money(row);return isFinite(last)?last:money(r.v);};
   let net=amt(/(?:sub\s*-?\s*total|total\s*\(?\s*(?:net|ex\.?|excl\.?|excluding|before)|net\s*(?:total|amount|value))/i);
   const gross=amt(/(?:total\s*(?:inc\.?|incl\.?|including|gbp|due|order\s*value)?|amount\s*due|order\s*total|grand\s*total)/i);
@@ -2424,8 +2443,10 @@ async function readPurchaseOrder(pid,file){
   if(f.client)f.client=canonClient(f.client);
   put('po',f.po,'PO',f.po);put('client',f.client,'client');put('site',f.site,'site');
   if(f.ref)put('name',f.ref,'job name','',true);
-  if(f.value)put('tender',f.value,'order value',money0(f.value));
+  let tenderOffer=null;
+  if(f.value){if((p.apps||[]).length&&num(p.tender)&&num(p.tender)!==f.value)tenderOffer=f.value;else put('tender',f.value,'order value',money0(f.value));}
   if(f.start)put('startDate',f.start,'start date',fmtD(f.start),true);
+  if(tenderOffer&&!filled.length){toastAction('PO says '+money0(tenderOffer)+' — this job\u2019s tender is '+money0(num(p.tender))+'.','Use PO value',()=>{const q=S.projects[pid]||{};write('projects',pid,'update',{tender:tenderOffer,apps:stampAppTenders(q)});toast('Tender set to '+money0(tenderOffer));});return;}
   if(!filled.length){toast(f.po?'PO '+f.po+' read — the project already matches it.':'Couldn\u2019t find PO details in '+file.name+' — fill them in by hand.');return;}
   const before={};Object.keys(patch).forEach(k=>before[k]=p[k]==null?'':p[k]);
   if(patch.startDate&&blank(p.endDate)){patch.endDate=patch.startDate;before.endDate=p.endDate||'';}
@@ -2468,6 +2489,11 @@ function openCamera(qid){
 document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-recents]');if(!a)return;
   const back=()=>{if(document.visibilityState==='visible'){document.removeEventListener('visibilitychange',back);setTimeout(()=>toast('Copied the number? Tap Paste next to Phone.'),400);}};
   document.addEventListener('visibilitychange',back);});
+// Site-visit photos (and attached files) go onto the job's Documents and the site notes into its
+// notes — added only if not already there. Used by Price it and by Won.
+function carryEnqToJob(q,pid){const p=S.projects[pid]||{};const have=new Set((p.docs||[]).map(x=>x.id));const add=(q.photos||[]).concat(q.docs||[]).filter(x=>x&&!have.has(x.id));
+  const notes=String(q.meetNotes||'').trim();const pn=String(p.notes||'');const patch={};if(add.length)patch.docs=(p.docs||[]).concat(add);if(notes&&pn.indexOf(notes)<0)patch.notes=(pn?pn+'\n\n':'')+notes;
+  if(Object.keys(patch).length)write('projects',pid,'update',patch);}
 function shrinkPhoto(file){
   return new Promise(res=>{
     if(!/^image\//.test(file.type||'')&&!/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name||'')){res(file);return;}
@@ -4448,29 +4474,34 @@ function searchResults(){
   const R=[];
   list('quotes').forEach(q=>{if(hit([q.client,q.job,q.site,q.phone,q.email,q.notes].join(' ')))R.push(['q',q.id,'Enquiry',q.client||'—',[q.job,q.site].filter(Boolean).join(' · ')]);});
   list('projects').forEach(p=>{if(hit([p.name,p.client,p.site,p.po].join(' ')))R.push(['p',p.id,'Job',p.name||'—',[p.client,p.site,p.po?'PO '+p.po:''].filter(Boolean).join(' · ')]);});
-  list('invoices').forEach(i=>{if(hit([i.number,i.client,i.desc].join(' ')))R.push(['i',i.number||i.client||'',`Invoice`,i.number||'No number',[i.client,money(num(i.net))].filter(Boolean).join(' · ')]);});
+  list('invoices').forEach(i=>{if(hit([i.number,i.client,i.desc].join(' ')))R.push(['ai',i.id,`Invoice`,i.number||'No number',[i.client,money(num(i.net))].filter(Boolean).join(' · ')]);});
   (XERO.rows||[]).forEach(x=>{if(hit([x.number,x.contact,x.ref].join(' ')))R.push(['i',x.number||x.ref||'','Xero invoice',x.number||x.ref||'—',[x.contact,money(num(x.total))].filter(Boolean).join(' · ')]);});
   list('events').forEach(e=>{if(hit([e.title,e.client,e.site].join(' ')))R.push(['e',e.id,'Diary',e.title||'—',[e.client,e.from?fmtD(e.from):''].filter(Boolean).join(' · ')]);});
   box.innerHTML=R.length?`<ul class="sq-list">${R.slice(0,40).map(r=>`<li><button type="button" data-act="searchGo" data-k="${r[0]}" data-id="${esc(r[1])}"><span class="sq-k">${esc(r[2])}</span><b>${esc(r[3])}</b><span class="sub">${esc(r[4])}</span></button></li>`).join('')}</ul>`:'<p class="sub">Nothing found.</p>';
 }
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='sq'){ui.sq=e.target.value;searchResults();}});
+let _svT=null;const svSave=el=>{clearTimeout(_svT);_svT=null;if(el&&el.dataset&&el.dataset.id)changes.siteNotes({id:el.dataset.id},el.value);};
+document.addEventListener('input',e=>{const el=e.target;if(el&&el.dataset&&el.dataset.chg==='siteNotes'){clearTimeout(_svT);_svT=setTimeout(()=>svSave(el),900);}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){const el=document.querySelector('textarea[data-chg="siteNotes"]');if(el&&_svT)svSave(el);}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.sheet){ui.sheet=null;schedule();}});
 function syncClientList(){let dl=document.getElementById('dl-clients');if(!dl){dl=document.createElement('datalist');dl.id='dl-clients';document.body.appendChild(dl);}
   const names=Object.keys(knownClients()).sort((a,b)=>a.localeCompare(b));const sig=names.join('|');if(dl.dataset.sig===sig)return;dl.dataset.sig=sig;dl.innerHTML=names.map(n=>`<option value="${esc(n)}"></option>`).join('');}
 function render(){
+  if(document.body.classList.contains('crew-mode'))return;
   syncClientList();
   autoGoLive();
   const ae=document.activeElement;let keep=null;
   if(ae&&ae.id&&(view.contains(ae)||tabsEl.contains(ae)))keep={id:ae.id,value:ae.value,s:null,e:null,text:/^(INPUT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox'&&ae.type!=='file'};
   if(keep&&keep.text){try{keep.s=ae.selectionStart;keep.e=ae.selectionEnd;}catch(e){}}
   const sx=[...view.querySelectorAll('.scroll-x[id]')].map(el=>[el.id,el.scrollLeft]);
-  const nq=list('quotes').filter(needsPrice).length, ni=list('invoices').filter(i=>!i.sent&&!i.paid).length, np=list('projects').filter(p=>p.status!=='Complete').length, nh=list('holidays').filter(h=>h.status==='pending').length, nb=binnedJobs().length, badge={quotes:nq,invoices:ni,projects:np,crew:nh,bin:nb};
+  const nq=list('quotes').filter(needsPrice).length, ni=list('invoices').filter(i=>!i.sent&&!i.paid).length, np=list('projects').filter(p=>p.status!=='Complete').length, nh=list('holidays').filter(h=>h.status==='pending').length, nb=binnedJobs().length, badge={quotes:nq,invoices:ni,crew:nh};
   renderChrome(badge);
   // Same five sections on a computer as on the phone; everything else lives under More.
   {const inMore=!BNAV.some(b=>b[0]===ui.tab);const curL=(TABS.find(t=>t[0]===ui.tab)||[])[1]||'';
    const moreN=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).reduce((n,t)=>n+(+badge[t[0]]||0),0);
    tabsEl.innerHTML=BNAV.map(([k,l])=>`<button type="button" id="tab-${k}" class="tab" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('')
      +`<button type="button" id="tab-more" class="tab" data-act="sheet" data-v="more" aria-current="${inMore?'page':'false'}">${inMore?'More · '+esc(curL):'More'} ▾${moreN?`<span class="count">${moreN}</span>`:''}</button>`
+     +`<button type="button" class="tab tab-add" data-act="sheet" data-v="plus">+ Add</button>`
      +TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).map(([k])=>`<span id="tab-${k}" hidden></span>`).join('');}
   $('sync').textContent=mode==='live'?'Shared · saves automatically':mode==='local'?'Not saving in this view':'Connecting…';
   const banner=mode==='local'?`<div class="note bad"><strong>Not connected.</strong> This page can't reach the shared data right now. Check your connection and reload.</div>`:'';
@@ -4484,6 +4515,7 @@ function render(){
   if(keep){const el=$(keep.id);if(el){if(keep.text&&ui.skipKeep!==keep.id)el.value=keep.value;el.focus({preventScroll:true});if(keep.text&&keep.s!=null){try{el.setSelectionRange(keep.s,keep.e);}catch(e){}}}}
   ui.skipKeep=null;
   hydrateThumbs();
+  if(ui.flashInv){const id=ui.flashInv;ui.flashInv=null;setTimeout(()=>{const el=document.querySelector('[data-inv="'+CSS.escape(id)+'"]');if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');}},80);}
   if(ui.flashEnq){const id=ui.flashEnq;ui.flashEnq=null;setTimeout(()=>{const el=document.querySelector('[data-dropenq="'+CSS.escape(id)+'"]');if(el){const dd=el.closest('.dropdown');if(dd&&!dd.classList.contains('open')){const h=dd.querySelector('.dropdown-h');if(h)h.click();}setTimeout(()=>{const e2=document.querySelector('[data-dropenq="'+CSS.escape(id)+'"]');if(e2){e2.scrollIntoView({block:'center'});e2.classList.add('flash');}},120);}},60);}
 }
 
@@ -4853,7 +4885,7 @@ render();
   function crewApp(profile,uid,opts){
     opts=opts||{};const lead=!!opts.lead;
     hideGate();setWho(profile);
-    document.body.classList.add('crew-mode');['bnav','fab','sheet'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove();});
+    document.body.classList.add('crew-mode');['bnav','fab','sheet'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove();});document.querySelectorAll('.hdr-search').forEach(e=>e.remove());
     {const sy=$('sync');if(sy)sy.style.display='none';}   /* the director's save-status label never applies here — it sat on "Connecting…" */
     if(lead){const w=$('who');if(w)w.textContent=(w.textContent||'')+' · Lead';}
     const CTABS=(lead?[['reminders','Reminders']]:[]).concat([['jobs','Jobs'],['holiday','Holiday'],['hours','My hours'],['dates','Dates']]);
