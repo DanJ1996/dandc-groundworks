@@ -4466,7 +4466,12 @@ function render(){
   const sx=[...view.querySelectorAll('.scroll-x[id]')].map(el=>[el.id,el.scrollLeft]);
   const nq=list('quotes').filter(needsPrice).length, ni=list('invoices').filter(i=>!i.sent&&!i.paid).length, np=list('projects').filter(p=>p.status!=='Complete').length, nh=list('holidays').filter(h=>h.status==='pending').length, nb=binnedJobs().length, badge={quotes:nq,invoices:ni,projects:np,crew:nh,bin:nb};
   renderChrome(badge);
-  tabsEl.innerHTML=TABS.map(([k,l])=>`<button type="button" id="tab-${k}" class="tab" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('');
+  // Same five sections on a computer as on the phone; everything else lives under More.
+  {const inMore=!BNAV.some(b=>b[0]===ui.tab);const curL=(TABS.find(t=>t[0]===ui.tab)||[])[1]||'';
+   const moreN=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).reduce((n,t)=>n+(+badge[t[0]]||0),0);
+   tabsEl.innerHTML=BNAV.map(([k,l])=>`<button type="button" id="tab-${k}" class="tab" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('')
+     +`<button type="button" id="tab-more" class="tab" data-act="sheet" data-v="more" aria-current="${inMore?'page':'false'}">${inMore?'More · '+esc(curL):'More'} ▾${moreN?`<span class="count">${moreN}</span>`:''}</button>`
+     +TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).map(([k])=>`<span id="tab-${k}" hidden></span>`).join('');}
   $('sync').textContent=mode==='live'?'Shared · saves automatically':mode==='local'?'Not saving in this view':'Connecting…';
   const banner=mode==='local'?`<div class="note bad"><strong>Not connected.</strong> This page can't reach the shared data right now. Check your connection and reload.</div>`:'';
   view.innerHTML=mode==='connecting'?`<section class="panel">${empty('Loading your records','Timesheets, quotes, invoices, projects and rates will appear here.')}</section>`:banner+views[ui.tab]()+meetDoneModal()+setStartModal()+certModal()+jobPeekModal();
