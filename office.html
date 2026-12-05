@@ -79,6 +79,29 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .stat .k{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .stat .v{font:600 1.55rem/1.2 var(--display)}
 .stat.bad .v{color:var(--bad)}
+.qe-visit{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
+.qe-vh{font-weight:600}
+.enq{list-style:none;padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;border-left:4px solid transparent}
+.enq.unpriced{border-left-color:var(--bad)}.enq.quoted{border-left-color:var(--good)}
+.enq-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.enq-t strong{font-size:1.05rem}.enq-job{color:var(--ink)}
+.enq-val{text-align:right;font-weight:700;white-space:nowrap}.enq-val .sub{display:block;font-weight:400}
+.enq-meta{font-size:.9rem;overflow-wrap:anywhere}.enq-meta a[href^="tel"]{font-weight:600;white-space:nowrap}
+.enq-notes{font-size:.88rem;color:var(--muted);white-space:pre-wrap}
+.enq-steps{list-style:none;margin:4px 0 0;padding:0;display:flex;gap:3px}
+.enq-steps li{flex:1;min-width:0;font-size:.64rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;text-align:center;color:var(--muted);padding-top:6px;border-top:4px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.enq-steps li.done{border-top-color:var(--good);color:var(--good)}
+.enq-steps li.cur{border-top-color:var(--accent);color:var(--ink)}
+.enq-steps li.lost{border-top-color:var(--bad);color:var(--bad)}
+.enq-next{background:var(--sunk);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.enq-next-t{font-size:.92rem}
+.enq-next-b{display:flex;gap:8px;flex-wrap:wrap}
+.enq-next-b .btn{flex:1 1 auto}
+.enq-site-sum{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:6px;font-size:.86rem;color:var(--muted)}
+.enq-site-sum .sv-thumbs{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+.enq-more summary{cursor:pointer;font-size:.86rem;color:var(--muted);list-style:revert}
+.enq-more-b{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.enq-more-b .f{max-width:220px}
 .sv-panel{margin-top:10px;padding:12px;border:1px solid var(--line);border-left:4px solid var(--info);border-radius:var(--r);background:color-mix(in srgb,var(--info) 6%,var(--surface));display:flex;flex-direction:column;gap:10px}
 .sv-h{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .sv-btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -823,7 +846,7 @@ views.overview=()=>{
   const vref=dv('bookVisit','ref','');
   const enqOpts=openEnq.map(q=>`<option value="q:${esc(q.id)}"${vref==='q:'+q.id?' selected':''}>${esc((q.client||'—')+(q.job?' · '+q.job:'')+(q.visitDate?' — visit booked':''))}</option>`).join('');
   const jobOpts=openJobs.map(p=>`<option value="p:${esc(p.id)}"${vref==='p:'+p.id?' selected':''}>${esc((p.name||'—')+(p.client?' · '+p.client:'')+(p.visitDate?' — visit booked':''))}</option>`).join('');
-  const pickSel=`<label class="f wide"><span>Which enquiry or job</span><select id="bookVisit-ref" name="ref"><option value="">Pick an enquiry or job…</option>${enqOpts?`<optgroup label="Enquiries">${enqOpts}</optgroup>`:''}${jobOpts?`<optgroup label="Jobs">${jobOpts}</optgroup>`:''}</select></label>`;
+  const pickSel=`<label class="f wide"><span>Who's it for? <span class="sub">— a new enquiry, or a job you're going back to</span></span><select id="bookVisit-ref" name="ref"><option value="">Pick one…</option>${enqOpts?`<optgroup label="New enquiries — first visit">${enqOpts}</optgroup>`:''}${jobOpts?`<optgroup label="Existing jobs — going back">${jobOpts}</optgroup>`:''}</select></label><p class="sub" style="margin:0;grid-column:1/-1">Brand-new caller? Tap <b>+ New enquiry</b> at the top — you can book the visit there.</p>`;
   const bookForm=(openEnq.length||openJobs.length)
     ?`<form class="panel-b form" data-form="bookVisit">${pickSel}${fld('bookVisit','visitDate','Date',today,{type:'date',attrs:'required'})}${fld('bookVisit','visitTime','Time','',{type:'time'})}${fld('bookVisit','visitBy','Who is going','',{attrs:'list="dl-staff-ov"'})}${fld('bookVisit','visitNotes','Access, what to measure','',{cls:'wide'})}<div class="go"><button class="btn">Book site visit</button></div></form><datalist id="dl-staff-ov">${staffOv.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>`
     :`<div class="panel-b sub">Log an enquiry or add a job first, then you can book a site visit here.</div>`;
@@ -844,8 +867,7 @@ views.overview=()=>{
   const offs=list('holidays').filter(h=>h.status==='approved'&&h.to>=today).sort((a,b)=>String(a.from).localeCompare(String(b.from)));
   const timeoff=dropSec('timeoff',"Who's off",offs.length?offs.length+' booked':'Nobody booked',(offs.length?`<ul class="items">${offs.map(h=>{const nowOff=h.from<=today&&today<=h.to;return `<li class="item"><div>${pill(nowOff?'warn':'info',nowOff?'Off now':'Booked')}</div><div class="item-main"><strong>${esc(h.name||'Crew')}</strong> · ${esc(holSpan(h))} <span class="sub">(${esc(holDur(h))})</span></div></li>`;}).join('')}</ul>`:empty('No booked time off','Approved holiday requests show here and on the schedule automatically.'))+`<div class="panel-b">${goBtn('schedule','Schedule')}</div>`);
   const statsSec=`<section class="panel"><div class="panel-h"><h3>This week in numbers</h3></div><div class="panel-b">${stats}</div></section>`;
-  const qeF=(n,l,o={})=>`<label class="f ${o.cls||''}"><span>${l}</span><input id="qe-${n}" name="${n}" ${o.attrs||''}></label>`;
-  const newEnq=ui.ovEnq?`<section class="panel"><div class="panel-h"><h3>New enquiry</h3><button type="button" class="btn sm ghost" data-act="ovEnq">Close</button></div><form class="panel-b form" data-form="quickEnq">${qeF('client','Name / client',{attrs:'required list="dl-clients" autocomplete="off"'})}${qeF('phone','Phone',{attrs:'type="tel"'})}${qeF('job','What\u2019s the job',{cls:'wide',attrs:'required placeholder="Patio, drainage, driveway…"'})}${qeF('site','Address',{cls:'wide',attrs:'data-addr autocomplete="off"'})}<label class="f full"><span>Notes</span><textarea id="qe-notes" name="notes" rows="2"></textarea></label><div class="go"><button class="btn">Add enquiry</button></div></form></section>`:'';
+  const newEnq=ui.ovEnq?enqAddPanel(today):'';
   return `<div class="head"><div><h2>This week at a glance</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${statsSec}${setup}${attention}${diary}${timeoff}${projects}`;
 };
 
@@ -1188,6 +1210,8 @@ views.dayworks=()=>{
 const opt=a=>a.map(x=>[x,x]);
 const quoteFields=(f,q)=>fld(f,'client','Caller / client',q.client,{attrs:'required list="dl-clients" autocomplete="off"'})+fld(f,'phone','Phone',q.phone,{type:'tel'})+fld(f,'email','Email',q.email,{type:'email'})+sel(f,'source','Came in by',q.source||'Phone call',opt(SOURCES))+fld(f,'workType','Type of work',q.workType||'',{attrs:'list="dl_work" placeholder="Pick one or type your own…"'})+`<datalist id="dl_work">${WORK.filter(w=>w!=='Other').map(w=>`<option value="${esc(w)}">`).join('')}</datalist>`+fld(f,'job','What they need',q.job,{attrs:'required placeholder="e.g. Footings and drainage for rear extension"',cls:'wide'})+fld(f,'site','Site address / postcode',q.site,{cls:'wide',attrs:'data-addr autocomplete="off"'})+fld(f,'received','Received',q.received,{type:'date'})+fld(f,'due','Quote due',q.due,{type:'date'})+fld(f,'value','Value £ (if known)',nf(q.value||''),{attrs:'inputmode="decimal"'})+area(f,'notes','Notes from the call',q.notes);
 const visitPill=(q,today)=>!q.visitDate?'':pill(q.visitDone?'neutral':q.visitDate<today?'bad':q.visitDate===today?'warn':'good',(q.visitDone?'Visited '+fmtD(q.visitDate):'Site visit '+dayLabel(q.visitDate,today)+(q.visitTime?' '+q.visitTime:''))+(q.visitBy?' · '+q.visitBy:''));
+/* The full 'New enquiry' form (email paste, all fields, optional site visit) — lives on Overview. */
+const enqAddPanel=today=>`<section class="panel" data-dropenqnew><div class="panel-h"><h3>New enquiry</h3><button type="button" class="btn sm ghost" data-act="ovEnq">Close</button></div><details class="panel-b" style="padding-bottom:6px"><summary style="cursor:pointer;list-style:revert;font-weight:600">Came in by email? Paste it here</summary><p class="dw-xhint" style="margin:8px 0 6px">Open it, select all and copy (on a Mac &#8984;A then &#8984;C), paste it in the box below and tap <strong>Fill from email</strong> &mdash; it reads the client, their email, what they need and any tender date into the form for you to check.</p><textarea id="enq-paste" rows="4" placeholder="Paste the email here&hellip;" style="width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #cdd5de;border-radius:8px;resize:vertical"></textarea><div class="go" style="margin-top:6px"><button type="button" class="btn sm" data-act="pasteEnq">Fill from email</button><details style="margin-left:auto"><summary class="dw-xhint" style="cursor:pointer;list-style:revert">Have the email as a file?</summary><p class="dw-xhint" style="margin:6px 0 0">In Mail you can drag the message onto your desktop (on a phone: Share &rarr; Save to Files) to make a <strong>.eml</strong> file, then drop it on this panel or use the button &mdash; it fills the enquiry in and keeps the email attached. <label class="btn sm ghost filebtn" title="Create an enquiry from an email file">Add from a .eml file<input class="vh" type="file" accept=".eml,message/rfc822" data-chg="emlNew"></label></p></details></div></details><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="f full qe-visit"><span class="qe-vh">Site visit — book it now if you've agreed one <span class="sub">(optional)</span></span></div>${fld('quote','visitDate','Visit date','',{type:'date'})}${fld('quote','visitTime','Time','',{type:'time'})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
 views.quotes=()=>{
   const today=todayISO();
   const all=list('quotes');
@@ -1199,7 +1223,7 @@ views.quotes=()=>{
   const open=all.filter(isOpenQ), quoted=all.filter(q=>q.status==='Quoted'), visits=all.filter(visitDue);
   const onTender=open.reduce((s,q)=>s+quoteValue(q),0);
   const stats=`<div class="stats"><div class="stat"><span class="k">To price</span><span class="v">${all.filter(needsPrice).length}</span><span class="sub">${all.filter(q=>q.status==='New').length} new, not yet actioned</span></div><div class="stat"><span class="k">Site visits booked</span><span class="v">${visits.length}</span><span class="sub">${visits.length?'Next '+dayLabel(visits.map(q=>q.visitDate).sort()[0],today):'None in the diary'}</span></div><div class="stat"><span class="k">Quoted, awaiting answer</span><span class="v">${money0(quoted.reduce((t,q)=>t+quoteValue(q),0))}</span><span class="sub">${quoted.length} out with clients</span></div><div class="stat"><span class="k">Won</span><span class="v">${won.length}</span><span class="sub">${decided?Math.round(won.length/decided*100)+'% of '+decided+' decided':'No decisions yet'}</span></div></div>`;
-  const add=`<section class="panel" data-dropenqnew><div class="panel-h"><h3>Log an enquiry</h3><span class="sub">Take it down while they are on the phone.</span></div><details class="panel-b" style="padding-bottom:6px"><summary style="cursor:pointer;list-style:revert;font-weight:600">Came in by email? Paste it here</summary><p class="dw-xhint" style="margin:8px 0 6px">Open it, select all and copy (on a Mac &#8984;A then &#8984;C), paste it in the box below and tap <strong>Fill from email</strong> &mdash; it reads the client, their email, what they need and any tender date into the form for you to check.</p><textarea id="enq-paste" rows="4" placeholder="Paste the email here&hellip;" style="width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #cdd5de;border-radius:8px;resize:vertical"></textarea><div class="go" style="margin-top:6px"><button type="button" class="btn sm" data-act="pasteEnq">Fill from email</button><details style="margin-left:auto"><summary class="dw-xhint" style="cursor:pointer;list-style:revert">Have the email as a file?</summary><p class="dw-xhint" style="margin:6px 0 0">In Mail you can drag the message onto your desktop (on a phone: Share &rarr; Save to Files) to make a <strong>.eml</strong> file, then drop it on this panel or use the button &mdash; it fills the enquiry in and keeps the email attached. <label class="btn sm ghost filebtn" title="Create an enquiry from an email file">Add from a .eml file<input class="vh" type="file" accept=".eml,message/rfc822" data-chg="emlNew"></label></p></details></div></details><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
+  const add='';
   const staff=['Dan'].concat(list('employees').filter(e=>e.active!==false).map(e=>e.name)).filter((x,i,a)=>x&&a.indexOf(x)===i);
   const row=q=>{
     const key='quotes/'+q.id, vkey='visit/'+q.id;
@@ -1232,7 +1256,37 @@ views.quotes=()=>{
       ${thumbs||'<div class="sub">No photos yet — tap Take photos and snap away.</div>'}
       <label class="f full sv-notes"><span>Site notes — measurements, access, materials, what they want</span><textarea id="sv-notes-${q.id}" data-chg="siteNotes" data-id="${q.id}" rows="5" placeholder="e.g. 18m² patio, 150mm dig, skip on drive, side access 900mm">${esc(q.meetNotes||'')}</textarea></label>
       <div class="sub">Notes save when you tap away. Tap <b>Price it</b> when you're done — the photos and notes go with it.</div></div>`:(ph.length?thumbs:'');
-    return `<li class="item${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}"><div class="item-main"><strong>${esc(q.client)}</strong> · ${esc(q.job)}<div class="sub">${esc(q.workType||'')}${q.site?(q.workType?' · ':'')+esc(q.site)+mapLink(q.site):''}</div><div class="sub">${contact?contact+' · ':''}${esc(q.source||'Enquiry')} ${fmtD(q.received)}</div>${q.notes?`<div class="sub">${esc(q.notes)}</div>`:''}${q.visitDate&&q.visitNotes?`<div class="sub">Visit: ${esc(q.visitNotes)}</div>`:''}${q.meetNotes?`<div class="meetnotes"><b>Meeting notes</b>${esc(q.meetNotes)}</div>`:''}${q.docs&&q.docs.length?`<div class="sub">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}${tags?`<div class="tags">${tags}</div>`:''}${sitePanel}</div><div class="item-amt">${v?`<span class="amt">${money(v)}</span><span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span>`:''}</div><div class="item-act item-acts"><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}" aria-label="Status">${QSTATUS.map(s=>`<option${s===q.status?' selected':''}>${s}</option>`).join('')}</select>${visitBtn}${siteBtn}<button type="button" class="btn sm${visitDue(q)?' ghost':''}" id="qp-${q.id}" data-act="priceQuote" data-id="${q.id}">${linked?'Open pricing':'Price it'}</button>${xqBtn}${v?`<button type="button" class="btn sm ghost" data-act="emailQuote" data-id="${q.id}">Email me</button>`:''}<button type="button" class="btn sm ghost" data-act="quoteToReminder" data-id="${q.id}">Make a reminder</button><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit</button><label class="btn sm ghost filebtn" title="Attach a PDF, photo or .eml email — drop an email here to fill the blanks">Attach<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${del(key)}</div>${xqPicker}</li>`;
+    /* ---- one card per enquiry: where it's up to, and ONE obvious next step ---- */
+    const phone=q.phone?`<a href="${esc(telHref(q.phone))}">${esc(q.phone)}</a>`:'';
+    const meta=[q.site?esc(q.site)+mapLink(q.site):'',phone,q.email?esc(q.email):''].filter(Boolean).join(' · ');
+    const vDone=!!q.visitDone, vBooked=!!q.visitDate&&!vDone;
+    const stage=q.status==='Won'?5:q.status==='Lost'?6:q.status==='Quoted'?4:v?3:(vDone||q.status==='Pricing')?2:1;
+    const steps=['Enquiry','Site visit','Price','Sent',q.status==='Lost'?'Lost':'Won'];
+    const stepBar=`<ol class="enq-steps">${steps.map((t,k)=>{const n=k+1;const cls=stage>=5?'done':n<=stage?'done':n===stage+1?'cur':'';return `<li class="${cls}${stage===6&&n===5?' lost':''}">${esc(t)}</li>`;}).join('')}</ol>`;
+    const vWhen=q.visitDate?dayLabel(q.visitDate,today)+(q.visitTime?' '+q.visitTime:'')+(q.visitBy?' · '+q.visitBy:''):'';
+    const B=(act,label,o={})=>`<button type="button" class="btn${o.ghost?' ghost':''}${o.sm?' sm':''}" data-act="${act}" data-id="${q.id}"${o.attrs||''}>${label}</button>`;
+    let nextT='',nextB='';
+    if(stage===1&&!vBooked){nextT='Book a site visit — or skip it if you can price from what they’ve told you.';nextB=`<button type="button" class="btn" data-act="edit" data-key="${vkey}">Book site visit</button>${B('siteOpen','On site now',{ghost:1})}${B('priceQuote','No visit — price it',{ghost:1})}`;}
+    else if(stage===1){nextT=`Site visit <b>${esc(vWhen)}</b>${q.visitNotes?' — '+esc(q.visitNotes):''}`;nextB=`${B('siteOpen',siteOpen?'Close site visit':'Start site visit')}<button type="button" class="btn ghost" data-act="edit" data-key="${vkey}">Change date</button>`;}
+    else if(stage===2){nextT=(vDone?'Visited'+(q.visitDate?' '+fmtD(q.visitDate):'')+'. ':'')+'Price it up — the photos and notes go with it.';nextB=`${B('priceQuote',linked?'Open pricing':'Price it')}${xqBtn}`;}
+    else if(stage===3){nextT=`Priced at <b>${money(v)}</b>. Send it, then mark it sent.`;nextB=`${B('qSent','Mark quote sent')}${B('priceQuote','Open pricing',{ghost:1})}${B('emailQuote','Email me',{ghost:1})}`;}
+    else if(stage===4){nextT=`Quote sent — <b>${money(v)}</b>. Waiting to hear back.`;nextB=`${B('qWon','Won')}${B('qLost','Lost',{ghost:1})}${B('priceQuote','Open pricing',{ghost:1})}`;}
+    else if(stage===5){nextT='Won — it’s a job now.';nextB=B('priceQuote','Open the job');}
+    else {nextT='Lost.';nextB='';}
+    const hasSite=ph.length||String(q.meetNotes||'').trim();
+    const siteSum=!siteOpen&&hasSite?`<button type="button" class="enq-site-sum" data-act="siteOpen" data-id="${q.id}">${ph.length?thumbs:''}<span>${[ph.length?ph.length+' photo'+(ph.length===1?'':'s'):'',String(q.meetNotes||'').trim()?'site notes':''].filter(Boolean).join(' · ')} — tap to open</span></button>`:'';
+    const finish=siteOpen&&vBooked?`<div class="go">${B('finishVisit','Finish visit')}</div>`:'';
+    return `<li class="enq${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}">
+      <div class="enq-h"><div class="enq-t"><strong>${esc(q.client||'—')}</strong><div class="enq-job">${esc(q.job||'')}${q.workType?' <span class="sub">· '+esc(q.workType)+'</span>':''}</div></div>${v?`<div class="enq-val">${money(v)}<span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span></div>`:''}</div>
+      ${meta?`<div class="enq-meta">${meta}</div>`:''}
+      <div class="enq-src sub">${esc(q.source||'Enquiry')} ${fmtD(q.received)}${due?' · ':''}${due}${xqTag?' '+xqTag:''}</div>
+      ${q.notes?`<div class="enq-notes">${esc(q.notes)}</div>`:''}
+      ${stepBar}
+      <div class="enq-next"><div class="enq-next-t">${nextT}</div>${nextB?`<div class="enq-next-b">${nextB}</div>`:''}</div>
+      ${siteOpen?sitePanel.replace('</div>`','</div>')+finish:siteSum}
+      ${q.docs&&q.docs.length?`<div class="sub enq-docs">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}
+      <details class="enq-more"><summary>More</summary><div class="enq-more-b"><label class="f"><span>Status</span><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}">${QSTATUS.map(x=>`<option${x===q.status?' selected':''}>${x}</option>`).join('')}</select></label><div class="item-act"><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit details</button>${q.visitDate?`<button type="button" class="btn sm ghost" data-act="edit" data-key="${vkey}">Change site visit</button>`:''}<label class="btn sm ghost filebtn">Attach file<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${stage<3?xqBtn:''}${v?B('emailQuote','Email me',{ghost:1,sm:1}):''}${B('quoteToReminder','Make a reminder',{ghost:1,sm:1})}${del(key)}</div></div></details>
+      ${xqPicker}</li>`;
   };
   // Bands: new/unpriced → out on tender (has a figure) → decided. "Out on tender" carries its total
   // and ALSO lists direct tenders — projects priced straight on the Projects tab (like Nylo) that
@@ -1256,7 +1310,7 @@ views.quotes=()=>{
   const newSec=dropSec('qNew',`New — to price${newQ.length?` <span class="sub" style="font-weight:600">${newQ.length}</span>`:''}`,'',`<div class="panel-b" style="padding-bottom:4px"><div class="item-act">${filterBtns}</div></div>${newBody}`);
   const decidedSec=doneQ.length?`<section class="panel"><div class="panel-h"><h3>Decided <span class="sub" style="font-weight:600">${doneQ.length}</span></h3></div><ul class="items">${doneQ.map(row).join('')}</ul></section>`:'';
   const listing=newSec+tenderSec+decidedSec;
-  return `<div class="head"><div><h2>Enquiries &amp; quotes</h2><p class="sub">From first call to site visit, price, and decision.</p></div></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>${stats}${add}${listing}`;
+  return `<div class="head"><div><h2>Enquiries &amp; quotes</h2><p class="sub">From first call to site visit, price, and decision.</p></div><button type="button" class="btn" data-act="goNewEnq">+ New enquiry</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>${stats}${add}${listing}`;
 };
 
 // ---- Cost-plus / day-works running totals -----------------------------------
@@ -1807,8 +1861,13 @@ const actions={
   },
   qfilter(d){ui.quoteFilter=d.v;},
   openCamera(d){openCamera(d.id);},
+  finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
+  qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent');},
+  qWon(d){changes.qstatus({id:d.id},'Won');},
+  qLost(d){changes.qstatus({id:d.id},'Lost');toast('Marked as lost');},
   siteOpen(d){ui.siteQ=ui.siteQ===d.id?null:d.id;ui.confirm=null;},
-  ovEnq(){ui.ovEnq=!ui.ovEnq;if(ui.ovEnq)ui.focusNext='qe-client';},
+  ovEnq(){ui.ovEnq=!ui.ovEnq;if(ui.ovEnq)ui.focusNext='quote-client';},
+  goNewEnq(){ui.tab='overview';ui.ovEnq=true;ui.focusNext='quote-client';try{history.replaceState(null,'','#overview');}catch(e){}window.scrollTo(0,0);},
   priceQuote(d){
     const q=S.quotes[d.id];if(!q)return;
     let pid=q.projectId&&S.projects[q.projectId]?q.projectId:'';
@@ -2124,9 +2183,13 @@ const forms={
     ui.appEdit=null;toast('Application '+(n||'')+' updated');return true;
   },
   quickEnq(f){const client=String(f.client||'').trim(),job=String(f.job||'').trim();if(!client||!job)return false;
-    const id=uid();write('quotes',id,'set',{client,phone:String(f.phone||'').trim(),email:'',source:'Phone',workType:'',job,site:String(f.site||'').trim(),received:todayISO(),due:'',value:0,notes:String(f.notes||'').trim(),status:'New',projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO()});
+    const vd=String(f.visitDate||'').trim();
+    const id=uid();write('quotes',id,'set',{client,phone:String(f.phone||'').trim(),email:'',source:'Phone',workType:'',job,site:String(f.site||'').trim(),received:todayISO(),due:'',value:0,notes:String(f.notes||'').trim(),status:vd?'Visit booked':'New',projectId:'',visitDate:vd,visitTime:vd?String(f.visitTime||'').trim():'',visitBy:vd?(DWME.name||'').split(' ')[0]:'',visitNotes:'',visitDone:false,created:todayISO()});
     ui.ovEnq=false;toastAction('Enquiry logged — '+client+'.','Open',()=>{ui.tab='quotes';ui.siteQ=null;try{history.replaceState(null,'','#quotes');}catch(e){}window.scrollTo(0,0);schedule();});return true;},
-  quote(f){write('quotes',uid(),'set',{...enqBody(f),received:f.received||todayISO(),status:'New',projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO()});toast('Enquiry logged');ui.focusNext='quote-client';return true;},
+  quote(f){const vd=String(f.visitDate||'').trim();const id=uid();
+    write('quotes',id,'set',{...enqBody(f),received:f.received||todayISO(),status:vd?'Visit booked':'New',projectId:'',visitDate:vd,visitTime:vd?String(f.visitTime||'').trim():'',visitBy:vd?(DWME.name||'').split(' ')[0]:'',visitNotes:'',visitDone:false,created:todayISO()});
+    const nm=String(f.client||'').trim()||'New enquiry';ui.ovEnq=false;
+    toastAction('Enquiry logged — '+nm+(vd?' · visit '+fmtD(vd):'')+'.','Open',()=>{ui.tab='quotes';try{history.replaceState(null,'','#quotes');}catch(e){}window.scrollTo(0,0);schedule();});return true;},
   quoteEdit(f){const id=ui.edit.split('/')[1];write('quotes',id,'update',enqBody(f));ui.edit=null;return true;},
   /* "Meeting done" pop-up: stamp the notes onto the enquiry (or job) so they're there when pricing. */
   meetDone(f){
