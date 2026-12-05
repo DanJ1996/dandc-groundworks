@@ -3549,9 +3549,10 @@ function dwCollect(ov){
    copy, then REAPPLY on save so a crew edit can't wipe the office's pricing.
    The stored line totals are computed (readOnly) so they aren't saved anyway. */
 const DW_MONEY={labour:['rate'],plant:['rate'],mat:['cost']};
+const dwRowKey=(t,r)=>String((t==='labour'?r&&r.name:r&&r.desc)||'').trim().toLowerCase();
 function dwKeepMoney(s){
   const keep={markup:(s&&s.fields&&s.fields.f_markup)||'',lines:{labour:[],plant:[],mat:[]}};
-  ['labour','plant','mat'].forEach(t=>{keep.lines[t]=((s&&s.lines&&s.lines[t])||[]).map(r=>{const o={};(DW_MONEY[t]||[]).forEach(k=>{o[k]=r[k];});return o;});});
+  ['labour','plant','mat'].forEach(t=>{keep.lines[t]=((s&&s.lines&&s.lines[t])||[]).map(r=>{const o={_k:dwRowKey(t,r)};(DW_MONEY[t]||[]).forEach(k=>{o[k]=r[k];});return o;});});
   return keep;
 }
 function dwStripMoney(s){
@@ -3563,7 +3564,7 @@ function dwStripMoney(s){
 function dwReapplyMoney(s,keep){
   if(!keep||!s)return s;
   if(s.fields&&keep.markup!=null&&keep.markup!=='')s.fields.f_markup=keep.markup;
-  ['labour','plant','mat'].forEach(t=>{const km=(keep.lines&&keep.lines[t])||[];((s.lines&&s.lines[t])||[]).forEach((r,i)=>{if(km[i])Object.keys(km[i]).forEach(k=>{if(km[i][k]!=null&&km[i][k]!=='')r[k]=km[i][k];});});});
+  ['labour','plant','mat'].forEach(t=>{const km=(keep.lines&&keep.lines[t])||[];const used=new Set();((s.lines&&s.lines[t])||[]).forEach((r,i)=>{const key=dwRowKey(t,r);let j=km.findIndex((m,x)=>!used.has(x)&&m._k&&m._k===key);if(j<0&&km[i]&&!used.has(i)&&(!km[i]._k||!key))j=i;if(j<0)return;used.add(j);const m=km[j];Object.keys(m).forEach(k=>{if(k!=='_k'&&m[k]!=null&&m[k]!=='')r[k]=m[k];});});});
   return s;
 }
 function dwCopyExcel(ov,which){
@@ -4417,8 +4418,12 @@ function dwSave(ov){
   if(!crew)rec.grand=num(ov.querySelector('[data-s="grand"]').textContent)||0;
   const btn=ov.querySelector('[data-dwsave]');btn.disabled=true;btn.textContent='Saving…';
   const done=r=>{btn.disabled=false;btn.textContent='Save';if(r.error){toast('Save failed: '+(r.error.message||''));return;}if(r.data)ov.dataset.id=r.data.id;toast('Day works sheet saved');if(dwRefresh)dwRefresh();};
-  if(ov.dataset.id)SB.from('sheets').update(rec).eq('id',ov.dataset.id).select('id').single().then(done);
-  else{rec.created_by=DWME.id;SB.from('sheets').insert(rec).select('id').single().then(done);}
+  const direct=()=>ov.dataset.id?SB.from('sheets').update(rec).eq('id',ov.dataset.id).select('id').single():(rec.created_by=DWME.id,SB.from('sheets').insert(rec).select('id').single());
+  if(crew)rpcOr('crew_sheet_save',{p_id:ov.dataset.id||null,p_rec:rec},()=>direct().then(r=>({...r,_direct:true}))).then(r=>r._direct||r.error?r:{data:{id:r.data},error:null}).then(done);
+  else direct().then(done);
+}
+function rpcOr(name,args,fallback){
+  return SB.rpc(name,args).then(r=>{const e=r.error;if(e&&/PGRST202|42883|schema cache|does not exist|Could not find the function/i.test((e.code||'')+' '+(e.message||'')))return fallback();return r;},()=>fallback());
 }
 function openDW(opts){
   opts=opts||{};
@@ -4432,7 +4437,8 @@ function openDW(opts){
   if(opts.id){
     title.textContent='Day works sheet';
     ov.classList.add('show');document.documentElement.style.overflow='hidden';setTimeout(()=>{ov._pad1.size();ov._pad2.size();},40);
-    SB.from('sheets').select('data').eq('id',opts.id).single().then(r=>{if(r.error||!r.data){toast('Could not open sheet');return;}ov.dataset.id=opts.id;let d=r.data.data||{};if(DWME.role!=='director'){ov._keep=dwKeepMoney(d);d=dwStripMoney(d);}dwRestore(ov,d);});
+    const crewOpen=DWME.role!=='director';
+    (crewOpen?rpcOr('crew_sheet',{p_id:opts.id},()=>SB.from('sheets').select('data').eq('id',opts.id).single().then(r=>({...r,_direct:true}))).then(r=>r._direct||r.error?r:{data:r.data?{data:r.data}:null,error:null}):SB.from('sheets').select('data').eq('id',opts.id).single()).then(r=>{if(r.error||!r.data){toast('Could not open sheet');return;}ov.dataset.id=opts.id;let d=r.data.data||{};if(DWME.role!=='director'){ov._keep=dwKeepMoney(d);d=dwStripMoney(d);}dwRestore(ov,d);});
   }else{
     title.textContent=opts.mode==='variation'?'New variation':'New day works sheet';
     if(opts.project){const pe=ov.querySelector('[data-f="f_project"]');if(pe)pe.value=opts.project;}
@@ -4971,11 +4977,12 @@ render();
         if(d.entries&&d.entries.length)cS.entries=d.entries.map(e=>({id:newId(),d:+e.d||0,loc:e.loc||'',h:num(e.h)}));
         else if(d.days&&d.days.length)cS.entries=d.days.map((x,i)=>({id:newId(),d:i,loc:x.loc||'',h:num(x.h)})).filter(e=>e.loc||e.h);
         else if(d.rows&&d.rows.length){cS.entries=[];d.rows.forEach(row=>{(row.h||[]).forEach((h,i)=>{const v=num(h);if(v>0)cS.entries.push({id:newId(),d:i,loc:row.job||row.loc||'',h:v});});});}
-        else cS.entries=[];});
+        else cS.entries=[];
+        cS.submittedAt=d.submittedAt||null;});
     /* crew get ONLY name/site/status of live jobs via a locked-down function —
        never prices, markup, tender, client or notes (see office-schema.sql) */
     const loadProjects=()=>sb.rpc('crew_live_projects').then(r=>{cS.projects=(r.data||[]).filter(p=>p&&p.name);}).catch(()=>{cS.projects=[];});
-    const loadSheets=()=>sb.from('sheets').select('id,project,client,sheet_no,work_date,day,mode:data->>mode').order('work_date',{ascending:false}).then(r=>{cS.sheets=r.data||[];});
+    const loadSheets=()=>rpcOr('crew_sheet_list',{},()=>sb.from('sheets').select('id,project,client,sheet_no,work_date,day,mode:data->>mode').order('work_date',{ascending:false})).then(r=>{cS.sheets=r.data||[];});
     const loadJobs=()=>sb.from('jobs').select('id,title,client,location').order('created_at',{ascending:false}).then(r=>{cS.jobs=r.data||[];});
     const loadFiles=()=>sb.from('job_files').select('job_id,name,path,size').then(r=>{const m={};(r.data||[]).forEach(f=>{(m[f.job_id]=m[f.job_id]||[]).push(f);});cS.files=m;});
     /* each lad sees ONLY their own holiday requests (RLS keeps it that way too) */
@@ -4991,22 +4998,24 @@ render();
     const loadMaterials=()=>sb.rpc('crew_materials').then(r=>{const n=[...new Set((r.data||[]).map(m=>String((m&&(m.desc||m.name))||m||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));if(n.length)DW_CREW_MATS=n;}).catch(()=>{});
 
     const setHint=msg=>{const h=$('c-hint');if(h)h.textContent=msg!=null?msg:(saving?'Saving…':'Saved automatically');};
+    let saveWk=null;
     function saveHours(submit){
       saving=true;setHint();
       const entries=cS.entries.filter(e=>num(e.h)>0||(e.loc||'').trim()).map(e=>({d:e.d,loc:e.loc||'',h:num(e.h)}));
-      const data={uid,name:(profile&&profile.full_name)||'',week:cui.week,entries};
-      if(submit)data.submittedAt=new Date().toISOString();/* flags the office's "hours submitted" phone alert */
+      const data={uid,name:(profile&&profile.full_name)||'',week:saveWk||cui.week,entries};
+      if(submit)cS.submittedAt=new Date().toISOString();if(cS.submittedAt)data.submittedAt=cS.submittedAt;/* flags the office's "hours submitted" phone alert */
       return sb.from('office_docs').upsert({collection:'crew_hours',doc_id:docId(cui.week),data,updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'})
         .then(r=>{saving=false;if(r.error){setHint('Not saved — check your connection');toast('Hours not saved. Check your connection.');return false;}setHint('Saved');return true;});
     }
-    const queueSave=()=>{clearTimeout(saveT);saving=true;setHint();saveT=setTimeout(saveHours,700);};
+    const queueSave=()=>{clearTimeout(saveT);saving=true;setHint();saveWk=cui.week;saveT=setTimeout(()=>{saveHours().then(()=>{saveWk=null;});saveT=null;},700);};
+    const flushSave=()=>{if(!saveT)return Promise.resolve();clearTimeout(saveT);saveT=null;return saveHours().then(()=>{saveWk=null;});};
     /* Hours save as they type; this is the "I'm finished" tap. End of the week
        (Fri/Sat) they get a thank you from the office. */
     const WEEKEND_MSG='Thank you for a good week lads — enjoy your weekend.';
     const isWeekend=()=>{const d=(parse(todayISO()).getUTCDay()+6)%7;return d===4||d===5;};
     function submitHours(){
       clearTimeout(saveT);
-      saveHours(true).then(ok=>{if(!ok)return;cui.sent=todayISO();toast(isWeekend()?WEEKEND_MSG:'Hours sent. Thanks.');render();});
+      clearTimeout(saveT);saveT=null;saveHours(true).then(ok=>{if(!ok)return;cui.sent=todayISO();toast(isWeekend()?WEEKEND_MSG:'Hours sent. Thanks.');render();});
     }
 
     function updateTotals(){
@@ -5048,7 +5057,7 @@ render();
       const stpill=h=>h.status==='approved'?pill('good','Approved'):h.status==='declined'?pill('bad','Declined'):pill('warn','Pending');
       const row=h=>holCard(h,todayISO(),'Time off',h.status==='pending'?`<button type="button" class="btn sm ghost" data-hdel="${esc(h.id)}">Cancel request</button>`:'');
       const today=todayISO();
-      const form=`<section class="panel"><div class="panel-h"><h3>Request time off</h3><span class="sub">Pick your dates — the office gets it straight away.</span></div><div class="panel-b form"><label class="f"><span>From</span><input type="date" id="hol-from" min="${today}"></label><label class="f"><span>To</span><input type="date" id="hol-to" min="${today}"></label><label class="f"><span>Time (if not all day)</span><input type="time" id="hol-time"></label><label class="f full"><span>Note (optional)</span><input id="hol-note" autocomplete="off" placeholder="e.g. family holiday, or dentist 8am"></label><div class="go"><button type="button" class="btn" data-hsubmit>Send request</button></div></div></section>`;
+      const form=`<section class="panel"><div class="panel-h"><h3>Request time off</h3><span class="sub">Pick your dates — the office gets it straight away.</span></div><div class="panel-b form"><label class="f"><span>From</span><input type="date" id="hol-from" min="${today}" onchange="const t=document.getElementById('hol-to');if(t&&(!t.value||t.value<this.value)){t.value=this.value;}if(t)t.min=this.value;"></label><label class="f"><span>To</span><input type="date" id="hol-to" min="${today}"></label><label class="f"><span>Time (if not all day)</span><input type="time" id="hol-time"></label><label class="f full"><span>Note (optional)</span><input id="hol-note" autocomplete="off" placeholder="e.g. family holiday, or dentist 8am"></label><div class="go"><button type="button" class="btn" data-hsubmit>Send request</button></div></div></section>`;
       const mine=`<section class="panel"><div class="panel-h"><h3>Your requests</h3></div>${hs.length?`<ul class="cdlist">${hs.map(row).join('')}</ul>`:empty('No requests yet','Pick your dates above to ask for time off.')}</section>`;
       return `<div class="head"><div><h2>Holiday</h2><p class="sub">Ask for time off and see where each request stands.</p></div></div>`+form+mine;
     }
@@ -5094,7 +5103,7 @@ render();
 
     tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.tab=b.getAttribute('data-ctab');renderTabs();render();});
     viewEl.addEventListener('click',e=>{
-      const wk=e.target.closest('[data-cwk]');if(wk){const d=+wk.getAttribute('data-cwk');cui.week=d?mondayOf(addDays(cui.week,d)):mondayOf(todayISO());loadWeek(cui.week).then(render);return;}
+      const wk=e.target.closest('[data-cwk]');if(wk){const d=+wk.getAttribute('data-cwk');flushSave().then(()=>{cui.week=d?mondayOf(addDays(cui.week,d)):mondayOf(todayISO());return loadWeek(cui.week);}).then(render);return;}
       const nw=e.target.closest('[data-cnew]');if(nw){const m=nw.getAttribute('data-cnew');const jt=nw.getAttribute('data-cjob');openDW({mode:m,project:jt||''});return;}
       const op=e.target.closest('[data-copen]');if(op){openDW({id:op.getAttribute('data-copen')});return;}
       const tg=e.target.closest('[data-ctabgo]');if(tg){cui.tab=tg.getAttribute('data-ctabgo');renderTabs();render();window.scrollTo(0,0);return;}
@@ -5106,7 +5115,7 @@ render();
       const ad=e.target.closest('[data-caddday]');if(ad){cS.entries.push({id:newId(),d:+ad.getAttribute('data-caddday'),loc:'',h:0});render();return;}
       const cd=e.target.closest('[data-cdel]');if(cd){cS.entries=cS.entries.filter(x=>x.id!==cd.getAttribute('data-cdel'));queueSave();render();return;}
     });
-    viewEl.addEventListener('input',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='h'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.h=num(t.value);updateTotals();queueSave();}}});
+    viewEl.addEventListener('input',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='h'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.h=Math.max(0,Math.min(24,num(String(t.value).replace(',','.'))));updateTotals();queueSave();}}});
     viewEl.addEventListener('change',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
 
     dwRefresh=()=>loadSheets().then(render);
