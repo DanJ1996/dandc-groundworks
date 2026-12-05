@@ -79,6 +79,17 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .stat .k{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .stat .v{font:600 1.55rem/1.2 var(--display)}
 .stat.bad .v{color:var(--bad)}
+.sv-panel{margin-top:10px;padding:12px;border:1px solid var(--line);border-left:4px solid var(--info);border-radius:var(--r);background:color-mix(in srgb,var(--info) 6%,var(--surface));display:flex;flex-direction:column;gap:10px}
+.sv-h{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sv-btns{display:flex;gap:8px;flex-wrap:wrap}
+.sv-btns .btn{flex:1 1 140px;text-align:center}
+.sv-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:6px;margin-top:6px}
+.sv-th{position:relative;display:block;aspect-ratio:1;border-radius:6px;overflow:hidden;background:var(--sunk)}
+.sv-th img{width:100%;height:100%;object-fit:cover;display:block}
+.sv-th .btn.x,.sv-th .confirm{position:absolute;top:3px;right:3px}
+.sv-notes textarea{min-height:7em}
+.doc-th{float:left;width:56px;height:56px;margin:0 10px 0 0;border-radius:6px;overflow:hidden;background:var(--sunk)}
+.doc-th img{width:100%;height:100%;object-fit:cover;display:block}
 .xlinks{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .xl-row{display:grid;grid-template-columns:1fr 130px;gap:6px}
 .xl-row select,.xl-row input{min-width:0;width:100%}
@@ -817,7 +828,9 @@ views.overview=()=>{
   const offs=list('holidays').filter(h=>h.status==='approved'&&h.to>=today).sort((a,b)=>String(a.from).localeCompare(String(b.from)));
   const timeoff=dropSec('timeoff',"Who's off",offs.length?offs.length+' booked':'Nobody booked',(offs.length?`<ul class="items">${offs.map(h=>{const nowOff=h.from<=today&&today<=h.to;return `<li class="item"><div>${pill(nowOff?'warn':'info',nowOff?'Off now':'Booked')}</div><div class="item-main"><strong>${esc(h.name||'Crew')}</strong> · ${esc(holSpan(h))} <span class="sub">(${esc(holDur(h))})</span></div></li>`;}).join('')}</ul>`:empty('No booked time off','Approved holiday requests show here and on the schedule automatically.'))+`<div class="panel-b">${goBtn('schedule','Schedule')}</div>`);
   const statsSec=`<section class="panel"><div class="panel-h"><h3>This week in numbers</h3></div><div class="panel-b">${stats}</div></section>`;
-  return `<div class="head"><div><h2>This week at a glance</h2><p class="sub">${fmtD(today,true)}</p></div></div>${statsSec}${setup}${attention}${diary}${timeoff}${projects}`;
+  const qeF=(n,l,o={})=>`<label class="f ${o.cls||''}"><span>${l}</span><input id="qe-${n}" name="${n}" ${o.attrs||''}></label>`;
+  const newEnq=ui.ovEnq?`<section class="panel"><div class="panel-h"><h3>New enquiry</h3><button type="button" class="btn sm ghost" data-act="ovEnq">Close</button></div><form class="panel-b form" data-form="quickEnq">${qeF('client','Name / client',{attrs:'required list="dl-clients" autocomplete="off"'})}${qeF('phone','Phone',{attrs:'type="tel"'})}${qeF('job','What\u2019s the job',{cls:'wide',attrs:'required placeholder="Patio, drainage, driveway…"'})}${qeF('site','Address',{cls:'wide',attrs:'data-addr autocomplete="off"'})}<label class="f full"><span>Notes</span><textarea id="qe-notes" name="notes" rows="2"></textarea></label><div class="go"><button class="btn">Add enquiry</button></div></form></section>`:'';
+  return `<div class="head"><div><h2>This week at a glance</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${statsSec}${setup}${attention}${diary}${timeoff}${projects}`;
 };
 
 views.schedule=()=>{
@@ -1193,7 +1206,17 @@ views.quotes=()=>{
     const xqBtn=(_xqs.length||q.xeroQuote)?`<button type="button" class="btn sm ghost" id="xq-${q.id}" data-act="pickXeroQuote" data-id="${q.id}">${q.xeroQuote?'Change Xero quote':'Link Xero quote'}</button>`:'';
     const xqPicker=ui.xqPick===q.id?`<div class="panel-b">${_xlist.length?`<p class="dw-xhint" style="margin:0 0 8px"><strong>From Xero</strong> — ${_xmine.length?'quotes for '+esc(q.client):'your most recent quotes'}. Tap one to link it and set the figure.</p><div class="dw-xbtns">${_xlist.map(x=>`<button type="button" class="btn sm ghost" data-act="linkXeroQuote" data-id="${q.id}" data-v="${num(x.total)}" data-ref="${esc(x.ref)}" data-no="${esc(x.number||'')}">${money(num(x.total))}<span class="sub" style="display:block;font-weight:400">${esc([x.number,x.contact,x.date?fmtD(x.date):''].filter(Boolean).join(' · '))}</span></button>`).join('')}</div>`:`<p class="dw-xhint" style="margin:0">No Xero quotes found yet. Tap Refresh from Xero on the Invoices tab, or price it up in Xero first.</p>`}<div style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="cancelXqPick">Cancel</button></div></div>`:'';
     const tags=visitPill(q,today)+due+xqTag;
-    return `<li class="item${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}"><div class="item-main"><strong>${esc(q.client)}</strong> · ${esc(q.job)}<div class="sub">${esc(q.workType||'')}${q.site?(q.workType?' · ':'')+esc(q.site)+mapLink(q.site):''}</div><div class="sub">${contact?contact+' · ':''}${esc(q.source||'Enquiry')} ${fmtD(q.received)}</div>${q.notes?`<div class="sub">${esc(q.notes)}</div>`:''}${q.visitDate&&q.visitNotes?`<div class="sub">Visit: ${esc(q.visitNotes)}</div>`:''}${q.meetNotes?`<div class="meetnotes"><b>Meeting notes</b>${esc(q.meetNotes)}</div>`:''}${q.docs&&q.docs.length?`<div class="sub">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}${tags?`<div class="tags">${tags}</div>`:''}</div><div class="item-amt">${v?`<span class="amt">${money(v)}</span><span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span>`:''}</div><div class="item-act item-acts"><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}" aria-label="Status">${QSTATUS.map(s=>`<option${s===q.status?' selected':''}>${s}</option>`).join('')}</select>${visitBtn}<button type="button" class="btn sm${visitDue(q)?' ghost':''}" id="qp-${q.id}" data-act="priceQuote" data-id="${q.id}">${linked?'Open pricing':'Price it'}</button>${xqBtn}${v?`<button type="button" class="btn sm ghost" data-act="emailQuote" data-id="${q.id}">Email me</button>`:''}<button type="button" class="btn sm ghost" data-act="quoteToReminder" data-id="${q.id}">Make a reminder</button><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit</button><label class="btn sm ghost filebtn" title="Attach a PDF, photo or .eml email — drop an email here to fill the blanks">Attach<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${del(key)}</div>${xqPicker}</li>`;
+    const ph=q.photos||[];
+    const siteOpen=ui.siteQ===q.id;
+    const siteBtn=`<button type="button" class="btn sm${siteOpen?'':' ghost'}" data-act="siteOpen" data-id="${q.id}">${siteOpen?'Close site visit':'Site visit'+(ph.length?' · '+ph.length+' photo'+(ph.length===1?'':'s'):'')}</button>`;
+    const thumbs=ph.length?`<div class="sv-thumbs">${ph.map(d=>`<span class="sv-th"><a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener" aria-label="Open ${esc(d.name)}"><img data-thumb="${esc(d.id)}" alt=""></a>${siteOpen?del('qphoto/'+q.id+'/'+d.id,'×'):''}</span>`).join('')}</div>`:'';
+    const busy=ui.busy==='photos'&&siteOpen;
+    const sitePanel=siteOpen?`<div class="sv-panel"><div class="sv-h">Site visit</div>
+      ${assets?`<div class="sv-btns"><label class="btn filebtn${busy?' disabled':''}">${busy?'Saving '+(ui.photoCount||'')+' photo'+((ui.photoCount||0)===1?'':'s')+'…':'Take photo'}<input class="vh" type="file" accept="image/*" capture="environment" data-chg="sitePhotos" data-id="${q.id}"${busy?' disabled':''}></label><label class="btn ghost filebtn">From photos<input class="vh" type="file" accept="image/*" multiple data-chg="sitePhotos" data-id="${q.id}"${busy?' disabled':''}></label></div>`:`<div class="sub">Photos can be added once you're connected.</div>`}
+      ${thumbs||'<div class="sub">No photos yet — tap Take photo for each one.</div>'}
+      <label class="f full sv-notes"><span>Site notes — measurements, access, materials, what they want</span><textarea id="sv-notes-${q.id}" data-chg="siteNotes" data-id="${q.id}" rows="5" placeholder="e.g. 18m² patio, 150mm dig, skip on drive, side access 900mm">${esc(q.meetNotes||'')}</textarea></label>
+      <div class="sub">Notes save when you tap away. Tap <b>Price it</b> when you're done — the photos and notes go with it.</div></div>`:(ph.length?thumbs:'');
+    return `<li class="item${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}"><div class="item-main"><strong>${esc(q.client)}</strong> · ${esc(q.job)}<div class="sub">${esc(q.workType||'')}${q.site?(q.workType?' · ':'')+esc(q.site)+mapLink(q.site):''}</div><div class="sub">${contact?contact+' · ':''}${esc(q.source||'Enquiry')} ${fmtD(q.received)}</div>${q.notes?`<div class="sub">${esc(q.notes)}</div>`:''}${q.visitDate&&q.visitNotes?`<div class="sub">Visit: ${esc(q.visitNotes)}</div>`:''}${q.meetNotes?`<div class="meetnotes"><b>Meeting notes</b>${esc(q.meetNotes)}</div>`:''}${q.docs&&q.docs.length?`<div class="sub">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}${tags?`<div class="tags">${tags}</div>`:''}${sitePanel}</div><div class="item-amt">${v?`<span class="amt">${money(v)}</span><span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span>`:''}</div><div class="item-act item-acts"><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}" aria-label="Status">${QSTATUS.map(s=>`<option${s===q.status?' selected':''}>${s}</option>`).join('')}</select>${visitBtn}${siteBtn}<button type="button" class="btn sm${visitDue(q)?' ghost':''}" id="qp-${q.id}" data-act="priceQuote" data-id="${q.id}">${linked?'Open pricing':'Price it'}</button>${xqBtn}${v?`<button type="button" class="btn sm ghost" data-act="emailQuote" data-id="${q.id}">Email me</button>`:''}<button type="button" class="btn sm ghost" data-act="quoteToReminder" data-id="${q.id}">Make a reminder</button><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit</button><label class="btn sm ghost filebtn" title="Attach a PDF, photo or .eml email — drop an email here to fill the blanks">Attach<input class="vh" type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}"></label>${del(key)}</div>${xqPicker}</li>`;
   };
   // Bands: new/unpriced → out on tender (has a figure) → decided. "Out on tender" carries its total
   // and ALSO lists direct tenders — projects priced straight on the Projects tab (like Nylo) that
@@ -1411,7 +1434,7 @@ function vProject(p){
   const dueHint=`<p class="dw-xhint full" style="margin:-4px 0 4px">Leave blank and the certificate leaves the final date for payment empty — fill it in only when you've agreed a final payment date with the contractor, and the certificate shows it.</p>`;
   const appForm=edApp?`<form class="panel-b form" data-form="appEdit">${fld('appEdit','date','Application date',edApp.date,{type:'date'})}${fld('appEdit','pct','% of tender complete',nf(edApp.pct),{attrs:'inputmode="decimal" placeholder="e.g. 45"'})}${fld('appEdit','amt','or exact £ valued to date',nf(edApp.amt||''),{attrs:'inputmode="decimal" placeholder="optional"'})}${amtHint}${fld('appEdit','ret','Retention %',nf(edApp.ret),{attrs:'inputmode="decimal" placeholder="0"'})}${fld('appEdit','dueDate','Final date for payment (optional)',edApp.dueDate||'',{type:'date'})}${dueHint}<div class="go"><button class="btn">Save application ${edApp.n}</button><button type="button" class="btn ghost" data-act="appEditCancel">Cancel</button></div></form>`:`<form class="panel-b form" data-form="appAdd">${fld('appAdd','date','Application date',todayISO(),{type:'date'})}${fld('appAdd','pct','% of tender complete',nf(A.last?A.last.pct:''),{attrs:'inputmode="decimal" placeholder="e.g. 45"'})}${fld('appAdd','amt','or exact £ valued to date','',{attrs:'inputmode="decimal" placeholder="optional"'})}${amtHint}${fld('appAdd','ret','Retention %',nf(A.last?A.last.retPct:''),{attrs:'inputmode="decimal" placeholder="0"'})}${fld('appAdd','dueDate','Final date for payment (optional)','',{type:'date'})}${dueHint}<div class="go"><button class="btn">Add application ${nextN}</button></div></form>`;
   const appsBox=tv?`<section class="panel"><div class="panel-h"><h3>Applications for payment</h3><span class="sub">Raise an interim application as a % of the tender. Each one stays on file; the next deducts what you've already applied for.</span>${A.rows.length?`<button type="button" class="btn sm ghost" data-act="stmtPdf" data-id="${p.id}">Save statement PDF</button>`:''}</div>${A.rows.length?`<div class="scroll-x"><table class="grid"><thead><tr><th>App</th><th>Date</th><th class="n">Complete</th><th class="n">Variations</th><th class="n">Retention</th><th class="n">This application</th><th class="n">To date</th><th></th></tr></thead><tbody>${A.rows.map((a,i)=>{const isLast=i===A.rows.length-1;return `<tr><td>${a.void?`<s>${a.n}</s> <span class="sub">void</span>`:a.n}</td><td>${fmtD(a.date)}</td><td class="n">${appPct(a.pct)}%</td><td class="n">${a.ownVars?money(a.ownVars):'—'}</td><td class="n">${a.retPct?appPct(a.retPct)+'%':'—'}</td><td class="n"><strong>${a.void?'—':money(a.thisApp)}</strong></td><td class="n">${a.void?'—':money(a.netToDate)}</td><td class="n">${a.void?'':`<button type="button" class="btn sm ghost" data-act="certOpen" data-id="${p.id}" data-a="${a.id}">Certificate</button>`}<button type="button" class="btn sm ghost" data-act="appEditAsk" data-id="${p.id}" data-a="${a.id}">Edit</button>${isLast?`${a.void?`<button type="button" class="btn sm ghost" data-act="appUnvoid" data-id="${p.id}" data-a="${a.id}">Reinstate</button>`:`<button type="button" class="btn sm ghost" data-act="appVoid" data-id="${p.id}" data-a="${a.id}">Void</button>`}${del('app/'+p.id+'/'+a.id,'×')}`:''}</td></tr>`;}).join('')}</tbody><tfoot><tr><td colspan="3">Total variations</td><td class="n"><strong>${A.varsToDate?money(A.varsToDate):'—'}</strong></td><td></td><td class="n"><strong>${money(A.rows.reduce((t,a)=>t+(a.void?0:num(a.thisApp)),0))}</strong></td><td colspan="2"></td></tr></tfoot></table></div>`:empty('No applications yet','Raise your first interim application below — enter the overall % of the tender complete and it works out the figure.')}<div class="panel-b"><div class="totals"><div class="sub"><span>Tender (ex VAT)</span><span>${money(A.tender)}</span></div>${A.varsToDate?`<div class="sub"><span>Extras / variations to date</span><span>${money(A.varsToDate)}</span></div><div><span>Total contract (ex VAT)</span><strong>${money(A.tender+A.varsToDate)}</strong></div>`:''}${A.varsUnassigned?`<div class="sub"><span>Variations not yet in an application</span><span>${money(A.varsUnassigned)}</span></div>`:''}<div><span>Valued to date</span><strong>${money(A.worksValued)} · ${appPct(A.pctValued)}%</strong></div><div><span>Invoiced to date</span><strong>${money(A.invoicedToDate)}</strong></div><div class="grand"><span>Left to invoice in tender</span><span>${money(Math.max(0,A.remaining))}</span></div></div></div><details class="panel-b"${(p.appTo||p.appEmail||p.appRef||certDef.block)?' open':''}><summary style="cursor:pointer;font-weight:600">Certificate details — who it's addressed to &amp; payment terms</summary><p class="dw-xhint" style="margin:8px 0">Used when you tap <strong>Certificate</strong> on an application to produce a send-ready PDF or Excel for the client. <strong>Pre-filled from the job</strong> (client, site, enquiry email) — edit any box if the certificate should go somewhere else.</p><div class="form"><label class="f full"><span>Addressed to (name &amp; address)</span><textarea id="pf-appTo" data-chg="pf" data-id="${p.id}" data-k="appTo" placeholder="Client company&#10;Address&#10;Town, Postcode">${esc(p.appTo||certDef.block)}</textarea></label><label class="f"><span>Their email</span><input id="pf-appEmail" type="email" value="${esc(p.appEmail||certDef.email)}" data-chg="pf" data-id="${p.id}" data-k="appEmail" placeholder="name@company.co.uk"></label><label class="f"><span>Our reference</span><input id="pf-appRef" value="${esc(p.appRef||certDef.ref)}" data-chg="pf" data-id="${p.id}" data-k="appRef" placeholder="e.g. D&C/GORERD"></label>${pf('noticeDays','Notice days (default 7)',{attrs:'inputmode="numeric" placeholder="7"'})}</div></details>${assets?`<details class="panel-b"${boq?' open':''}><summary style="cursor:pointer;font-weight:600">Fill from your BOQ Excel</summary><div data-dropboq="${p.id}"><p class="dw-xhint" style="margin:8px 0">Update the <strong>Accounted %</strong> column in your BOQ, save it in Excel, then add it here. It reads the <strong>Total</strong> row and raises application ${nextN} for you — earlier applications are deducted automatically.</p><label class="btn sm filebtn">${boq&&boq.busy?'Reading your BOQ…':'Add your BOQ Excel'}<input class="vh" type="file" accept=".xlsx,.xlsm" data-chg="boqFile" data-id="${p.id}"${boq&&boq.busy?' disabled':''}></label><p class="dw-xhint" style="margin-top:8px">Or drag the Excel straight onto this panel.</p>${boq&&!boq.busy?(boq.error?`<p class="dw-xhint" style="margin-top:12px">${boq.error==='no-header'||boq.error==='no-total'?'Could not find the Total row in that BOQ. Check the sheet has a Total line with the works total and an Invoiced column.':'Could not read that BOQ. Open it in Excel, press Save, then add it again.'}</p>`:`<div class="totals" style="margin-top:12px"><div class="sub"><span>Tender total (ex VAT)</span><span>${money(boq.tender)}</span></div><div class="sub"><span>Invoiced to date</span><span>${money(boq.invoiced)}</span></div><div class="grand"><span>Overall complete</span><span>${appPct(boq.pct)}%</span></div></div><button type="button" class="btn" data-act="useBoq" data-id="${p.id}" style="width:100%;margin-top:10px">Raise application ${nextN} — ${appPct(boq.pct)}%</button>`):''}</div></details>`:''}${appForm}</section>`:'';
-  const documents=`<section class="panel"${assets?` data-dropdocs="${p.id}"`:''}><div class="panel-h"><h3>Documents</h3>${assets?`<label class="btn sm filebtn">${ui.busy==='upload'?'Uploading…':'Add drawings or PDFs'}<input class="vh" type="file" id="doc-up" accept="application/pdf,image/png,image/jpeg" multiple data-chg="upload" data-id="${p.id}"${ui.busy==='upload'?' disabled':''}></label>`:''}</div>${docs.length?`<ul class="items">${docs.map(d=>`<li class="item"><div class="item-main"><a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a><div class="sub">${size(num(d.size))} · added ${fmtD(d.added,true)}</div></div>${assets?`<div class="item-act">${del('doc/'+p.id+'/'+d.id,'Remove')}</div>`:''}</li>`).join('')}</ul>`:empty('No documents attached',assets?'Add drawings, specs, tender documents and quotes as PDFs or photos (up to 20 MB each).':'Documents can be added by people with edit access to this page.')}${assets?`<div class="panel-b"><p class="dw-xhint" style="margin:0">On a phone, tap <strong>Add drawings or PDFs</strong> to pick from Files or your photos. On a computer you can also drag drawings straight onto this panel.</p></div>`:''}</section>`;
+  const documents=`<section class="panel"${assets?` data-dropdocs="${p.id}"`:''}><div class="panel-h"><h3>Documents</h3>${assets?`<label class="btn sm filebtn">${ui.busy==='upload'?'Uploading…':'Add drawings or PDFs'}<input class="vh" type="file" id="doc-up" accept="application/pdf,image/png,image/jpeg" multiple data-chg="upload" data-id="${p.id}"${ui.busy==='upload'?' disabled':''}></label>`:''}</div>${docs.length?`<ul class="items">${docs.map(d=>`<li class="item"><div class="item-main">${/\.(jpe?g|png)$/i.test(d.name||'')?`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener" class="doc-th"><img data-thumb="${esc(d.id)}" alt=""></a>`:''}<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a><div class="sub">${size(num(d.size))} · added ${fmtD(d.added,true)}</div></div>${assets?`<div class="item-act">${del('doc/'+p.id+'/'+d.id,'Remove')}</div>`:''}</li>`).join('')}</ul>`:empty('No documents attached',assets?'Add drawings, specs, tender documents and quotes as PDFs or photos (up to 20 MB each).':'Documents can be added by people with edit access to this page.')}${assets?`<div class="panel-b"><p class="dw-xhint" style="margin:0">On a phone, tap <strong>Add drawings or PDFs</strong> to pick from Files or your photos. On a computer you can also drag drawings straight onto this panel.</p></div>`:''}</section>`;
   // Meetings on the schedule tied to this job (two-way link with the diary). Upcoming ones to
   // keep track of; past ones stay as a log for future reference. Newest first.
   const today2=todayISO();
@@ -1755,6 +1778,7 @@ const actions={
     if(kind==='vline'){const p=S.projects[a];if(p)write('projects',a,'update',{variations:(p.variations||[]).filter(l=>l.id!==b)});return;}
     if(kind==='doc'){removeDoc('projects',a,b);return;}
     if(kind==='qdoc'){removeDoc('quotes',a,b);return;}
+    if(kind==='qphoto'){const q=S.quotes[a];if(!q)return;const shared=list('projects').some(p=>(p.docs||[]).some(x=>x.id===b));write('quotes',a,'update',{photos:(q.photos||[]).filter(x=>x.id!==b)});if(assets&&!shared)assets.delete(b).catch(()=>{});toast('Photo removed');return;}
     if(kind==='app'){const p=S.projects[a];if(p)write('projects',a,'update',{apps:(p.apps||[]).filter(x=>x.id!==b)});return;}
     if(kind==='projects'){
       const p=S.projects[a];
@@ -1762,14 +1786,21 @@ const actions={
       list('quotes').filter(q=>q.projectId===a).forEach(q=>write('quotes',q.id,'update',{projectId:''}));
       ui.project=null;
     }
-    if(kind==='quotes'){const q=S.quotes[a];if(q&&assets)(q.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));}
+    if(kind==='quotes'){const q=S.quotes[a];const used=new Set(list('projects').flatMap(p=>(p.docs||[]).map(x=>x.id)));if(q&&assets)(q.docs||[]).concat(q.photos||[]).filter(x=>!used.has(x.id)).forEach(x=>assets.delete(x.id).catch(()=>{}));}
     write(kind,a,'delete');toast('Deleted');
   },
   qfilter(d){ui.quoteFilter=d.v;},
+  siteOpen(d){ui.siteQ=ui.siteQ===d.id?null:d.id;ui.confirm=null;},
+  ovEnq(){ui.ovEnq=!ui.ovEnq;if(ui.ovEnq)ui.focusNext='qe-client';},
   priceQuote(d){
     const q=S.quotes[d.id];if(!q)return;
     let pid=q.projectId&&S.projects[q.projectId]?q.projectId:'';
     if(!pid){pid=uid();write('projects',pid,'set',{name:q.job||'Untitled',client:q.client||'',site:q.site||'',status:'Pricing',lines:[],markup:0,docs:[],notes:[q.notes,q.meetNotes].filter(Boolean).join('\n\n'),created:todayISO()});write('quotes',d.id,'update',{projectId:pid,status:q.status==='New'||(q.status==='Visit booked'&&q.visitDone)?'Pricing':q.status});}
+    // Site-visit photos (and any attached files) go onto the job's Documents; added again only if new.
+    {const p=S.projects[pid]||{};const have=new Set((p.docs||[]).map(x=>x.id));const add=(q.photos||[]).concat(q.docs||[]).filter(x=>x&&!have.has(x.id));
+      const notes=String(q.meetNotes||'').trim();const pn=String(p.notes||'');
+      const patch={};if(add.length)patch.docs=(p.docs||[]).concat(add);if(notes&&pn&&pn.indexOf(notes)<0)patch.notes=pn+'\n\n'+notes;
+      if(Object.keys(patch).length)write('projects',pid,'update',patch);}
     ui.tab='projects';ui.project=pid;window.scrollTo(0,0);
   },
   // Turn an enquiry that's really just a task (e.g. "Book scaff tower") into a reminder
@@ -1891,6 +1922,8 @@ const changes={
   rate(d,v){write('rates',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
   emp(d,v){write('employees',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
   empActive(d,v,el){write('employees',d.id,'update',{active:el.checked});},
+  sitePhotos(d,v,el){const files=[...(el.files||[])];el.value='';if(files.length)addSitePhotos(d.id,files);},
+  siteNotes(d,v){const q=S.quotes[d.id];if(!q)return;const t=String(v||'');if(t!==(q.meetNotes||''))write('quotes',d.id,'update',{meetNotes:t});},
   upload(d,v,el){const files=[...el.files];el.value='';uploadDocs(d.id,files,{readPO:true});},
   emlNew(d,v,el){const f=(el.files||[])[0];el.value='';if(f)importEmailNew(f);},
   enqFiles(d,v,el){const files=[...el.files];el.value='';if(files.length)enqDropFiles(d.id,files);},
@@ -2073,6 +2106,9 @@ const forms={
     write('projects',ui.project,'update',{apps:(p.apps||[]).map(a=>a.id===ui.appEdit?{...a,date:f.date,pct,amt,ret:num(f.ret),dueDate:(f.dueDate||'').trim()}:a)});
     ui.appEdit=null;toast('Application '+(n||'')+' updated');return true;
   },
+  quickEnq(f){const client=String(f.client||'').trim(),job=String(f.job||'').trim();if(!client||!job)return false;
+    const id=uid();write('quotes',id,'set',{client,phone:String(f.phone||'').trim(),email:'',source:'Phone',workType:'',job,site:String(f.site||'').trim(),received:todayISO(),due:'',value:0,notes:String(f.notes||'').trim(),status:'New',projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO()});
+    ui.ovEnq=false;toastAction('Enquiry logged — '+client+'.','Open',()=>{ui.tab='quotes';ui.siteQ=null;try{history.replaceState(null,'','#quotes');}catch(e){}window.scrollTo(0,0);schedule();});return true;},
   quote(f){write('quotes',uid(),'set',{...enqBody(f),received:f.received||todayISO(),status:'New',projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO()});toast('Enquiry logged');ui.focusNext='quote-client';return true;},
   quoteEdit(f){const id=ui.edit.split('/')[1];write('quotes',id,'update',enqBody(f));ui.edit=null;return true;},
   /* "Meeting done" pop-up: stamp the notes onto the enquiry (or job) so they're there when pricing. */
@@ -2230,6 +2266,39 @@ async function readPurchaseOrder(pid,file){
   if(patch.startDate&&blank(p.endDate)){patch.endDate=patch.startDate;before.endDate=p.endDate||'';}
   await write('projects',pid,'update',patch);schedule();
   toastAction('Read PO '+(f.po||'')+' — updated: '+filled.join(', ')+'.','Undo',()=>{write('projects',pid,'update',before);toast('Undone — PO details removed');schedule();});
+}
+/* ---------- site-visit photos on an enquiry ----------
+   Taken on the phone, shrunk to ~1600px JPEG (quick on 4G), stored privately like documents and
+   listed on the enquiry as q.photos. Thumbnails load through short-lived signed links. */
+function shrinkPhoto(file){
+  return new Promise(res=>{
+    if(!/^image\//.test(file.type||'')&&!/\.(jpe?g|png|heic|heif|webp)$/i.test(file.name||'')){res(file);return;}
+    const url=URL.createObjectURL(file),img=new Image();
+    img.onload=()=>{const m=1600,k=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight));const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      c.toBlob(b=>{if(!b){res(file);return;}const stamp=new Date();const nm='Site photo '+todayISO()+' '+pad(stamp.getHours())+pad(stamp.getMinutes())+pad(stamp.getSeconds())+'-'+Math.random().toString(36).slice(2,5)+'.jpg';res(new File([b],nm,{type:'image/jpeg'}));},'image/jpeg',0.82);};
+    img.onerror=()=>{URL.revokeObjectURL(url);res(file);};img.src=url;});
+}
+async function addSitePhotos(qid,files){
+  if(!assets){toast('Connect to the internet to add photos');return;}
+  files=[...files];if(!files.length)return;
+  ui.busy='photos';ui.photoCount=files.length;schedule();let ok=0;
+  for(const f0 of files){
+    try{const f=await shrinkPhoto(f0);const res=await assets.upload(f,{type:'image/jpeg'});
+      const q=S.quotes[qid];if(!q)break;
+      await write('quotes',qid,'update',{photos:(q.photos||[]).concat([{id:res.id,name:f.name,size:res.sizeBytes,added:todayISO()}])});ok++;
+    }catch(e){toast('A photo didn’t save — '+((e&&e.message)||'check your signal')+'.');}
+  }
+  ui.busy='';ui.photoCount=0;if(ok)toast(ok+' photo'+(ok===1?'':'s')+' saved to the enquiry');schedule();
+}
+// Signed links for thumbnails, cached ~50 min so re-renders don't refetch.
+const thumbCache={};
+function hydrateThumbs(){
+  if(typeof signDocUrl!=='function')return;
+  document.querySelectorAll('img[data-thumb]').forEach(img=>{const id=img.dataset.thumb;const c=thumbCache[id];
+    if(c&&c.t>Date.now()-50*60000){if(img.src!==c.u)img.src=c.u;return;}
+    if(c&&c.p)return;thumbCache[id]={p:true,t:0};
+    signDocUrl(id).then(r=>{const u=r&&r.data&&r.data.signedUrl;if(!u){delete thumbCache[id];return;}thumbCache[id]={u,t:Date.now()};document.querySelectorAll('img[data-thumb="'+CSS.escape(id)+'"]').forEach(x=>{x.src=u;});}).catch(()=>{delete thumbCache[id];});});
 }
 async function removeDoc(col,recId,aid){
   const rec=(col==='quotes'?S.quotes:S.projects)[recId];if(!rec)return;
@@ -4165,6 +4234,7 @@ function render(){
   if(ui.focusNext){const el=$(ui.focusNext);ui.focusNext=null;if(el){el.focus({preventScroll:el.id==='sd-close'});if(el.id==='sd-close'){const pn=$('sd-panel');if(pn)pn.scrollIntoView({block:'start',behavior:'smooth'});}ui.skipKeep=null;return;}}
   if(keep){const el=$(keep.id);if(el){if(keep.text&&ui.skipKeep!==keep.id)el.value=keep.value;el.focus({preventScroll:true});if(keep.text&&keep.s!=null){try{el.setSelectionRange(keep.s,keep.e);}catch(e){}}}}
   ui.skipKeep=null;
+  hydrateThumbs();
 }
 
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.stat[data-act]')){e.preventDefault();e.target.click();}});
