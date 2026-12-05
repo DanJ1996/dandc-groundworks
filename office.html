@@ -70,6 +70,8 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .dropdown-h .chev{color:var(--muted);font-size:.9rem}
 .dropdown.open>.dropdown-h{border-bottom:1px solid var(--line)}
 .note{padding:12px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk)}
+tr.inactive td{opacity:.55}
+.note.warn{border-color:#e0b45a;background:#fff6e0;color:#6b4b00}
 .note.bad{border-color:var(--bad)}
 .empty{padding:26px 16px;text-align:center;color:var(--muted);border-top:1px solid var(--line)}
 .empty strong{display:block;color:var(--ink);font-family:var(--display);font-weight:600;margin-bottom:2px}
@@ -385,8 +387,28 @@ table.grid{border-collapse:collapse;width:100%}
 .rc{min-width:680px}
 .rc .cd{width:7em} .rc .u{width:5.5em} .rc .rt{width:7em;text-align:right}
 .rc tr.cat th{background:var(--sunk);font-family:var(--display);font-weight:600}
+@media (max-width:640px){
+  .rc{min-width:0;width:100%}.rc thead{display:none}
+  .rc tbody tr:not(.cat){display:grid;grid-template-columns:5.5em 1fr 6.5em;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+  .rc tbody tr:not(.cat) td{border:0!important;padding:0!important;width:auto!important}
+  .rc tbody tr:not(.cat) td:nth-child(2){grid-column:1/-1;grid-row:1}
+  .rc tbody tr:not(.cat) td input{width:100%}
+  .rc tbody tr:not(.cat) td:nth-child(5){grid-column:1/-1;text-align:right}
+  .rc tr.cat{display:block}.rc tr.cat th{display:block}
+}
 .tm{min-width:560px}
 .tm .rt{width:7em;text-align:right}
+@media (max-width:640px){
+  .tm{min-width:0;width:100%}.tm thead{display:none}
+  .tm tr{display:grid;grid-template-columns:1fr 6.5em;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .tm td{border:0!important;padding:0!important;width:auto!important}
+  .tm td:first-child{grid-column:1/-1}.tm td:first-child input{font-weight:600}
+  .tm td input:not([type=checkbox]){width:100%}
+  .tm td:nth-child(3)::before{content:'£/hr';font-size:.72rem;color:var(--muted);display:block}
+  .tm td:nth-child(2)::before{content:'Role';font-size:.72rem;color:var(--muted);display:block}
+  .tm td:nth-child(4){display:flex;align-items:center;gap:8px}.tm td:nth-child(4)::after{content:'On timesheets';font-size:.85rem}
+  .tm td:nth-child(5){text-align:right}
+}
 .totals{display:flex;flex-direction:column;gap:6px;margin-left:auto;max-width:360px}
 .totals div{display:flex;justify-content:space-between;gap:16px;align-items:center}
 .totals .grand{font:600 1.15rem var(--display);border-top:2px solid var(--line);padding-top:8px}
@@ -406,6 +428,8 @@ table.grid{border-collapse:collapse;width:100%}
 .dh-today{display:block;margin-top:2px;font-size:.6rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#fff}
 .sched.gantt thead th.today .dayhead{background:var(--good)}
 .sched.gantt thead th.today .dh-dow,.sched.gantt thead th.today .dh-mon,.sched.gantt thead th.today .dh-day{color:#fff}
+.sched.gantt th.tcol,.sched.gantt td.tcol{position:sticky;left:0;z-index:3}
+.undo-btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sched.gantt thead th.tcol{background:var(--surface);color:var(--muted);border-color:var(--line)}
 .sched.gantt thead th.today{background:var(--surface)}
 .sched.gantt td.jcell{padding:3px 2px;height:48px;vertical-align:middle;position:relative;overflow:visible}
@@ -463,6 +487,8 @@ table.grid{border-collapse:collapse;width:100%}
 .jgrip{position:absolute;top:0;right:-1px;width:18px;height:100%;cursor:ew-resize;z-index:4;touch-action:pan-x pan-y}
 .jgrip::before{content:"";position:absolute;top:50%;right:5px;transform:translateY(-50%);width:2px;height:16px;background:color-mix(in srgb,var(--c) 70%,var(--ink));box-shadow:3px 0 0 color-mix(in srgb,var(--c) 70%,var(--ink))}
 .jbin{display:none}
+body.jdrag #fab{display:none}
+@media(max-width:760px){body.jdrag .jbin{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:var(--surface)}}
 body.jdrag .jbin{display:flex;align-items:center;justify-content:center;gap:9px;margin:12px 0 0;padding:16px;border:2px dashed color-mix(in srgb,#b23b2c 55%,var(--line));border-radius:11px;color:#b23b2c;font-weight:700;background:color-mix(in srgb,#b23b2c 6%,transparent);transition:background .12s,border-color .12s,transform .12s}
 body.jdrag .jbin.hot{border-style:solid;border-color:#b23b2c;background:color-mix(in srgb,#b23b2c 15%,transparent);transform:scale(1.015)}
 .jbin-ic{font-size:1.15rem;line-height:1}
@@ -640,7 +666,25 @@ function weekTotals(wk){
       const be=T.byEmp[emp]||(T.byEmp[emp]={h:0,cost:0});be.h+=t;be.cost+=t*rate;}}
   return T;
 }
-function hoursByProject(){const out={};for(const wk in S.timesheets){const bp=weekTotals(wk).byProject;for(const p in bp){const o=out[p]||(out[p]={h:0,cost:0});o.h+=bp[p].h;o.cost+=bp[p].cost;}}return out;}
+function crewLabour(wk){
+  const emps=S.employees||{},rateByName={};for(const id in emps){const e=emps[id]||{};if(e.name)rateByName[e.name.trim().toLowerCase()]=num(e.rate);}
+  const locKey={};Object.entries(S.projects||{}).forEach(([id,p])=>{if(!p||p.binned)return;[p.site,p.name].forEach(v=>{const k=String(v||'').trim().toLowerCase();if(k&&!locKey[k])locKey[k]=id;});});
+  const toPid=loc=>{const k=String(loc||'').trim().toLowerCase();return k==='yard'?'YARD':k==='driving'?'DRIVING':(locKey[k]||'');};
+  const out={hours:0,cost:0,byProject:{},submitted:new Set(),noRate:new Set()};
+  for(const key in (S.crew_hours||{})){const x=S.crew_hours[key]||{};if(x.week!==wk)continue;const nm=(x.name||'').trim(),rate=rateByName[nm.toLowerCase()]||0;
+    const ents=x.entries&&x.entries.length?x.entries.map(e=>({loc:e.loc,h:num(e.h)})):x.days&&x.days.length?x.days.map(d=>({loc:d.loc,h:num(d.h)})):(x.rows||[]).map(r=>({loc:r.job||r.loc,h:sum((r.h||[]).map(num))}));
+    let any=false;ents.forEach(e=>{if(!e.h)return;any=true;out.hours+=e.h;out.cost+=e.h*rate;const pid=toPid(e.loc);const b=out.byProject[pid]||(out.byProject[pid]={h:0,cost:0});b.h+=e.h;b.cost+=e.h*rate;});
+    if(any&&nm){out.submitted.add(nm.toLowerCase());if(!rate)out.noRate.add(nm);}}
+  return out;
+}
+// Everything for a week: the lads' own submissions + director-grid rows for anyone who didn't submit.
+function weekAll(wk){const C=crewLabour(wk),emps=S.employees||{};const byProject={};let hours=C.hours,cost=C.cost;
+  for(const pid in C.byProject){byProject[pid]={...C.byProject[pid]};}
+  const sheets=(S.timesheets[wk]||{}).sheets||{};
+  for(const emp in sheets){const e=emps[emp]||{};if(e.name&&C.submitted.has(e.name.trim().toLowerCase()))continue;const rate=num(e.rate);
+    for(const r of sheets[emp]||[]){const t=sum(H(r));if(!t)continue;hours+=t;cost+=t*rate;const b=byProject[r.p||'']||(byProject[r.p||'']={h:0,cost:0});b.h+=t;b.cost+=t*rate;}}
+  return {hours,cost,byProject,noRate:C.noRate};}
+function hoursByProject(){const out={};const wks=new Set(Object.keys(S.timesheets||{}));Object.values(S.crew_hours||{}).forEach(x=>{if(x&&x.week)wks.add(x.week);});for(const wk of wks){const bp=weekAll(wk).byProject;for(const p in bp){const o=out[p]||(out[p]={h:0,cost:0});o.h+=bp[p].h;o.cost+=bp[p].cost;}}return out;}
 // Combined hours + labour for a week: the lads' own submissions (crew_hours, costed at
 // each man's rate from the Team list, matched by name) PLUS any director-grid rows for
 // people who didn't self-submit (so nobody is counted twice). Used for the Overview
@@ -667,6 +711,13 @@ function projTotals(p){const sub=(p.lines||[]).reduce((t,l)=>t+num(l.qty)*num(l.
 // previous one, so earlier applications stay on file and the latest shows
 // what's now due. A voided application is kept on file but counts for nothing.
 const vLineClaim=l=>num(l.qty)*num(l.rate)*(l.claimed===''||l.claimed==null?100:num(l.claimed))/100;
+// Working days (Mon–Fri): moving a job keeps the same number of WORKING days, so a 3-day job
+// moved over a weekend stays 3 days of work instead of quietly losing one to Sat/Sun.
+// A job shows on a weekend day only if it's actually dated to start or end that day.
+const onDay=(j,day)=>j.s<=day&&j.e>=day&&(!isWe(day)||j.s===day||j.e===day);
+const isWe=d=>{const w=parse(d).getUTCDay();return w===0||w===6;};
+const wdCount=(a,b)=>{if(!a)return 0;if(!b||b<a)b=a;let n=0;for(let d=a;d<=b;d=addDays(d,1))if(!isWe(d))n++;return Math.max(1,n);};
+const wdEnd=(start,n)=>{let d=start,c=isWe(start)?0:1;while(c<Math.max(1,n)){d=addDays(d,1);if(!isWe(d))c++;}return d;};
 const r2=x=>Math.round((+x||0)*100)/100;
 // Before a job's tender changes, stamp the old tender onto applications already issued, so their
 // figures (and certificates already sent) never move.
@@ -944,7 +995,7 @@ views.overview=()=>{
 
 views.schedule=()=>{
   const today=todayISO(), wk=ui.schedWeek, thisWk=mondayOf(today), wkEnd=addDays(wk,6);
-  const head=`<div class="head"><div class="week"><button type="button" class="btn ghost sm" data-act="schedWeek" data-d="-7" aria-label="Previous week">‹</button><h2>Week of ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" data-act="schedWeek" data-d="7" aria-label="Next week">›</button>${(()=>{const n=Math.round(dayDiff(wk,thisWk)/7);const tag=n===0?'This week':n===1?'Next week':n===-1?'Last week':n>0?'In '+n+' weeks':(-n)+' weeks ago';return `<span class="pill ${n===0?'good':'warn'} wktag">${tag}</span>`+(lastMove?`<button type="button" class="btn sm" data-act="undoMove" title="${esc(lastMove.label)}">↶ Undo move</button>`:'')+(n!==0?`<button type="button" class="btn ghost sm" data-act="schedWeek" data-d="0">← Back to this week</button>`:'');})()}</div><div class="item-act">${pushCtl()}</div></div>`;
+  const head=`<div class="head"><div class="week"><button type="button" class="btn ghost sm" data-act="schedWeek" data-d="-7" aria-label="Previous week">‹</button><h2>Week of ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" data-act="schedWeek" data-d="7" aria-label="Next week">›</button>${(()=>{const n=Math.round(dayDiff(wk,thisWk)/7);const tag=n===0?'This week':n===1?'Next week':n===-1?'Last week':n>0?'In '+n+' weeks':(-n)+' weeks ago';return `<span class="pill ${n===0?'good':'warn'} wktag">${tag}</span>`+(lastMove?`<button type="button" class="btn sm undo-btn" data-act="undoMove" title="${esc(lastMove.label)}">↶ Undo: ${esc(String(lastMove.label).replace(/\.$/,'').slice(0,34))}</button>`:'')+(n!==0?`<button type="button" class="btn ghost sm" data-act="schedWeek" data-d="0">← Back to this week</button>`:'');})()}</div><div class="item-act">${pushCtl()}</div></div>`;
   const days=[];for(let i=0;i<7;i++){const day=addDays(wk,i);days.push({day,i,we:i>4,isT:day===today});}
   const cls=d=>`day${d.we?' we':''}${d.isT?' today':''}`;
   const col=iso=>Math.max(0,Math.min(6,dayDiff(iso,wk)));
@@ -988,7 +1039,7 @@ views.schedule=()=>{
       // Groundworks don't run at the weekend — a job bar never covers Sat/Sun. It picks up
       // again on the Monday, so a multi-week job reads as Mon–Fri blocks, not one solid strip.
       const we=days[i].we;
-      const sp=we?null:spans.find(x=>{const cs=col(x.s<wk?wk:x.s),ce=col(x.e>wkEnd?wkEnd:x.e);return i>=cs&&i<=ce;});
+      const sp=spans.find(x=>{const cs=col(x.s<wk?wk:x.s),ce=col(x.e>wkEnd?wkEnd:x.e);return i>=cs&&i<=ce&&(!we||x.s===days[i].day||x.e===days[i].day);});
       let seg='',data=` data-jday="${i}" data-sday="${days[i].day}"`;
       if(sp){const cs=col(sp.s<wk?wk:sp.s),ce=col(sp.e>wkEnd?wkEnd:sp.e),contL=sp.s<wk,contR=sp.e>wkEnd,endWd=Math.min(ce,4),isCs=i===cs,isCe=i===endWd;
         const grip=(isCe&&!contR)?'<span class="jgrip" data-jgrip aria-hidden="true"></span>':'';
@@ -1012,7 +1063,10 @@ views.schedule=()=>{
   };
   const laneKeys=GANGS.map(g=>g.k).concat(['']);   // gangs in order, then the "no gang" lane last
   const byGang={};jobs.forEach(j=>{const k=gangOf(j.p.gang)?j.p.gang:'';(byGang[k]=byGang[k]||[]).push(j);});
-  const jobRows=jobs.length?laneKeys.filter(k=>byGang[k]&&byGang[k].length).map(k=>{const g=gangOf(k);return laneRow(g?(leadOf(k)||g.name):'No gang',g?g.c:'--nogang',byGang[k],k);}).join(''):`<tr class="jobrow-empty"><th class="tcol">Jobs</th><td colspan="7"><span class="sub" style="padding:6px 10px;display:inline-block">No jobs this week. Set a start date on a project, then drag it across the days here.</span></td></tr>`;
+  const jobRows=jobs.length?laneKeys.filter(k=>byGang[k]&&byGang[k].length).map(k=>{const g=gangOf(k);
+      // Two jobs for one gang on the same day stack on their own lines — never hidden under each other.
+      const packed=[];byGang[k].slice().sort((a,b)=>String(a.s).localeCompare(String(b.s))).forEach(j=>{let r=packed.find(r=>r.every(o=>o.e<j.s||o.s>j.e));if(!r)packed.push(r=[]);r.push(j);});
+      return packed.map((r,ix)=>laneRow(ix?'':(g?(leadOf(k)||g.name):'No gang'),g?g.c:'--nogang',r,k)).join('');}).join(''):`<tr class="jobrow-empty"><th class="tcol">Jobs</th><td colspan="7"><span class="sub" style="padding:6px 10px;display:inline-block">No jobs this week. Set a start date on a project, then drag it across the days here.</span></td></tr>`;
   // Timed site visits — small markers on their day. Booked against an enquiry or a job.
   const schedVisits=list('quotes').filter(q=>q.visitDate).map(q=>asVisit('q',q)).concat(list('projects').filter(p=>p.visitDate).map(p=>asVisit('p',p)));
   const dayVisits=days.map(d=>schedVisits.filter(q=>q.visitDate===d.day));
@@ -1056,7 +1110,7 @@ views.schedule=()=>{
   // Plain-English note so the "Make it a site visit" button isn't mistaken for "it's already a
   // meeting" — it explains these are just diary markers and what converting actually does.
   const evHint=`<p class="dw-xhint" style="padding:10px 16px 0;margin:0">These are <strong>diary markers</strong> — meetings, deliveries, plant on hire, emergencies. If the client <strong>already has a job</strong>, the button shows <strong>“Open job”</strong> (no duplicate enquiry made). <strong>“Make it a site visit”</strong> only appears for a <strong>new</strong> possible job — it moves the line into <strong>Enquiries</strong>.</p>`;
-  const evList=evs.length?`<ul class="items">${evs.map(e=>{if(ui.edit==='ev/'+e.id)return eventEditLi(e);const g=gangOf(e.gang);const jn=evJobName(e.projectId);const meta=[g?esc(g.name):'',e.time?esc(e.time):'',e.who?'with '+esc(e.who):''].filter(Boolean).join(' · ');const contact=[e.phone?`<a href="${esc(telHref(e.phone))}">${esc(e.phone)}</a>`:'',e.site?esc(e.site)+mapLink(e.site):''].filter(Boolean).join(' · ');return `<li class="item"><div>${pill('good',holSpan({from:e.from,to:evEnd(e)}))}</div><div class="item-main"><strong>${esc(e.title||'')}</strong>${e.client?' · '+esc(e.client):''}${jn?' <span class="joblink">'+esc(jn)+'</span>':''}${meta?'<div class="sub">'+meta+'</div>':''}${contact?'<div class="sub">'+contact+'</div>':''}${e.notes?'<div class="vnotes"><span class="vnotes-h">Notes</span>'+esc(e.notes)+'</div>':''}</div><div class="item-act">${evActs(e)}</div></li>`;}).join('')}</ul>`:'';
+  const evList=evs.length?`<ul class="items">${evs.map(e=>{if(ui.edit==='ev/'+e.id&&!(sd&&e.from<=sd&&evEnd(e)>=sd))return eventEditLi(e);const g=gangOf(e.gang);const jn=evJobName(e.projectId);const meta=[g?esc(g.name):'',e.time?esc(e.time):'',e.who?'with '+esc(e.who):''].filter(Boolean).join(' · ');const contact=[e.phone?`<a href="${esc(telHref(e.phone))}">${esc(e.phone)}</a>`:'',e.site?esc(e.site)+mapLink(e.site):''].filter(Boolean).join(' · ');return `<li class="item"><div>${pill('good',holSpan({from:e.from,to:evEnd(e)}))}</div><div class="item-main"><strong>${esc(e.title||'')}</strong>${e.client?' · '+esc(e.client):''}${jn?' <span class="joblink">'+esc(jn)+'</span>':''}${meta?'<div class="sub">'+meta+'</div>':''}${contact?'<div class="sub">'+contact+'</div>':''}${e.notes?'<div class="vnotes"><span class="vnotes-h">Notes</span>'+esc(e.notes)+'</div>':''}</div><div class="item-act">${evActs(e)}</div></li>`;}).join('')}</ul>`:'';
   // The "add anything to the schedule" form, with the date pre-filled. Rendered ONCE:
   // inside the tapped-day panel (date = that day) when a day is open, otherwise below.
   const evForm=d=>`<form class="panel-b form" data-form="event">${fld('event','title','What',"",{attrs:'required placeholder="Emergency — burst main, site meeting…"',cls:'wide'})}${fld('event','client','Name / client','',{attrs:'placeholder="Who you\'re meeting"'})}${fld('event','phone','Phone','',{type:'tel'})}${fld('event','site','Address','',{attrs:'data-addr autocomplete="off" placeholder="Site or meeting address"',cls:'wide'})}${fld('event','from','Date',d,{type:'date',attrs:'required'})}${fld('event','to','Until (optional)','',{type:'date'})}${fld('event','time','Time (optional)','',{type:'time'})}${sel('event','gang','Gang (optional)','',[['','No gang — diary item']].concat(GANGS.map(g=>[g.k,g.name])))}${sel('event','projectId','About a job (optional)','',evJobOpts,{cls:'wide'})}${fld('event','who','Who is going (optional)','')}<div class="go"><button class="btn">Add to schedule</button></div></form>`;
@@ -1070,7 +1124,7 @@ views.schedule=()=>{
     const sdWe=((parse(sd).getUTCDay()+6)%7)>4;   // tapped day is Sat/Sun — jobs don't run then
     const li=(c,main,subs,act)=>`<li class="item"><div><span class="sdot" style="--c:var(${c})"></span></div><div class="item-main">${main}${subs.filter(Boolean).map(x=>'<div class="sub">'+x+'</div>').join('')}</div>${act?`<div class="item-act">${act}</div>`:''}</li>`;
     const contact=(ph,site)=>[ph?`<a href="${esc(telHref(ph))}">${esc(ph)}</a>`:'',site?esc(site)+mapLink(site):''].filter(Boolean).join(' · ');
-    const dJobs=sdWe?[]:list('projects').filter(p=>p.status!=='Complete').flatMap(jobSpans).filter(j=>j.s<=sd&&j.e>=sd).sort((a,b)=>byName(a.p,b.p));
+    const dJobs=list('projects').filter(p=>p.status!=='Complete').flatMap(jobSpans).filter(j=>onDay(j,sd)).sort((a,b)=>byName(a.p,b.p));
     const dEvs=list('events').filter(e=>e.from&&e.from<=sd&&evEnd(e)>=sd).sort((a,b)=>String(a.time||'').localeCompare(String(b.time||''))||String(a.title||'').localeCompare(String(b.title||'')));
     const dVis=schedVisits.filter(q=>q.visitDate===sd).sort((a,b)=>String(a.visitTime||'').localeCompare(String(b.visitTime||'')));
     const dDue=list('quotes').filter(q=>q.due===sd&&needsPrice(q));
@@ -1112,7 +1166,7 @@ views.schedule=()=>{
   const dayCards=days.map(d=>{
     const it=[];const L=(c,txt,sub,tag)=>it.push(`<div class="sdl" style="--c:var(${c})"><i></i><div><span class="sdl-t">${txt}</span>${tag||''}${sub?`<span class="sdl-s">${sub}</span>`:''}</div></div>`);
     list('company_dates').filter(c=>c.from&&c.from<=d.day&&cdEnd(c)>=d.day).forEach(c=>{const k=cdKind(c.kind);L(k[2],esc(c.title||k[1]),esc(k[1])+(cdTime(c)?' · '+esc(cdTime(c)):''));});
-    jobs.filter(j=>j.s<=d.day&&j.e>=d.day).forEach(j=>{const g=gangOf(j.p.gang);const n=dayDiff(j.e,j.s)+1,k=dayDiff(d.day,j.s)+1;const nt=(j.vi==null&&j.p.notes)?noteSnip(j.p.notes,60):'';L(g?g.c:'--nogang',esc(j.p.name||'Job')+(j.vi!=null?' ↩':''),[[g?esc(g.name):'No gang yet',j.vi!=null?'return visit':'',n>1?'day '+k+' of '+n:''].filter(Boolean).join(' · '),nt?'<span class="sdl-note-txt">'+esc(nt)+'</span>':''].filter(Boolean).join('<br>'));});
+    jobs.filter(j=>onDay(j,d.day)).forEach(j=>{const g=gangOf(j.p.gang);const n=wdCount(j.s,j.e),k=Math.max(1,wdCount(j.s,d.day)-(isWe(d.day)?0:0));const nt=(j.vi==null&&j.p.notes&&d.day===j.s)?noteSnip(j.p.notes,60):'';L(g?g.c:'--nogang',esc(j.p.name||'Job')+(j.vi!=null?' ↩':''),[[g?esc(g.name):'No gang yet',j.vi!=null?'return visit':'',n>1?'day '+k+' of '+n:''].filter(Boolean).join(' · '),nt?'<span class="sdl-note-txt">'+esc(nt)+'</span>':''].filter(Boolean).join('<br>'));});
     evs.filter(e=>e.from<=d.day&&evEnd(e)>=d.day).forEach(e=>{const g=gangOf(e.gang);L(g?g.c:evCat(e).c,esc(evLabel(e)),e.site?esc(e.site):'');});
     schedVisits.filter(q=>q.visitDate===d.day).sort((a,b)=>String(a.visitTime||'').localeCompare(String(b.visitTime||''))).forEach(q=>L('--info',(q.visitTime?esc(q.visitTime)+' · ':'')+esc(q.client||'Visit'),['Site visit'+(q.visitBy?' · '+esc(q.visitBy):''),q.site?esc(q.site):'',q.visitDone?'Done':''].filter(Boolean).join(' · '),q.meetNotes?'<span class="tnote sdl-note">Notes</span>':''));
     list('quotes').filter(q=>q.due===d.day&&needsPrice(q)).forEach(q=>L('--warn',esc(q.client||'Quote'),'Quote due'));
@@ -1145,10 +1199,10 @@ views.timesheets=()=>{
   const sheets=(S.timesheets[wk]||{}).sheets||{};
   const emps=list('employees').filter(e=>e.active!==false||(sheets[e.id]||[]).some(r=>sum(H(r))>0)).sort(byName);
   const projs=list('projects').sort(byName);
-  const T=weekTotals(wk);
+  const T=weekTotals(wk), ALL=weekAll(wk);
   const prev=(S.timesheets[addDays(wk,-7)]||{}).sheets||{};
   const canCopy=T.hours===0&&Object.values(prev).some(rs=>(rs||[]).some(r=>sum(H(r))>0));
-  const head=`<div class="head"><div class="week"><button type="button" class="btn ghost sm" id="wk-prev" data-act="week" data-d="-7" aria-label="Previous week">‹</button><h2>Week commencing ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" id="wk-next" data-act="week" data-d="7" aria-label="Next week">›</button>${wk!==thisWk?`<button type="button" class="btn ghost sm" data-act="week" data-d="0">This week</button>`:''}</div><div class="item-act">${canCopy?`<button type="button" class="btn sm" data-act="copyWeek">Copy last week</button>`:''}</div></div>`;
+  const head=`<div class="head"><div class="week"><button type="button" class="btn ghost sm" id="wk-prev" data-act="week" data-d="-7" aria-label="Previous week">‹</button><h2 style="white-space:nowrap">Week of ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" id="wk-next" data-act="week" data-d="7" aria-label="Next week">›</button>${wk!==thisWk?`<button type="button" class="btn ghost sm" data-act="week" data-d="0">This week</button>`:''}</div><div class="item-act">${canCopy?`<button type="button" class="btn sm" data-act="copyWeek">Copy last week</button>`:''}</div></div>`;
   if(!emps.length)return head+`<section class="panel">${empty('No one on the team yet','Add your employees and their hourly rates, then enter hours per day against each job here.',goBtn('team','Add your team'))}</section>`;
   const opts=cur=>`<option value="">General / not on a job</option><option value="YARD"${cur==='YARD'?' selected':''}>Yard</option><option value="DRIVING"${cur==='DRIVING'?' selected':''}>Driving</option>`+projs.filter(p=>p.status!=='Complete'||p.id===cur).map(p=>`<option value="${p.id}"${p.id===cur?' selected':''}>${esc(p.name)}</option>`).join('');
   const body=emps.map(e=>{
@@ -1158,7 +1212,7 @@ views.timesheets=()=>{
   }).join('');
   const tgo=ui.tsGridOpen;
   const table=`<section class="panel dropdown${tgo?' open':''}"><button type="button" class="dropdown-h" data-act="tsGrid" aria-expanded="${tgo}"><span class="dropdown-t">Hours per day, per job</span><span class="dropdown-fig">${hrs(T.hours)} h · ${money(T.cost)}</span><span class="chev">${tgo?'▴':'▾'}</span></button>${tgo?`<div class="scroll-x" id="sx-ts"><table class="grid ts"><thead><tr><th>Job</th>${DOW.map((d,i)=>`<th class="day${i>4?' we':''}">${d} ${parse(addDays(wk,i)).getUTCDate()}</th>`).join('')}<th class="n">Hours</th><th class="n">Cost</th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>All staff</th>${T.byDay.map((x,d)=>`<td class="day${d>4?' we':''}">${hrs(x)}</td>`).join('')}<td class="n">${hrs(T.hours)}</td><td class="n">${money(T.cost)}</td></tr></tfoot></table></div><div class="panel-b sub">Enter hours here only if you're filling in for a lad. Otherwise the crew submit their own below.</div>`:''}</section>`;
-  const bp=Object.entries(T.byProject).sort((a,b)=>b[1].h-a[1].h);
+  const bp=Object.entries(ALL.byProject).sort((a,b)=>b[1].h-a[1].h);
   const byJob=`<section class="panel"><div class="panel-h"><h3>This week by job</h3></div>${bp.length?`<ul class="items">${bp.map(([p,o])=>`<li class="item"><div class="item-main">${esc(p==='YARD'?'Yard':p==='DRIVING'?'Driving':projName(p)||'General / not on a job')}</div><div class="item-amt"><span class="amt">${hrs(o.h)} h</span><span class="sub">${money(o.cost)} labour</span></div></li>`).join('')}</ul>`:empty('No hours entered for this week','Type hours into the grid above. Totals by job appear here.')}</section>`;
   const crewNorm=(key,x)=>{let tot=0;const byLoc={};let days=null;
     const add=(loc,h)=>{const t=num(h);if(!t)return;tot+=t;const k=loc||'General / not on a job';byLoc[k]=(byLoc[k]||0)+t;};
@@ -1182,11 +1236,13 @@ views.timesheets=()=>{
     const rows=ents.map((e,i)=>`<tr><td><select data-chg="cwd" data-key="${esc(x.key)}" data-i="${i}" aria-label="Day">${dayOpts(e.d)}</select></td><td><input value="${esc(e.loc||'')}" data-chg="cwl" data-key="${esc(x.key)}" data-i="${i}" autocomplete="off" aria-label="Where"></td><td class="n"><input class="hr" inputmode="decimal" value="${num(e.h)?hrs(num(e.h)):''}" data-chg="cwh" data-key="${esc(x.key)}" data-i="${i}" aria-label="Hours"></td><td class="n"><button type="button" class="btn ghost sm x" data-act="cwDel" data-key="${esc(x.key)}" data-i="${i}" aria-label="Remove row">×</button></td></tr>`).join('');
     return `<li class="crew-detail"><div class="panel-b" style="padding-top:0"><table class="grid ts" style="min-width:0"><thead><tr><th>Day</th><th>Where</th><th class="n">Hours</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="2">Total</th><td class="n">${hrs(tot)} h</td><td></td></tr></tfoot></table><div style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="cwAdd" data-key="${esc(x.key)}">+ Add a day</button> <span class="sub">Edits save straight to ${esc(x.name)}'s page.</span></div></div></li>`;};
   const crewPanel=`<section class="panel"><div class="panel-h"><h3>Submitted by the crew</h3><span class="sub">Hours the lads logged on their own page — tap a name to see or edit their week</span></div>${crewSubs.length?`<ul class="items">${crewSubs.map(x=>{const open=ui.crewOpen===x.key;const jobs=Object.entries(x.byLoc).map(([j,h])=>esc(j)+' · '+hrs(h)+'h').join(' &nbsp;·&nbsp; ');return `<li class="item crew-sub${open?' open':''}" data-act="crewWeek" data-key="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${open}"><div class="item-main"><strong>${esc(x.name)}</strong> <span class="chev">${open?'▾':'▸'}</span><div class="sub">${jobs}</div></div><div class="item-amt"><span class="amt">${hrs(x.tot)} h</span></div></li>${open?crewWeek(x):''}`;}).join('')}</ul>`:empty('No crew hours submitted yet','When a lad fills in their hours on their page, they appear here automatically — live.')}</section>`;
-  return head+table+byJob+crewPanel;
+  const nr=[...ALL.noRate];
+  const sumCard=`<section class="panel"><div class="panel-b" style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline"><div><span class="sub">This week, everyone</span><div style="font-size:1.35rem;font-weight:700">${hrs(ALL.hours)} h · ${money(ALL.cost)}</div></div><span class="sub">Includes the hours the lads put in themselves${crewSubs.length?' ('+crewSubs.length+' submitted)':''}.</span>${nr.length?`<p class="note warn" style="margin:6px 0 0;width:100%">No hourly rate for ${nr.map(esc).join(', ')} — their hours count as £0. Add a rate on Team.</p>`:''}</div></section>`;
+  return head+sumCard+table+byJob+crewPanel;
 };
 
 views.dayworks=()=>{
-  const head=`<div class="head"><div><h2>Dayworks</h2><p class="sub">Every job, with its day works &amp; variation sheets filed underneath. Add a job, then log sheets against it — on site too.</p></div><div class="item-act"><button type="button" class="btn sm" data-act="newDW" data-mode="dayworks">+ Day works</button><button type="button" class="btn sm ghost" data-act="newDW" data-mode="variation">+ Variation</button><button type="button" class="btn ghost sm" data-act="refreshDW" aria-label="Refresh">↻</button></div></div>`;
+  const head=`<div class="head"><div><h2>Day works</h2><p class="sub">Every job, with its day works &amp; variation sheets filed underneath. Add a job, then log sheets against it — on site too.</p></div><div class="item-act"><button type="button" class="btn sm" data-act="newDW" data-mode="dayworks">+ Day works</button><button type="button" class="btn sm ghost" data-act="newDW" data-mode="variation">+ Variation</button><button type="button" class="btn ghost sm" data-act="refreshDW" aria-label="Refresh">↻</button></div></div>`;
   if(!DWDATA.loaded){dwLoad();return head+`<section class="panel">${empty('Loading day works…','')}</section>`;}
   const jobs=DWDATA.jobs,sheets=DWDATA.sheets;
   const byTitle={};sheets.forEach(x=>{const k=x.project||'—';(byTitle[k]=byTitle[k]||[]).push(x);});
@@ -1722,13 +1778,14 @@ views.rates=()=>{
 };
 
 views.team=()=>{
-  const all=list('employees').sort(byName);
+  const hist=new Set();for(const wk in S.timesheets){const sh=(S.timesheets[wk]||{}).sheets||{};for(const id in sh)if((sh[id]||[]).some(r=>sum(H(r))>0))hist.add(id);}
+  const all=list('employees').sort((a,b)=>((a.active===false)-(b.active===false))||byName(a,b));
   const taken=new Set(all.map(e=>(e.name||'').trim().toLowerCase()));
   const picks=PEOPLE.filter(p=>p.role!=='director'&&!taken.has((p.full_name||'').trim().toLowerCase()));
   const pick=picks.length?`<label class="f wide"><span>Pick from logins</span><select id="employee-pick" onchange="if(this.value){document.getElementById('employee-name').value=this.value;this.selectedIndex=0;}"><option value="">— choose a lad with a login —</option>${picks.map(p=>`<option value="${esc(p.full_name||'')}">${esc(p.full_name||'(no name)')}</option>`).join('')}</select></label>`:'';
   const add=`<section class="panel"><div class="panel-h"><h3>Add an employee</h3></div><form class="panel-b form" data-form="employee">${pick}${fld('employee','name','Name','',{attrs:'required autocomplete="off"',cls:'wide'})}${fld('employee','role','Role','',{attrs:'list="dl-role" autocomplete="off"'})}<datalist id="dl-role">${ROLES.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>${fld('employee','rate','Hourly rate £','',{attrs:'inputmode="decimal"'})}<div class="go"><button class="btn">Add</button></div></form></section>`;
   const inp=(e,k,cls,extra='')=>`<input id="em-${e.id}-${k}" class="${cls}" value="${esc(nf(e[k]))}" data-chg="emp" data-id="${e.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
-  const table=`<section class="panel"><div class="panel-h"><h3>Team <span class="sub">${all.filter(e=>e.active!==false).length} on timesheets</span></h3></div>${all.length?`<div class="scroll-x" id="sx-tm"><table class="grid tm"><thead><tr><th>Name</th><th>Role</th><th class="n">Rate £/hr</th><th>On timesheets</th><th></th></tr></thead><tbody>${all.map(e=>`<tr><td>${inp(e,'name','')}</td><td>${inp(e,'role','')}</td><td class="n">${inp(e,'rate','rt','inputmode="decimal"')}</td><td><input type="checkbox" id="em-${e.id}-active" style="width:auto" data-chg="empActive" data-id="${e.id}"${e.active!==false?' checked':''} aria-label="On timesheets"></td><td class="n">${del('employees/'+e.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('No employees yet','Add each person with their hourly rate. Timesheets use the rate to cost labour per job.')}</section>`;
+  const table=`<section class="panel"><div class="panel-h"><h3>Team <span class="sub">${all.filter(e=>e.active!==false).length} on timesheets</span></h3></div>${all.length?`<div class="scroll-x" id="sx-tm"><table class="grid tm"><thead><tr><th>Name</th><th>Role</th><th class="n">Rate £/hr</th><th>On timesheets</th><th></th></tr></thead><tbody>${all.map(e=>`<tr${e.active===false?' class="inactive"':''}><td>${inp(e,'name','')}</td><td>${inp(e,'role','')}</td><td class="n">${inp(e,'rate','rt','inputmode="decimal"')}</td><td><input type="checkbox" id="em-${e.id}-active" style="width:auto" data-chg="empActive" data-id="${e.id}"${e.active!==false?' checked':''} aria-label="On timesheets"></td><td class="n">${hist.has(e.id)?(e.active!==false?`<button type="button" class="btn sm ghost" data-act="empLeft" data-id="${e.id}" title="Keeps their past hours">Left</button>`:'<span class="sub">Past hours kept</span>'):del('employees/'+e.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('No employees yet','Add each person with their hourly rate. Timesheets use the rate to cost labour per job.')}</section>`;
   return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${add}${table}`;
 };
 
@@ -1737,7 +1794,7 @@ views.reminders=()=>{
   const col=(owner,label)=>{
     const mine=all.filter(r=>r.owner===owner);
     const open=mine.filter(r=>!r.done).sort((a,b)=>((+b.pri||0)-(+a.pri||0))||(String(a.when||'9999').localeCompare(String(b.when||'9999')))||((a.created||0)-(b.created||0)));
-    const done=mine.filter(r=>r.done).sort((a,b)=>(b.created||0)-(a.created||0));
+    const done=mine.filter(r=>r.done).sort((a,b)=>((b.doneAt||b.created||0)-(a.doneAt||a.created||0)));const allDone=!!(ui.remAll&&ui.remAll[owner]),doneShow=allDone?done:done.slice(0,5);
     const form='reminder'+(owner==='dan'?'Dan':'Chris');
     const row=r=>{const ekey='rem/'+r.id;
       if(ui.edit===ekey)return `<li class="item editing"><form class="form rem-add" data-form="remEdit"><label class="f full"><span class="vh">Edit reminder</span><input id="remEdit-text" name="text" value="${esc(dv('remEdit','text',r.text))}" autocomplete="off"></label><label class="f when"><span class="vh">Remind me at</span><input id="remEdit-when" name="when" type="datetime-local" value="${esc(dv('remEdit','when',r.when||''))}"></label><div class="go"><button class="btn sm">Save</button><button type="button" class="btn sm ghost" data-act="cancel">Cancel</button></div></form></li>`;
@@ -1747,7 +1804,7 @@ views.reminders=()=>{
     return `<section class="panel"><div class="panel-h"><h3>${label} <span class="sub">${open.length} to do</span></h3></div>`
       +`<form class="panel-b form rem-add" data-form="${form}"><label class="f full"><span class="vh">Add a reminder for ${label}</span><input id="${form}-text" name="text" placeholder="Add a reminder…" autocomplete="off"></label><label class="f when"><span class="vh">Remind me at (optional)</span><input id="${form}-when" name="when" type="datetime-local"></label><div class="go"><button class="btn sm">Add</button></div></form>`
       +(open.length||done.length
-        ?`<ul class="items rem-list">${open.map(row).join('')}${done.length?`<li class="rem-sep">Done · ${done.length}</li>`+done.map(row).join(''):''}</ul>`
+        ?`<ul class="items rem-list">${open.map(row).join('')}${done.length?`<li class="rem-sep">Done · ${done.length}</li>`+doneShow.map(row).join('')+(done.length>5?`<li class="rem-sep"><button type="button" class="btn sm ghost" data-act="remAll" data-v="${owner}">${allDone?'Show fewer':'Show all '+done.length+' done'}</button></li>`:''):''}</ul>`
         :empty('Nothing yet','Type anything the moment it comes to you — it saves straight away and '+other+' sees it too.'))
       +`</section>`;
   };
@@ -1767,8 +1824,8 @@ views.reminders=()=>{
    keyed <uid>__<id>, loaded live like everything else. */
 views.crew=()=>{
   const hols=list('holidays').sort((a,b)=>String(b.created||0)-String(a.created||0)||String(b.from||'').localeCompare(String(a.from||'')));
-  const pending=hols.filter(h=>h.status==='pending');
-  const decided=hols.filter(h=>h.status!=='pending');
+  const pending=hols.filter(h=>h.status==='pending').sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));
+  const decidedAll=hols.filter(h=>h.status!=='pending'),decided=ui.holAll?decidedAll:decidedAll.slice(0,10);
   const span=h=>h.from===h.to?fmtD(h.from):fmtD(h.from)+' – '+fmtD(h.to);
   const row=h=>{
     const st=h.status==='approved'?pill('good','Approved'):h.status==='declined'?pill('bad','Declined'):pill('warn','Pending');
@@ -1780,7 +1837,7 @@ views.crew=()=>{
   const sec=(title,rows,emptyTxt)=>`<section class="panel"><div class="panel-h"><h3>${title}${rows.length?' <span class="sub">'+rows.length+'</span>':''}</h3></div>${rows.length?`<ul class="cdlist">${rows.map(row).join('')}</ul>`:empty(emptyTxt,'')}</section>`;
   // Directors book their own time off — no approval, straight onto the schedule.
   const who=[...new Set([(DWME.name||'').trim(),...list('employees').filter(e=>e.active!==false).map(e=>(e.name||'').trim())].filter(Boolean))];
-  const book=`<section class="panel"><div class="panel-h"><h3>Book time off</h3><span class="sub">Goes straight on the schedule — no approval needed.</span></div><form class="panel-b form" data-form="timeoff">${who.length?sel('timeoff','who','Who',who[0],who.map(n=>[n,n])):fld('timeoff','who','Who',DWME.name||'')}${fld('timeoff','from','From','',{type:'date',attrs:'required'})}${fld('timeoff','to','To (optional)','',{type:'date'})}${fld('timeoff','time','Time (if not all day)','',{type:'time'})}${fld('timeoff','note','Note (optional)','',{cls:'wide'})}<div class="go"><button class="btn">Book it</button></div></form></section>`;
+  const book=`<section class="panel"><div class="panel-h"><h3>Book time off</h3><span class="sub">Goes straight on the schedule — no approval needed.</span><button type="button" class="btn sm ghost" data-act="bookOpen">Close</button></div><form class="panel-b form" data-form="timeoff">${who.length?sel('timeoff','who','Who',who[0],who.map(n=>[n,n])):fld('timeoff','who','Who',DWME.name||'')}${fld('timeoff','from','From','',{type:'date',attrs:'required'})}${fld('timeoff','to','To (optional)','',{type:'date'})}${fld('timeoff','time','Time (if not all day)','',{type:'time'})}${fld('timeoff','note','Note (optional)','',{cls:'wide'})}<div class="go"><button class="btn">Book it</button></div></form></section>`;
   const today=todayISO();
   const cds=list('company_dates').filter(c=>c.from).sort((a,b)=>String(a.from).localeCompare(String(b.from)));
   const cdUp=cds.filter(c=>cdEnd(c)>=today), cdPast=cds.filter(c=>cdEnd(c)<today).reverse().slice(0,5);
@@ -1791,15 +1848,20 @@ views.crew=()=>{
   const cdForm=`<form class="panel-b form cd-form" data-form="cdate">${fld('cdate','title','What','',{attrs:'required placeholder="Christmas do · Break up for Christmas"',cls:'wide'})}${sel('cdate','kind','Type','do',CD_KINDS.map(k=>[k[0],k[1]]))}${fld('cdate','from','Date','',{type:'date',attrs:'required'})}${fld('cdate','to','To (if more than one day)','',{type:'date'})}${fld('cdate','time','Time (optional)','',{type:'time'})}${fld('cdate','place','Where (optional)','',{attrs:'data-addr placeholder="Venue or address"'})}${fld('cdate','note','Note for the lads (optional)','',{cls:'wide',attrs:'placeholder="Partners welcome · last day on site is the 19th"'})}<div class="go"><button class="btn">Add &amp; share</button>${cdUp.length?'<button type="button" class="btn ghost" data-act="cdAddToggle">Cancel</button>':''}</div></form>`;
   const cdSec=`<section class="panel"><div class="panel-h"><h3>Company dates${cdUp.length?' <span class="sub">'+cdUp.length+' coming up</span>':''}</h3><span class="sub">Every lad sees these in their app's Dates tab.</span>${cdShowForm?'':'<button type="button" class="btn sm" data-act="cdAddToggle">+ Add a date</button>'}</div>${cdShowForm?cdForm:''}${cdUp.length?`<ul class="cdlist">${cdUp.map(cdItem).join('')}</ul>`:''}${cdPast.length?`<div class="cd-past-h">Been and gone</div><ul class="cdlist">${cdPast.map(cdItem).join('')}</ul>`:''}</section>`;
   return `<div class="head"><div><h2>Holidays</h2><p class="sub">Holiday requests from the lads — approve or decline and they'll see it straight away.</p></div></div>`
-    +cdSec+book
     +sec('Awaiting your decision',pending,'No requests waiting')
-    +(decided.length?sec('Decided',decided,''):'');
+    +(ui.bookOpen?book:`<div style="margin:0 0 14px"><button type="button" class="btn" data-act="bookOpen">+ Book time off</button></div>`)
+    +cdSec
+    +(decided.length?sec('Decided',decided,'')+(decidedAll.length>10?`<div style="margin:-6px 0 14px"><button type="button" class="btn sm ghost" data-act="holAll">${ui.holAll?'Show fewer':'Show all '+decidedAll.length}</button></div>`:''):'');
 };
 
 /* ---------- actions ---------- */
 // Set by connect() once Supabase is up, so an action can fetch a stored PDF to share.
 let signDocUrl=null;
 const actions={
+  empLeft(d){write('employees',d.id,'update',{active:false});toast('Moved off timesheets — past hours kept');},
+  bookOpen(){ui.bookOpen=!ui.bookOpen;render();},
+  holAll(){ui.holAll=!ui.holAll;render();},
+  remAll(d){ui.remAll=ui.remAll||{};ui.remAll[d.v]=!ui.remAll[d.v];render();},
   // Paste an email into the box on Log-an-enquiry → read who it's from, what they
   // need and any tender-return date, and pre-fill the form below for Dan to check.
   pasteEnq(){
@@ -2011,16 +2073,16 @@ const actions={
   // Move the span you were looking at (primary, or the return visit you tapped) to any day —
   // picks the week for you if it's elsewhere, keeping the span's length.
   peekMove(d){const el=document.getElementById('jp-move');const to=el&&el.value;if(!to){toast('Pick a date first');return;}const p=S.projects[d.id];if(!p)return;const vi=('vi'in d)?+d.vi:null;let patch,before;
-    if(vi!=null){const v=(p.visits||[])[vi]||{};const len=(v.from&&v.to&&v.to>=v.from)?dayDiff(v.to,v.from):0;const visits=(p.visits||[]).map(x=>({...x}));if(visits[vi])visits[vi]={...visits[vi],from:to,to:addDays(to,len)};patch={visits};before={visits:(p.visits||[]).map(x=>({...x}))};}
-    else{const len=(p.startDate&&p.endDate&&p.endDate>=p.startDate)?dayDiff(p.endDate,p.startDate):0;patch={startDate:to,endDate:addDays(to,len)};before={startDate:p.startDate||'',endDate:p.endDate||''};}
+    if(vi!=null){const v=(p.visits||[])[vi]||{};const len=(v.from&&v.to&&v.to>=v.from)?dayDiff(v.to,v.from):0;const visits=(p.visits||[]).map(x=>({...x}));if(visits[vi])visits[vi]={...visits[vi],from:to,to:len?wdEnd(to,wdCount(v.from,v.to)):to};patch={visits};before={visits:(p.visits||[]).map(x=>({...x}))};}
+    else{const len=(p.startDate&&p.endDate&&p.endDate>=p.startDate)?dayDiff(p.endDate,p.startDate):0;patch={startDate:to,endDate:len?wdEnd(to,wdCount(p.startDate,p.endDate)):to};before={startDate:p.startDate||'',endDate:p.endDate||''};}
     write('projects',d.id,'update',patch);recordMove((p.name||'Job')+(vi!=null?' (return visit)':'')+' moved to '+fmtD(to)+'.','projects',d.id,before);ui.jobPeek=null;ui.schedWeek=mondayOf(to);toast('“'+(p.name||'Job')+'” moved to '+fmtD(to));},
   // Tap an empty day → put an existing job on it as a RETURN VISIT, keeping where it already is.
   // (If the job has no start date yet, this becomes its first/primary span instead.)
-  placeJobOnDay(d){const el=document.getElementById('ret-'+d.day);const id=el&&el.value;if(!id){toast('Pick a job first');return;}const p=S.projects[id];if(!p)return;const g=(!p.gang&&ui.addGang)?ui.addGang:(p.gang||'');ui.addGang=null;const len=(p.startDate&&p.endDate&&p.endDate>=p.startDate)?dayDiff(p.endDate,p.startDate):0;const ne=addDays(d.day,len);
+  placeJobOnDay(d){const el=document.getElementById('ret-'+d.day);const id=el&&el.value;if(!id){toast('Pick a job first');return;}const p=S.projects[id];if(!p)return;const g=(!p.gang&&ui.addGang)?ui.addGang:(p.gang||'');ui.addGang=null;const ne=(p.startDate&&p.endDate&&p.endDate>p.startDate)?wdEnd(d.day,wdCount(p.startDate,p.endDate)):d.day;
     // No gang on it yet → after placing, pop the job preview open so a gang can be picked there and then.
     const needGang=!g;const popGang=()=>{if(needGang){ui.schedDay=null;ui.jobPeek={id,vi:null};}};
     if(!p.startDate){write('projects',id,'update',{startDate:d.day,endDate:ne,gang:g,status:p.status==='Complete'?'Live':p.status});recordMove((p.name||'Job')+' put on '+fmtD(d.day)+'.','projects',id,{startDate:'',endDate:''});popGang();toast('“'+(p.name||'Job')+'” is on '+fmtD(d.day)+(needGang?' — now pick a gang for it':''));return;}
-    const before={visits:(p.visits||[]).map(v=>({...v}))};const visits=(p.visits||[]).map(v=>({...v}));visits.push({from:d.day,to:ne});write('projects',id,'update',{visits});recordMove((p.name||'Job')+' — return visit on '+fmtD(d.day)+'.','projects',id,before);popGang();toast('“'+(p.name||'Job')+'” added as a return visit on '+fmtD(d.day)+(needGang?' — now pick a gang for it':''));},
+    const before={visits:(p.visits||[]).map(v=>({...v}))};const visits=(p.visits||[]).map(v=>({...v}));visits.push({from:d.day,to:d.day});write('projects',id,'update',{visits});recordMove((p.name||'Job')+' — return visit on '+fmtD(d.day)+'.','projects',id,before);popGang();toast('“'+(p.name||'Job')+'” added as a return visit on '+fmtD(d.day)+(needGang?' — now pick a gang for it':''));},
   dwClearSearch(){ui.dwSearch='';},
   // Drop a single return visit off the schedule (the job itself is untouched).
   removeVisit(d){const p=S.projects[d.id];if(!p)return;const vi=+d.vi;const before={visits:(p.visits||[]).map(v=>({...v}))};const visits=(p.visits||[]).map(v=>({...v}));visits.splice(vi,1);write('projects',d.id,'update',{visits});recordMove('Removed a return visit from '+(p.name||'job')+'.','projects',d.id,before);ui.jobPeek=null;toast('Return visit removed');},
@@ -2110,7 +2172,7 @@ const changes={
   tenderFile(d,v,el){const f=(el.files||[])[0];el.value='';if(f)scanTenderFile(d.id,f);},
   boqFile(d,v,el){const f=(el.files||[])[0];el.value='';if(f)scanBoqFile(d.id,f);},
   importRates(d,v,el){const f=(el.files||[])[0];el.value='';if(f)importRates(f);},
-  remDone(d,v,el){write('reminders',d.id,'update',{done:el.checked});},
+  remDone(d,v,el){write('reminders',d.id,'update',{done:el.checked,doneAt:el.checked?Date.now():null});},
   cwh(d,v){const doc=S.crew_hours[d.key];if(!doc||!doc.entries)return;const ents=doc.entries.map(e=>({...e}));if(!ents[+d.i])return;ents[+d.i].h=Math.max(0,Math.min(24,num(v)));write('crew_hours',d.key,'update',{entries:ents});},
   cwl(d,v){const doc=S.crew_hours[d.key];if(!doc||!doc.entries)return;const ents=doc.entries.map(e=>({...e}));if(!ents[+d.i])return;ents[+d.i].loc=v;write('crew_hours',d.key,'update',{entries:ents});},
   cwd(d,v){const doc=S.crew_hours[d.key];if(!doc||!doc.entries)return;const ents=doc.entries.map(e=>({...e}));if(!ents[+d.i])return;ents[+d.i].d=+v;write('crew_hours',d.key,'update',{entries:ents});},
@@ -2249,7 +2311,8 @@ const forms={
     if(!f.from)return false;
     const to=(f.to&&f.to>=f.from)?f.to:f.from;
     const days=Math.round((parse(to)-parse(f.from))/86400000)+1;
-    write('holidays',uid(),'set',{uid:'',name:(f.who||'').trim()||DWME.name||'Office',from:f.from,to,days,time:(f.time||'').trim(),note:(f.note||'').trim(),status:'approved',decidedBy:DWME.name||'Director',decidedAt:Date.now(),created:Date.now()});
+    const whoN=(f.who||'').trim(),per=PEOPLE.find(p=>(p.full_name||'').trim().toLowerCase()===whoN.toLowerCase());ui.bookOpen=false;
+    write('holidays',uid(),'set',{uid:per?per.id:'',name:whoN||DWME.name||'Office',from:f.from,to,days,time:(f.time||'').trim(),note:(f.note||'').trim(),status:'approved',decidedBy:DWME.name||'Director',decidedAt:Date.now(),created:Date.now()});
     toast('Booked — it is on the schedule');return true;
   },
   remEdit(f){if(!ui.edit)return true;const id=ui.edit.split('/')[1];const t=(f.text||'').trim();if(t)write('reminders',id,'update',{text:t,when:f.when||''});if(f.when)askNotify();ui.edit=null;return true;},
@@ -2912,7 +2975,7 @@ let lastMove=null;
 function recordMove(label,col,id,before){lastMove={label,col,id,before};
   const t=$('toast');t.innerHTML='';t.append(label+' ');const b=document.createElement('button');b.type='button';b.className='toast-undo';b.textContent='Undo';
   b.addEventListener('click',e=>{e.stopPropagation();undoMove();});t.append(b);t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true;},9000);}
-function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m.col][m.id])write(m.col,m.id,'update',m.before);toast('Undone — back where it was');schedule();}
+function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m.col][m.id])write(m.col,m.id,'update',m.before);const b=m.before||{};const back=b.startDate||b.from||b.visitDate||b.due||((b.visits&&b.visits[0])||{}).from;if(back&&ui.tab==='schedule')ui.schedWeek=mondayOf(back);toast('Undone — back where it was');schedule();}
 
 /* ---------- "What's new" pop-up ----------
    Newest entry first. Bump the top entry's v each time you ship and add its
@@ -4659,7 +4722,7 @@ function endJobDrag(){
       recordMove('Removed a return visit from '+(jd.text||'job')+'.','projects',jd.jid,before);
     }else{
       write('projects',jd.jid,'update',{binned:Date.now()});
-      toast('“'+(jd.text||'Job')+'” moved to the Bin — open the Bin tab to restore or empty it');
+      recordMove('“'+(jd.text||'Job')+'” moved to the Bin.','projects',jd.jid,{binned:0});
     }
     schedule();return;
   }
@@ -4671,8 +4734,8 @@ function endJobDrag(){
       ne=addDays(wk,Math.max(0,Math.min(6,jd.max)));
       if(ne<ns)ne=ns;
     }else{                                            // move by a whole-day shift, preserving length
-      ns=addDays(jd.origStart||addDays(wk,jd.startLo),jd.delta);
-      ne=jd.origEnd?addDays(jd.origEnd,jd.delta):ns;
+      const os=jd.origStart||addDays(wk,jd.startLo);ns=addDays(os,jd.delta);
+      ne=jd.origEnd?wdEnd(ns,wdCount(os,jd.origEnd)):ns;
     }
     const col=jd.kind==='event'?'events':'projects', r=S[col][jd.jid]||{};
     if(jd.kind==='event'){
