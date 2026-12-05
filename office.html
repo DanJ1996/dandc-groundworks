@@ -84,6 +84,23 @@ tr.inactive td{opacity:.55}
 .lab-plant{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-weight:600}.lab-plant input{width:20px;height:20px}
 .bc-men{min-width:640px}
 @media (max-width:640px){.bc-men{min-width:0;width:100%}.bc-men th:nth-child(2),.bc-men td:nth-child(2),.bc-men th:nth-child(3),.bc-men td:nth-child(3),.bc-men th:nth-child(4),.bc-men td:nth-child(4){display:none}.bc-men th,.bc-men td{padding-left:6px;padding-right:6px}}
+.bq-list{display:flex;flex-direction:column;gap:6px}
+.bq-row{display:grid;grid-template-columns:3em 1fr auto;gap:6px 8px;align-items:center;padding:8px;border:1px solid var(--line);border-radius:var(--r);background:var(--card,#fff)}
+.bq-head{background:var(--sunk)}.bq-head .bq-desc{font-weight:700}
+.bq-n{font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.bq-desc{width:100%;min-width:0}
+.bq-acts{display:flex;gap:4px}
+.bq-fig{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bq-fig .bq-q{width:5.5em;text-align:right}.bq-fig .bq-u{width:4.5em}.bq-fig .bq-r{width:6.5em;text-align:right}.bq-fig .bq-st{width:auto}.bq-pound{color:var(--muted)}
+.bq-t{margin-left:auto;white-space:nowrap}
+.bq-msg{grid-column:2/4;font-size:.82rem;color:#8a6100}.bq-msg.bad{color:#b3402f}
+.bq-sug{border-color:#e0b45a;background:#fff8e6}.bq-norate{border-color:#e3a59b}
+.bq-add{display:flex;gap:8px;margin:10px 0}
+.bq-total{display:flex;justify-content:space-between;align-items:baseline;padding:12px 4px;border-top:2px solid currentColor;margin-top:6px;font-size:1.1rem}.bq-total b{font-size:1.35rem}
+.bq-excl{margin-top:14px}.bq-sec-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
+.bq-ex{display:flex;gap:6px;align-items:center;margin:0 0 6px}.bq-ex span{width:1.6em;color:var(--muted);text-align:right}.bq-ex input{flex:1;min-width:0}
+.bq-terms{margin-top:12px}.bq-terms summary{cursor:pointer;font-weight:600;padding:6px 0}.bq-terms textarea{width:100%;font:inherit}
+@media (max-width:640px){.bq-row{grid-template-columns:2.4em 1fr auto;padding:8px 6px}.bq-fig{grid-column:1/4}.bq-fig .bq-q{width:4.6em}.bq-fig .bq-r{width:5.6em}.bq-msg{grid-column:1/4}}
 .linkish{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .note.warn{border-color:#e0b45a;background:#fff6e0;color:#6b4b00}
 .note.bad{border-color:var(--bad)}
@@ -598,7 +615,7 @@ const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''));
 const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
-const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['rates','Rate card'],['team','Team'],['crew','Holidays'],['bin','Bin']];
+const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
 const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
@@ -754,8 +771,8 @@ function labourBox(p){
     return `<li class="item lab-day${D.h?'':' off'}"><div class="item-main"><strong>${DOW[i]} ${parse(addDays(wk,i)).getUTCDate()}</strong><div class="sub">${ppl||'No hours'}</div></div><div class="item-amt"><span class="amt">${D.h?hrs(D.h)+' h':'—'}</span>${D.h?`<span class="sub">${money(c(D))}</span>`:''}</div></li>`;}).join('');
   const past=wks.slice().reverse().filter(w=>w!==wk).slice(0,ui.labAll?999:6);
   const hist=past.length?`<div class="lab-hist"><div class="sub" style="margin:4px 0 6px">Other weeks</div>${past.map(w=>{const o=L.weeks[w];return `<button type="button" class="lab-wk" data-act="labWk" data-v="${w}"><span>Week of ${fmtD(w)}</span><span>${hrs(o.h)} h · <b>${money(c(o))}</b></span></button>`;}).join('')}${wks.length-1>6?`<button type="button" class="btn sm ghost" data-act="labAll">${ui.labAll?'Show fewer':'All '+(wks.length-1)+' weeks'}</button>`:''}</div>`:'';
-  const toDate=`<div class="lab-top"><div><span class="sub">Labour to date</span><b>${money(c(L))}</b><span class="sub">${hrs(L.h)} h${R.set?' · wages '+money(L.cost):''}</span></div><div><span class="sub">${wk===cur?'This week':'That week'}</span><b>${money(c(W))}</b><span class="sub">${hrs(W.h)} h</span></div>${pct!=null?`<div><span class="sub">Of the tender</span><b${pct>=40?' class="bad"':''}>${pct}%</b><span class="sub">of ${money(tender)}</span></div>`:''}</div>`;
-  const note=R.set?`<label class="lab-plant"><input type="checkbox" data-chg="ourPlant" data-id="${p.id}"${p.ourPlant?' checked':''}> Our plant on this job (tipper / diggers) <span class="sub">adds ${money(R.plantDay)} a man-day</span></label><p class="sub" style="margin:6px 0 0">Full cost = wage + ${money(R.ohDay)} overheads${R.hudson?' + '+money(R.hudson)+' Hudson (£'+nf(R.hudsonWk)+' a week, not directors)':''}${p.ourPlant?' + '+money(R.plantDay)+' plant':''} per man-day.</p>`:`<p class="note warn" style="margin:8px 0 0">These are wages only. Add your business costs on <button type="button" class="linkish" data-act="tab" data-tab="team">Team</button> to see the full cost of each hour.</p>`;
+  const toDate=`<div class="lab-top"><div><span class="sub">Labour to date · true cost</span><b>${money(c(L))}</b><span class="sub">${hrs(L.h)} h${R.set?' · wages '+money(L.cost):''}</span></div><div><span class="sub">${wk===cur?'This week':'That week'}</span><b>${money(c(W))}</b><span class="sub">${hrs(W.h)} h</span></div>${pct!=null?`<div><span class="sub">Of the tender</span><b${pct>=40?' class="bad"':''}>${pct}%</b><span class="sub">of ${money(tender)}</span></div>`:''}</div>`;
+  const note=R.set?`<label class="lab-plant"><input type="checkbox" data-chg="ourPlant" data-id="${p.id}"${p.ourPlant?' checked':''}> Our plant on this job (tipper / diggers) <span class="sub">adds ${money(R.plantDay)} a man-day</span></label><p class="sub" style="margin:6px 0 0">True cost (no mark-up) = wage + ${money(R.ohDay)} overheads${R.hudson?' + '+money(R.hudson)+' Hudson (£'+nf(R.hudsonWk)+' a week, not directors)':''}${p.ourPlant?' + '+money(R.plantDay)+' plant':''} per man-day.</p>`:`<p class="note warn" style="margin:8px 0 0">These are wages only. Add your business costs on <button type="button" class="linkish" data-act="tab" data-tab="team">Team</button> to see the full cost of each hour.</p>`;
   return `<section class="panel" id="job-labour"><div class="panel-h"><h3>Labour</h3>${nav}</div><div class="panel-b">${toDate}${L.h?`<ul class="items lab-days">${dayRows}</ul>`:`<p class="sub">No hours booked to this job yet. When the lads pick this job on their hours (or you enter them on Timesheets), the cost shows here day by day.</p>`}${hist}${note}</div></section>`;
 }
 function hoursByProject(){const out={};const wks=new Set(Object.keys(S.timesheets||{}));Object.values(S.crew_hours||{}).forEach(x=>{if(x&&x.week)wks.add(x.week);});for(const wk of wks){const bp=weekAll(wk).byProject;for(const p in bp){const o=out[p]||(out[p]={h:0,cost:0,full:0});o.h+=bp[p].h;o.cost+=bp[p].cost;o.full+=bp[p].full||0;}}return out;}
@@ -1289,7 +1306,7 @@ views.timesheets=()=>{
   const tgo=ui.tsGridOpen;
   const table=`<section class="panel dropdown${tgo?' open':''}"><button type="button" class="dropdown-h" data-act="tsGrid" aria-expanded="${tgo}"><span class="dropdown-t">Hours you've entered</span><span class="dropdown-fig">${hrs(T.hours)} h · ${money(T.cost)}</span><span class="chev">${tgo?'▴':'▾'}</span></button>${tgo?`<div class="scroll-x" id="sx-ts"><table class="grid ts"><thead><tr><th>Job</th>${DOW.map((d,i)=>`<th class="day${i>4?' we':''}">${d} ${parse(addDays(wk,i)).getUTCDate()}</th>`).join('')}<th class="n">Hours</th><th class="n">Cost</th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>All staff</th>${T.byDay.map((x,d)=>`<td class="day${d>4?' we':''}">${hrs(x)}</td>`).join('')}<td class="n">${hrs(T.hours)}</td><td class="n">${money(T.cost)}</td></tr></tfoot></table></div><div class="panel-b sub">Enter hours here only if you're filling in for a lad. Otherwise the crew submit their own below.</div>`:''}</section>`;
   const bp=Object.entries(ALL.byProject).sort((a,b)=>b[1].h-a[1].h);
-  const byJob=`<section class="panel"><div class="panel-h"><h3>This week by job</h3></div>${bp.length?`<ul class="items">${bp.map(([p,o])=>`<li class="item"><div class="item-main">${esc(p==='YARD'?'Yard':p==='DRIVING'?'Driving':projName(p)||'General / not on a job')}</div><div class="item-amt"><span class="amt">${hrs(o.h)} h</span><span class="sub">${money(bizRates().set?o.full:o.cost)}${bizRates().set?' full cost':' wages'}</span></div>${p&&S.projects[p]?`<button type="button" class="btn sm ghost" data-act="openJobLab" data-id="${esc(p)}">Days ›</button>`:''}</li>`).join('')}</ul>`:empty('No hours yet this week','When the lads put their hours in, or you type them in the grid, each job\'s labour shows here.')}</section>`;
+  const byJob=`<section class="panel"><div class="panel-h"><h3>This week by job</h3></div>${bp.length?`<ul class="items">${bp.map(([p,o])=>`<li class="item"><div class="item-main">${esc(p==='YARD'?'Yard':p==='DRIVING'?'Driving':projName(p)||'General / not on a job')}</div><div class="item-amt"><span class="amt">${hrs(o.h)} h</span><span class="sub">${money(bizRates().set?o.full:o.cost)}${bizRates().set?' true cost':' wages'}</span></div>${p&&S.projects[p]?`<button type="button" class="btn sm ghost" data-act="openJobLab" data-id="${esc(p)}">Days ›</button>`:''}</li>`).join('')}</ul>`:empty('No hours yet this week','When the lads put their hours in, or you type them in the grid, each job\'s labour shows here.')}</section>`;
   const crewNorm=(key,x)=>{let tot=0;const byLoc={};let days=null;
     const add=(loc,h)=>{const t=num(h);if(!t)return;tot+=t;const k=loc||'General / not on a job';byLoc[k]=(byLoc[k]||0)+t;};
     if(x.entries&&x.entries.length){days=x.entries.slice().sort((a,b)=>(+a.d||0)-(+b.d||0)).map(e=>({day:DOW[+e.d||0],date:addDays(wk,+e.d||0),loc:e.loc||'',h:num(e.h)}));x.entries.forEach(e=>add(e.loc,e.h));}
@@ -1313,7 +1330,7 @@ views.timesheets=()=>{
     return `<li class="crew-detail"><div class="panel-b" style="padding-top:0"><table class="grid ts" style="min-width:0"><thead><tr><th>Day</th><th>Where</th><th class="n">Hours</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="2">Total</th><td class="n">${hrs(tot)} h</td><td></td></tr></tfoot></table><div style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="cwAdd" data-key="${esc(x.key)}">+ Add a day</button> <span class="sub">Edits save straight to ${esc(x.name)}'s page.</span></div></div></li>`;};
   const crewPanel=`<section class="panel"><div class="panel-h"><h3>Submitted by the crew</h3><span class="sub">Hours the lads logged on their own page — tap a name to see or edit their week</span></div>${crewSubs.length?`<ul class="items">${crewSubs.map(x=>{const open=ui.crewOpen===x.key;const jobs=Object.entries(x.byLoc).map(([j,h])=>esc(j)+' · '+hrs(h)+'h').join(' &nbsp;·&nbsp; ');return `<li class="item crew-sub${open?' open':''}" data-act="crewWeek" data-key="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${open}"><div class="item-main"><strong>${esc(x.name)}</strong> <span class="chev">${open?'▾':'▸'}</span><div class="sub">${jobs}</div></div><div class="item-amt"><span class="amt">${hrs(x.tot)} h</span></div></li>${open?crewWeek(x):''}`;}).join('')}</ul>`:empty('No crew hours submitted yet','When a lad fills in their hours on their page, they appear here automatically — live.')}</section>`;
   const nr=[...ALL.noRate],BR=bizRates();
-  const sumCard=`<section class="panel"><div class="panel-b" style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline"><div><span class="sub">This week, everyone</span><div style="font-size:1.35rem;font-weight:700">${hrs(ALL.hours)} h · ${money(BR.set?ALL.full:ALL.cost)}</div><span class="sub">${BR.set?'full cost incl. overheads · wages '+money(ALL.cost):'wages only — add your business costs on Team for the full cost'}</span></div><span class="sub">Includes the hours the lads put in themselves${crewSubs.length?' ('+crewSubs.length+' submitted)':''}.</span>${nr.length?`<p class="note warn" style="margin:6px 0 0;width:100%">No hourly rate for ${nr.map(esc).join(', ')} — their hours count as £0. Add a rate on Team.</p>`:''}</div></section>`;
+  const sumCard=`<section class="panel"><div class="panel-b" style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline"><div><span class="sub">This week, everyone</span><div style="font-size:1.35rem;font-weight:700">${hrs(ALL.hours)} h · ${money(BR.set?ALL.full:ALL.cost)}</div><span class="sub">${BR.set?'true cost incl. overheads, no mark-up · wages '+money(ALL.cost):'wages only — add your business costs on Team for the full cost'}</span></div><span class="sub">Includes the hours the lads put in themselves${crewSubs.length?' ('+crewSubs.length+' submitted)':''}.</span>${nr.length?`<p class="note warn" style="margin:6px 0 0;width:100%">No hourly rate for ${nr.map(esc).join(', ')} — their hours count as £0. Add a rate on Team.</p>`:''}</div></section>`;
   return head+sumCard+table+byJob+crewPanel;
 };
 
@@ -1650,7 +1667,7 @@ function vProject(p){
   const cpToBill=dwLogged==null?null:dwLogged-xInv;
   const cpKv=isDW?`<div><span class="sub">Day works logged</span><strong>${dwLogged==null?'…':money(dwLogged)}</strong></div><div><span class="sub">Invoiced (Xero)</span><strong>${money(xInv)}</strong></div><div><span class="sub">Still to bill</span><strong>${cpToBill==null?'…':money(Math.max(0,cpToBill))}</strong></div><div><span class="sub">Paid (Xero)</span><strong>${money(xPaid)}</strong></div>`:'';
   const pf=(k,label,o={})=>`<label class="f ${o.cls||''}"><span>${label}</span><input id="pf-${k}" value="${esc(p[k]??'')}" data-chg="pf" data-id="${p.id}" data-k="${k}" ${o.attrs||''}></label>`;
-  const details=`<section class="panel"><div class="panel-h"><h3>Details</h3><div class="item-act">${p.site?mapLink(p.site):''}<button type="button" class="btn sm ghost" data-act="binJob" data-id="${p.id}">Move to Bin</button></div></div><div class="panel-b form">${pf('name','Project',{cls:'wide'})}${pf('client','Client',{attrs:'list="dl-clients" autocomplete="off"'})}${pf('site','Site',{attrs:'data-addr autocomplete="off"'})}${pf('po','PO number')}<label class="f"><span>Stage</span><select id="pf-status" data-chg="pf" data-id="${p.id}" data-k="status">${PSTATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></label><label class="f"><span>Billing basis</span><select id="pf-basis" data-chg="pf" data-id="${p.id}" data-k="basis"><option value=""${!p.basis?' selected':''}>Fixed price / tender</option><option value="dayworks"${p.basis==='dayworks'?' selected':''}>Day works / cost-plus</option></select></label>${isDW?`<label class="f"><span>Day works folder</span><select id="pf-dwJob" data-chg="pf" data-id="${p.id}" data-k="dwJob"><option value="">Match by project name (${esc(p.name||'—')})</option>${(DWDATA.jobs||[]).map(j=>`<option value="${esc(j.title)}"${p.dwJob===j.title?' selected':''}>${esc(j.title)}${j.client?' · '+esc(j.client):''}</option>`).join('')}${p.dwJob&&!(DWDATA.jobs||[]).some(j=>j.title===p.dwJob)?`<option value="${esc(p.dwJob)}" selected>${esc(p.dwJob)}</option>`:''}</select></label>`:''}<label class="f"><span>Start date</span><input id="pf-startDate" type="date" value="${esc(p.startDate||'')}" data-chg="pf" data-id="${p.id}" data-k="startDate"></label><label class="f"><span>End date</span><input id="pf-endDate" type="date" value="${esc(p.endDate||'')}" data-chg="pf" data-id="${p.id}" data-k="endDate"></label><label class="f"><span>Gang on this job</span><select id="pf-gang" data-chg="pf" data-id="${p.id}" data-k="gang"><option value="">Unassigned</option>${GANGS.map(g=>`<option value="${g.k}"${p.gang===g.k?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label><label class="f full"><span>Notes</span><textarea id="pf-notes" data-chg="pf" data-id="${p.id}" data-k="notes">${esc(p.notes||'')}</textarea></label></div><div class="panel-b kv">${isDW?cpKv:`<div><span class="sub">Priced</span><strong>${money(t.total)}</strong></div><div><span class="sub">Tender</span><strong>${p.tender?money(num(p.tender)):'—'}</strong></div><div><span class="sub">Invoiced</span><strong>${money(invNet)}</strong></div><div><span class="sub">Paid</span><strong>${money(paid)}</strong></div>`}<div><span class="sub">Labour to date</span><strong>${money(h.cost)}</strong></div><div><span class="sub">Hours booked</span><strong>${hrs(h.h)}</strong></div></div></section>`;
+  const details=`<section class="panel"><div class="panel-h"><h3>Details</h3><div class="item-act">${p.site?mapLink(p.site):''}<button type="button" class="btn sm ghost" data-act="binJob" data-id="${p.id}">Move to Bin</button></div></div><div class="panel-b form">${pf('name','Project',{cls:'wide'})}${pf('client','Client',{attrs:'list="dl-clients" autocomplete="off"'})}${pf('site','Site',{attrs:'data-addr autocomplete="off"'})}${pf('po','PO number')}<label class="f"><span>Stage</span><select id="pf-status" data-chg="pf" data-id="${p.id}" data-k="status">${PSTATUS.map(s=>`<option${s===p.status?' selected':''}>${s}</option>`).join('')}</select></label><label class="f"><span>Billing basis</span><select id="pf-basis" data-chg="pf" data-id="${p.id}" data-k="basis"><option value=""${!p.basis?' selected':''}>Fixed price / tender</option><option value="dayworks"${p.basis==='dayworks'?' selected':''}>Day works / cost-plus</option></select></label>${isDW?`<label class="f"><span>Day works folder</span><select id="pf-dwJob" data-chg="pf" data-id="${p.id}" data-k="dwJob"><option value="">Match by project name (${esc(p.name||'—')})</option>${(DWDATA.jobs||[]).map(j=>`<option value="${esc(j.title)}"${p.dwJob===j.title?' selected':''}>${esc(j.title)}${j.client?' · '+esc(j.client):''}</option>`).join('')}${p.dwJob&&!(DWDATA.jobs||[]).some(j=>j.title===p.dwJob)?`<option value="${esc(p.dwJob)}" selected>${esc(p.dwJob)}</option>`:''}</select></label>`:''}<label class="f"><span>Start date</span><input id="pf-startDate" type="date" value="${esc(p.startDate||'')}" data-chg="pf" data-id="${p.id}" data-k="startDate"></label><label class="f"><span>End date</span><input id="pf-endDate" type="date" value="${esc(p.endDate||'')}" data-chg="pf" data-id="${p.id}" data-k="endDate"></label><label class="f"><span>Gang on this job</span><select id="pf-gang" data-chg="pf" data-id="${p.id}" data-k="gang"><option value="">Unassigned</option>${GANGS.map(g=>`<option value="${g.k}"${p.gang===g.k?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label><label class="f full"><span>Notes</span><textarea id="pf-notes" data-chg="pf" data-id="${p.id}" data-k="notes">${esc(p.notes||'')}</textarea></label></div><div class="panel-b kv">${isDW?cpKv:`<div><span class="sub">Priced</span><strong>${money(t.total)}</strong></div><div><span class="sub">Tender</span><strong>${p.tender?money(num(p.tender)):'—'}</strong></div><div><span class="sub">Invoiced</span><strong>${money(invNet)}</strong></div><div><span class="sub">Paid</span><strong>${money(paid)}</strong></div>`}<div><span class="sub">Labour to date · true cost</span><strong>${money(h.cost)}</strong></div><div><span class="sub">Hours booked</span><strong>${hrs(h.h)}</strong></div></div></section>`;
   const rates=list('rates'), cats=[...new Set(rates.map(r=>r.cat||'Other'))].sort();
   const lines=p.lines||[];
   const ln=(l,k,cls,extra='')=>`<input id="ln-${l.id}-${k}" class="${cls}" value="${esc(nf(l[k]))}" data-chg="line" data-id="${p.id}" data-l="${l.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
@@ -1660,6 +1677,7 @@ function vProject(p){
   <form class="panel-b form" data-form="addline"><label class="f wide"><span>Add from rate card</span><select id="addline-rateId" name="rateId"><option value="">Custom line (type your own)</option>${cats.map(c=>`<optgroup label="${esc(c)}">${rates.filter(r=>(r.cat||'Other')===c).sort((a,b)=>String(a.code||a.desc).localeCompare(String(b.code||b.desc))).map(r=>`<option value="${r.id}"${dv('addline','rateId','')===r.id?' selected':''}>${esc((r.code?r.code+' · ':'')+r.desc+' — '+money(num(r.rate))+'/'+(r.unit||'item'))}</option>`).join('')}</optgroup>`).join('')}</select></label>${fld('addline','qty','Quantity','1',{attrs:'inputmode="decimal"'})}<div class="go"><button class="btn">Add line</button></div></form>
   <div class="panel-b"><div class="totals">${Object.entries(byCat).sort().map(([c,v])=>`<div class="sub"><span>${esc(c)}</span><span>${money(v)}</span></div>`).join('')}<div><span>Subtotal</span><strong>${money(t.sub)}</strong></div><div><label for="pf-markup">Overheads &amp; profit %</label><span><input id="pf-markup" value="${esc(nf(p.markup||''))}" inputmode="decimal" data-chg="pf" data-id="${p.id}" data-k="markup"> ${money(t.mk)}</span></div><div class="grand"><span>Price ex VAT</span><span>${money(t.total)}</span></div></div></div></section>`;
   const docs=p.docs||[];
+  const pricingStage=!p.status||p.status==='Pricing'||p.status==='Quoted';
   const scan=ui.tenderScan&&ui.tenderScan.pid===p.id?ui.tenderScan:null;
   const boq=ui.boqScan&&ui.boqScan.pid===p.id?ui.boqScan:null;
   const tv=num(p.tender);
@@ -1734,7 +1752,7 @@ function vProject(p){
     :ui.projectFrom==='quotes'?`<button type="button" class="btn ghost sm" id="p-back" data-act="backToEnq">‹ Back to enquiry</button>`
     :`<button type="button" class="btn ghost sm" id="p-back" data-act="closeProject">‹ All jobs</button>`;
   const lead=leadOf(p.gang);
-  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${labourBox(p)}${tenderBox}${variations}${appsBox}${pricing}${meetings}${documents}`;
+  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${pricingStage?boqBox(p):''}${labourBox(p)}${tenderBox}${variations}${appsBox}${pricingStage?'':boqBox(p)}${bqRbDatalist()}${meetings}${documents}`;
 }
 
 const invFields=(f,i,edit)=>{
@@ -1846,11 +1864,11 @@ views.rates=()=>{
   const cats=[...new Set(shown.map(r=>r.cat||'Other'))].sort();
   const allCats=[...new Set(CATS.concat(all.map(r=>r.cat).filter(Boolean)))];
   const lists=`<datalist id="dl-cat">${allCats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist><datalist id="dl-unit">${UNITS.map(u=>`<option value="${u}">`).join('')}</datalist>`;
-  const imp=`<label class="btn sm ghost filebtn">${ui.busy==='rates'?'Importing…':'Import a CSV'}<input class="vh" type="file" accept=".csv,text/csv" data-chg="importRates"${ui.busy==='rates'?' disabled':''}></label>`;
+  const imp=`<label class="btn sm filebtn">Load Master Rate Book (.xlsx)<input class="vh" type="file" accept=".xlsx,.xlsm" data-rbimport></label> <label class="btn sm ghost filebtn">${ui.busy==='rates'?'Importing…':'Import a CSV'}<input class="vh" type="file" accept=".csv,text/csv" data-chg="importRates"${ui.busy==='rates'?' disabled':''}></label>`;
   const add=`<section class="panel"><div class="panel-h"><h3>Add a rate</h3>${imp}</div><p class="dw-xhint" style="padding:0 16px">Import a spreadsheet of rates saved as CSV — columns <b>Category, Code, Description, Unit, Rate</b>. Rows already on the card (same code &amp; description) are skipped.</p><form class="panel-b form" data-form="rate">${fld('rate','cat','Category','',{attrs:'list="dl-cat" required'})}${fld('rate','code','Code','')}${fld('rate','desc','Description','',{attrs:'required',cls:'wide'})}${fld('rate','unit','Unit','',{attrs:'list="dl-unit"'})}${fld('rate','rate','Rate £','',{attrs:'required inputmode="decimal"'})}<div class="go"><button class="btn">Add rate</button></div></form></section>`;
   const inp=(r,k,cls,extra='')=>`<input id="rc-${r.id}-${k}" class="${cls}" value="${esc(nf(r[k]))}" data-chg="rate" data-id="${r.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
   const table=`<section class="panel"><div class="panel-h"><h3>Rates <span class="sub">${all.length} item${all.length===1?'':'s'}</span></h3><input id="rate-search" type="search" placeholder="Search rates" value="${esc(ui.rateFilter)}" data-inp="rateFilter" aria-label="Search rates" style="max-width:240px"></div>${shown.length?`<div class="scroll-x" id="sx-rc"><table class="grid rc"><thead><tr><th>Code</th><th>Description</th><th>Unit</th><th class="n">Rate £</th><th></th></tr></thead><tbody>${cats.map(c=>`<tr class="cat"><th colspan="5" scope="rowgroup">${esc(c)}</th></tr>`+shown.filter(r=>(r.cat||'Other')===c).sort((a,b)=>String(a.code||a.desc).localeCompare(String(b.code||b.desc))).map(r=>`<tr><td>${inp(r,'code','cd')}</td><td>${inp(r,'desc','')}</td><td>${inp(r,'unit','u','list="dl-unit"')}</td><td class="n">${inp(r,'rate','rt','inputmode="decimal"')}</td><td class="n">${del('rates/'+r.id,'×')}</td></tr>`).join('')).join('')}</tbody></table></div>`:empty(all.length?'No rates match that search':'The rate card is empty','Add your labour, plant, material and measured-work rates. Projects are priced by picking from this list.')}</section>`;
-  return `<div class="head"><div><h2>Rate card</h2><p class="sub">The rates every project is priced from. Edit a rate in place; existing project prices keep the rate they were added at.</p></div></div>${lists}${add}${table}`;
+  return `<div class="head"><div><h2>Rate book</h2><p class="sub">Your rates. Load your Master Rate Book spreadsheet any time it changes — quotes already priced keep the rate they were priced at. When you type a description on a quote, its rate fills in from here.</p></div></div>${lists}${add}${table}`;
 };
 
 views.team=()=>{
@@ -1934,7 +1952,16 @@ views.crew=()=>{
 // Set by connect() once Supabase is up, so an action can fetch a stored PDF to share.
 let signDocUrl=null;
 const bcSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.main)||{};write('biz_costs','main','set',{...cur,...patch});};
+const bqUpd=(pid,fn)=>{const p=S.projects[pid];if(!p)return;const b=boqOf(p);const nb={...b,items:(b.items||[]).map(x=>({...x})),excl:[...(b.excl||[])]};fn(nb);boqSave(pid,nb);};
 const actions={
+  bqAdd(d){const it={id:uid(),kind:d.v==='head'?'head':'item',desc:'',qty:'',unit:'',rate:'',st:''};bqUpd(d.id,b=>{b.items.push(it);if(!b.date)b.date=todayISO();});setTimeout(()=>{const e=document.querySelector(`[data-i="${it.id}"][data-k="desc"]`);if(e)e.focus();},80);},
+  bqIns(d){const it={id:uid(),kind:'item',desc:'',qty:'',unit:'',rate:'',st:''};bqUpd(d.id,b=>{const i=b.items.findIndex(x=>x.id===d.i);b.items.splice(i+1,0,it);});setTimeout(()=>{const e=document.querySelector(`[data-i="${it.id}"][data-k="desc"]`);if(e)e.focus();},80);},
+  bqDel(d){const p=S.projects[d.id];const before=p&&p.boq?JSON.parse(JSON.stringify(p.boq)):null;bqUpd(d.id,b=>{b.items=b.items.filter(x=>x.id!==d.i);});if(before)toastAction('Line removed','Undo',()=>boqSave(d.id,before),5000);},
+  bqStdExcl(d){bqUpd(d.id,b=>{b.excl=[...stdExcl()];});},
+  bqExAdd(d){bqUpd(d.id,b=>{b.excl.push('');});setTimeout(()=>{const a=document.querySelectorAll('[data-chg=bqEx]');if(a.length)a[a.length-1].focus();},80);},
+  bqExDel(d){bqUpd(d.id,b=>{b.excl.splice(+d.n,1);});},
+  bqPdf(d){const p=S.projects[d.id];if(p)quotePrint(p);},
+  bqTender(d){const p=S.projects[d.id];if(!p)return;changes.pf({id:d.id,k:'tender'},String(Math.round(boqTotal(boqOf(p))*100)/100));toast('Tender price set from the quote');},
   bcDiffsClose(){ui.rateDiffs=null;render();},
   bcRateFix(d){const x=(ui.rateDiffs||[])[+d.i];if(!x)return;if(x.id)write('employees',x.id,'update',{rate:x.sheet});else write('employees',uid(),'set',{name:x.name,role:x.role||'',rate:x.sheet,active:true});ui.rateDiffs=ui.rateDiffs.filter((_,i)=>i!==+d.i);toast(x.id?'Rate updated':'Added to Team');},
   bcDel(d){const it=[...(bizRates().items)];it.splice(+d.i,1);bcSave({items:it});},
@@ -2222,6 +2249,12 @@ const actions={
   ics(d){const col=d.vkind==='p'?'projects':'quotes';const r=S[col][d.id];if(!r||!r.visitDate)return;const v=asVisit(d.vkind==='p'?'p':'q',r);const txt=icsForVisit(v);if(!txt)return;const nm='site-visit-'+((v.client||'visit').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||'visit')+'.ics';dwDownload(new Blob([txt],{type:'text/calendar;charset=utf-8'}),nm);toast('Opening in Calendar…');}
 };
 const changes={
+  bq(d,v){const idx=d.k==='desc'?rateIndex(d.id):null;bqUpd(d.id,b=>{const it=b.items.find(x=>x.id===d.i);if(!it)return;
+    if(d.k==='qty'||d.k==='rate'){it[d.k]=String(v).trim()===''?'':num(v);if(d.k==='rate')it.sug=false;}else it[d.k]=v;
+    if(d.k==='desc'&&it.kind==='item'&&!num(it.rate)&&!it.st){const g=rateGuess(v,idx);if(g&&g.exact){it.rate=g.rate;if(!it.unit)it.unit=g.unit;toast('Rate £'+nf(g.rate)+(g.unit?'/'+g.unit:'')+' from '+g.src);}}});},
+  bqMeta(d,v){bqUpd(d.id,b=>{b[d.k]=v;});},
+  bqEx(d,v){bqUpd(d.id,b=>{b.excl[+d.n]=v;});},
+  bqTerms(d,v){const cur=(S.biz_costs&&S.biz_costs.quote)||{};write('biz_costs','quote','set',{...cur,terms:v});},
   ourPlant(d,v,el){write('projects',d.id,'update',{ourPlant:el.checked});},
   bcItem(d,v){const it=[...(bizRates().items)].map(x=>({...x}));const i=+d.i;if(!it[i])return;it[i][d.k]=d.k==='amount'?num(v):v;bcSave({items:it});},
   bcSet(d,v){bcSave({[d.k]:num(v)||''});},
@@ -4233,6 +4266,147 @@ function stmtInner(d){
     '<div style="margin-top:14px;border-top:1px solid '+line+';padding:14px 22px;color:'+muted+';font-size:12px"><strong style="color:'+ink+'">'+esc(d.issuer.name)+'</strong> \u00b7 '+esc(d.issuer.addr)+'<br>Company Reg '+esc(d.issuer.reg)+' \u00b7 VAT '+esc(d.issuer.vat)+'</div>'+
   '</div>';
 }
+/* ---------- Quote / BOQ (works like the D&C Excel quote template) ----------
+   p.boq = {title, date, items:[{id,kind:'head'|'item',desc,qty,unit,rate,st,sug}], excl:[text]}
+   st: '' priced · 'others' By others · 'rate' Rate only · 'tbc' TBC · 'ps' Provisional sum · 'excl' Excluded */
+const BQ_ST=[['','Priced'],['others','By others'],['rate','Rate only'],['tbc','TBC'],['ps','Provisional sum'],['excl','Excluded']];
+const BQ_LBL={others:'By others',rate:'RATE ONLY',tbc:'TBC',ps:'Provisional',excl:'Excluded'};
+const BQ_TERMS='If you wish to proceed, please confirm your acceptance of this quotation and our terms by email or by phone. Payment is due within 7 days of the invoice date. This quotation is valid for 30 days from the date of issue and prices may be subject to revision after this period if not accepted. Changes to scope may be charged additionally. This quotation covers only the works and services specifically described; any additional works or variations requested will be subject to a separate quotation and agreement. All materials remain our property until full payment is received, and we reserve the right to recover unpaid materials from site. Late payments may incur interest under the Late Payment of Commercial Debts Act 1998. Cancellations must be made in writing, and any costs already incurred for labour, plant or materials ordered may be chargeable.';
+const bqTerms=()=>{const q=S.biz_costs&&S.biz_costs.quote;return (q&&q.terms)||BQ_TERMS;};
+const BQ_STD_EXCL=['Price excludes VAT','Prelims as per breakdown given.','Assumed welfare to be provided by Main contractor.','No allowance to asbestos contamination.','Assumed all waste is inert and has testing.','No allowance for working around services','Ditto rock breakout.','No allowance for dewatering / overpumping.','No allowance for trench work support / shoring due to depths below 1000mm.','No allowance for any surfacing work for access road into site.','All trenches not to exceed 1000mm','All concrete not to exceed 300mm','No allowance for supply and install of utilities','No allowance for any landscaping works at the front and rear of property'];
+const stdExcl=()=>{const q=S.biz_costs&&S.biz_costs.quote;return (q&&q.excl&&q.excl.length)?q.excl:BQ_STD_EXCL;};
+function boqOf(p){if(p.boq)return p.boq;return {title:'',date:'',items:(p.lines||[]).map(l=>({id:l.id||uid(),kind:'item',desc:l.desc||'',qty:l.qty,unit:l.unit||'',rate:l.rate,st:''})),excl:[]};}
+const bqPriced=it=>it.kind==='item'&&(!it.st||it.st==='ps');
+const bqLine=it=>bqPriced(it)?num(it.qty)*num(it.rate):0;
+function boqTotal(b){return (b.items||[]).reduce((t,it)=>t+bqLine(it),0);}
+function boqNums(items){const out={};let n=0,k=0;items.forEach(it=>{if(it.kind==='head'){n++;k=0;out[it.id]=n+'.0';}else{if(!n)n=1;k++;out[it.id]=n+'.'+k;}});return out;}
+const rbKey=s=>String(s||'').split('|')[0].trim().toLowerCase().replace(/\s+/g,' ').replace(/[.;:,]+$/,'');
+const rbTok=s=>new Set(rbKey(s).replace(/[^a-z0-9.\/ ]/g,' ').split(' ').filter(w=>w.length>2||/\d/.test(w)));
+// your rate book first, then what you've priced the same line at on other jobs (most recent first)
+function rateIndex(exceptPid){
+  const m={};list('rates').forEach(r=>{const k=rbKey(r.desc);if(k&&!m[k]&&num(r.rate))m[k]={rate:num(r.rate),unit:r.unit||'',src:'Rate book'};});
+  Object.entries(S.projects||{}).filter(([id,p])=>p&&p.boq&&id!==exceptPid).sort((a,b)=>String(b[1].boq.date||b[1].created||'').localeCompare(String(a[1].boq.date||a[1].created||''))).forEach(([id,p])=>{
+    (p.boq.items||[]).forEach(it=>{if(it.kind!=='item'||!num(it.rate))return;const k=rbKey(it.desc);if(k&&!m[k])m[k]={rate:num(it.rate),unit:it.unit||'',src:p.name||'another job'};});});
+  return m;}
+function rateGuess(desc,idx){const k=rbKey(desc);if(!k)return null;if(idx[k])return {...idx[k],exact:true};
+  const A=rbTok(desc);if(A.size<2)return null;let best=null,bs=0;
+  for(const key in idx){const B=rbTok(key);if(!B.size)continue;let inter=0;A.forEach(w=>{if(B.has(w))inter++;});const sc=inter/(A.size+B.size-inter);if(sc>bs){bs=sc;best=key;}}
+  return bs>=0.6?{...idx[best],exact:false,from:best}:null;}
+function boqSave(pid,b){write('projects',pid,'update',{boq:b});}
+function boqBox(p){
+  const b=boqOf(p),items=b.items||[],nums=boqNums(items),tot=boqTotal(b);
+  const opt=(cur)=>BQ_ST.map(([v,l])=>`<option value="${v}"${(cur||'')===v?' selected':''}>${l}</option>`).join('');
+  const inp=(it,k,cls,extra='')=>`<input class="${cls}" value="${esc(k==='qty'||k==='rate'?nf(it[k]):it[k]||'')}" data-chg="bq" data-id="${p.id}" data-i="${esc(it.id)}" data-k="${k}" aria-label="${k}" ${extra}>`;
+  const acts=it=>`<span class="bq-acts"><button type="button" class="btn sm ghost" data-act="bqIns" data-id="${p.id}" data-i="${esc(it.id)}" title="Add an item below" aria-label="Add an item below">＋</button><button type="button" class="btn sm ghost x" data-act="bqDel" data-id="${p.id}" data-i="${esc(it.id)}" aria-label="Remove">×</button></span>`;
+  const rows=items.map(it=>{
+    if(it.kind==='head')return `<div class="bq-row bq-head"><span class="bq-n">${nums[it.id]}</span>${inp(it,'desc','bq-desc','placeholder="Section heading, e.g. Site strip"')}${acts(it)}</div>`;
+    const priced=!it.st||it.st==='ps',noRate=priced&&!num(it.rate)&&(it.desc||'').trim();
+    return `<div class="bq-row bq-item${it.sug?' bq-sug':''}${noRate?' bq-norate':''}"><span class="bq-n">${nums[it.id]}</span>${inp(it,'desc','bq-desc','list="dl-rb" placeholder="Description — pick from your rate book or type your own"')}${acts(it)}
+      <div class="bq-fig">${inp(it,'qty','bq-q','inputmode="decimal" placeholder="Qty"')}${inp(it,'unit','bq-u','placeholder="Unit" list="dl-units"')}<span class="bq-pound">£</span>${inp(it,'rate','bq-r','inputmode="decimal" placeholder="Rate"')}<select class="bq-st" data-chg="bq" data-id="${p.id}" data-i="${esc(it.id)}" data-k="st" aria-label="Status">${opt(it.st)}</select><b class="bq-t">${priced?money(bqLine(it)):esc(BQ_LBL[it.st]||'')}</b></div>
+      ${it.sug?`<div class="bq-msg">Rate suggested from “${esc(it.sugFrom||'')}” — check it</div>`:noRate?'<div class="bq-msg bad">No rate — this line is pricing at £0</div>':''}</div>`;}).join('');
+  const nSug=items.filter(i=>i.sug).length,nNo=items.filter(i=>i.kind==='item'&&bqPriced(i)&&!num(i.rate)&&(i.desc||'').trim()).length;
+  const excl=b.excl||[];
+  const exclHtml=`<div class="bq-excl"><div class="bq-sec-h"><b>Exclusions &amp; clarifications</b>${excl.length?'':`<button type="button" class="btn sm ghost" data-act="bqStdExcl" data-id="${p.id}">Add your standard ones</button>`}</div>${excl.map((t,i)=>`<div class="bq-ex"><span>${i+1}</span><input value="${esc(t)}" data-chg="bqEx" data-id="${p.id}" data-n="${i}" aria-label="Exclusion ${i+1}"><button type="button" class="btn sm ghost x" data-act="bqExDel" data-id="${p.id}" data-n="${i}" aria-label="Remove">×</button></div>`).join('')}<button type="button" class="btn sm ghost" data-act="bqExAdd" data-id="${p.id}">+ Add a line</button><details class="bq-terms"><summary>Payment terms (same on every quote)</summary><textarea rows="6" data-chg="bqTerms" aria-label="Payment terms">${esc(bqTerms())}</textarea><p class="sub">Put your email and phone number in here — they print at the bottom of every quote.</p></details></div>`;
+  const tv=num(p.tender);
+  return `<section class="panel" id="job-boq"><div class="panel-h"><h3>Quote</h3><span class="sub">Priced like your Excel quote: sections, items, your rates. Rates fill in from your rate book or what you've charged before.</span><div class="item-act"><label class="btn sm ghost" style="cursor:pointer">Import BOQ<input type="file" accept=".xlsx,.xlsm" data-bqimport="${p.id}" hidden></label>${items.length?`<button type="button" class="btn sm" data-act="bqPdf" data-id="${p.id}">Quote PDF</button>`:''}</div></div>
+  <div class="panel-b"><div class="form" style="margin-bottom:10px"><label class="f wide"><span>Quote title</span><input value="${esc(b.title||'')}" placeholder="Groundworks quote to …" data-chg="bqMeta" data-id="${p.id}" data-k="title"></label><label class="f"><span>Date</span><input type="date" value="${esc(b.date||'')}" data-chg="bqMeta" data-id="${p.id}" data-k="date"></label></div>
+  ${nSug||nNo?`<p class="note warn" style="margin:0 0 10px">${[nSug?nSug+' rate'+(nSug>1?'s':'')+' suggested — check the amber lines':'',nNo?nNo+' line'+(nNo>1?'s have':' has')+' no rate':''].filter(Boolean).join(' · ')}</p>`:''}
+  <div class="bq-list">${rows||'<p class="sub">No lines yet. Add a section, then items under it — or import the client\'s BOQ spreadsheet.</p>'}</div>
+  <div class="bq-add"><button type="button" class="btn sm ghost" data-act="bqAdd" data-id="${p.id}" data-v="head">+ Section</button><button type="button" class="btn sm" data-act="bqAdd" data-id="${p.id}" data-v="item">+ Item</button></div>
+  <div class="bq-total"><span>Total ex VAT</span><b>${money(tot)}</b></div>
+  ${tot&&Math.abs(tot-tv)>0.005?`<div style="text-align:right;margin:4px 0 0"><button type="button" class="btn sm" data-act="bqTender" data-id="${p.id}">Use ${money(tot)} as the tender price</button>${tv?` <span class="sub">tender now ${money(tv)}</span>`:''}</div>`:''}
+  ${exclHtml}</div></section>`;
+}
+function bqRbDatalist(){const seen=new Set(),o=[];list('rates').forEach(r=>{const d=String(r.desc||'').trim();if(d&&!seen.has(d.toLowerCase())){seen.add(d.toLowerCase());o.push(d);}});
+  Object.values(S.projects||{}).forEach(p=>{((p&&p.boq&&p.boq.items)||[]).forEach(it=>{const d=String(it.desc||'').split('|')[0].trim();if(it.kind==='item'&&d&&!seen.has(d.toLowerCase())){seen.add(d.toLowerCase());o.push(d);}});});
+  return `<datalist id="dl-rb">${o.map(d=>`<option value="${esc(d)}">`).join('')}</datalist><datalist id="dl-units">${['m2','m3','lm','m','nr','item','wk','day','hr','tonne','sheets','ways','visits'].map(u=>`<option value="${u}">`).join('')}</datalist>`;}
+// read a client's BOQ (or one of your own quotes) out of Excel
+async function importBoq(pid,file){
+  try{
+    const W=await readXlsxCells(file);const p=S.projects[pid];if(!p)return;
+    const colN=c=>c.split('').reduce((t,ch)=>t*26+ch.charCodeAt(0)-64,0);
+    const added=[];const nSheets=Object.keys(W).length;
+    for(const name in W){const start=added.length;const cells=W[name];const rows={};for(const k in cells){const m=k.match(/^([A-Z]+)(\d+)$/);if(m)(rows[+m[2]]=rows[+m[2]]||{})[m[1]]=cells[k];}
+      const rn=Object.keys(rows).map(Number).sort((a,b)=>a-b);
+      let H=null;for(const r of rn){const row=rows[r];const f=re=>Object.keys(row).find(c=>typeof row[c]==='string'&&re.test(row[c].trim()));const q=f(/^(qty|quantity|quant)\b/i),u=f(/^units?\b/i),d=f(/description|works/i);if(q&&u){H={r,q,u,d,rate:f(/^rate\b/i),tot:f(/^total/i),item:f(/^item\b|^ref\b|^no\.?$/i)};break;}}
+      if(!H)continue;
+      for(const r of rn){if(r<=H.r)continue;const row=rows[r];
+        if(Object.values(row).some(v=>typeof v==='string'&&/^variations$/i.test(v.trim())))break;if(typeof row[H.q]==='string'&&/^(qty|quantity)/i.test(row[H.q].trim()))continue;
+        let desc=H.d&&row[H.d];if(typeof desc!=='string'||!desc.trim()){desc=Object.keys(row).filter(c=>colN(c)<colN(H.q)&&c!==H.item&&typeof row[c]==='string').map(c=>row[c]).sort((a,b)=>b.length-a.length)[0];}
+        desc=typeof desc==='string'?desc.replace(/\s+/g,' ').trim():'';
+        if(!desc){const q0=row[H.q],r0=H.rate?row[H.rate]:'',ref0=H.item?String(row[H.item]??'').trim():'';if(typeof q0!=='number'){if(/^[1-9]\d*(\.0+)?$/.test(ref0))added.push({id:uid(),kind:'head',desc:'Section '+ref0});continue;}const last=[...added].reverse().find(x=>x.kind==='item');
+          if(ref0&&/\./.test(ref0)){added.push({id:uid(),kind:'item',desc:'Item '+ref0+' (no description in the file)',qty:q0,unit:typeof row[H.u]==='string'?row[H.u].trim():'',rate:typeof r0==='number'?r0:'',st:''});continue;}
+          if(last&&(last.qty===''||last.qty==null)){last.qty=q0;if(typeof row[H.u]==='string')last.unit=row[H.u].trim();if(typeof r0==='number')last.rate=r0;}
+          else if(last)added.push({id:uid(),kind:'item',desc:last.desc.split(' — ')[0]+' — adjustment',qty:q0,unit:typeof row[H.u]==='string'?row[H.u].trim():last.unit,rate:typeof r0==='number'?r0:last.rate,st:''});
+          continue;}
+        if(/^(total|sub ?total|carried|brought|grand total)\b/i.test(desc))continue;if(/^variations$|^exclusions|^payment terms|^invoice status|^to add a line|^to reword/i.test(desc))break;
+        const qty=row[H.q],unit=row[H.u],rate=H.rate?row[H.rate]:'',tot=H.tot?row[H.tot]:'';
+        const txt=[tot,rate,qty].find(v=>typeof v==='string'&&/by others|rate only|tbc|provisional|excluded|n\/a/i.test(v));
+        const st=!txt?'':/by others/i.test(txt)?'others':/rate only/i.test(txt)?'rate':/tbc/i.test(txt)?'tbc':/provisional/i.test(txt)?'ps':'excl';
+        const ref=H.item?row[H.item]:'';const isHead=typeof qty!=='number'&&typeof rate!=='number'&&!st&&(/^\d+(\.0+)?$/.test(String(ref).trim())||(desc===desc.toUpperCase()&&/[A-Z]/.test(desc)&&desc.length<90));
+        if(isHead){added.push({id:uid(),kind:'head',desc});continue;}
+        added.push({id:uid(),kind:'item',desc,qty:typeof qty==='number'?qty:'',unit:typeof unit==='string'?unit.trim():'',rate:typeof rate==='number'?rate:'',st});}
+      if(added.length>start&&nSheets>1&&!/^(sheet\d*|boq|quote)$/i.test(name.trim()))added.splice(start,0,{id:uid(),kind:'head',desc:name.trim()});}
+    if(!added.length){toast('Could not find a BOQ table (Description / Qty / Unit) in that file');return;}
+    const idx=rateIndex(pid);let ex=0,sg=0;
+    added.forEach(it=>{if(it.kind!=='item'||num(it.rate)||it.st)return;const g=rateGuess(it.desc,idx);if(!g)return;it.rate=g.rate;if(!it.unit)it.unit=g.unit;if(g.exact)ex++;else{it.sug=true;it.sugFrom=g.from;sg++;}});
+    const b=boqOf(p);const nb={...b,items:[...(b.items||[]),...added]};if(!nb.title)nb.title='Groundworks quote to '+(p.name||'');if(!nb.date)nb.date=todayISO();
+    boqSave(pid,nb);toast('Imported '+added.filter(i=>i.kind==='item').length+' lines'+(ex||sg?' · '+ex+' rates filled'+(sg?', '+sg+' suggested to check':''):''));
+  }catch(err){toast('Could not read that spreadsheet: '+(err&&err.message||err));}
+}
+// Master Rate Book import (Keyword · Category · Sub-category · Unit · Rate · Updated · Source) + Standard Exclusions
+async function importRateBook(file){
+  try{
+    const W=await readXlsxCells(file);const sh=Object.keys(W).find(n=>/rate/i.test(n))||Object.keys(W)[0];const cells=W[sh];
+    const rows={};for(const k in cells){const m=k.match(/^([A-Z]+)(\d+)$/);if(m)(rows[+m[2]]=rows[+m[2]]||{})[m[1]]=cells[k];}
+    const rn=Object.keys(rows).map(Number).sort((a,b)=>a-b);let H=null;
+    for(const r of rn){const row=rows[r];const f=re=>Object.keys(row).find(c=>typeof row[c]==='string'&&re.test(row[c]));const kw=f(/keyword|description|item/i),rt=f(/^rate/i);if(kw&&rt){H={r,kw,rt,cat:f(/^category/i),sub:f(/sub-?category/i),unit:f(/^unit/i),upd:f(/updated/i),src:f(/source|supplier/i)};break;}}
+    if(!H){toast('Could not find the Keyword / Rate columns in that file');return;}
+    const out=[];for(const r of rn){if(r<=H.r)continue;const row=rows[r];const d=String(row[H.kw]||'').trim(),cat=H.cat?String(row[H.cat]||'').trim():'';if(!d||!cat||/heading/i.test(cat))continue;
+      out.push({desc:d,cat,sub:H.sub?String(row[H.sub]||'').trim():'',unit:H.unit?String(row[H.unit]||'').trim():'',rate:typeof row[H.rt]==='number'?Math.round(row[H.rt]*100)/100:0,updated:H.upd&&row[H.upd]?String(row[H.upd]):'',source:H.src&&row[H.src]?String(row[H.src]):''});}
+    if(!out.length){toast('No rates found in that file');return;}
+    const ex=W[Object.keys(W).find(n=>/exclusion/i.test(n))];let excl=null;
+    if(ex){const er={};for(const k in ex){const m=k.match(/^([A-Z]+)(\d+)$/);if(m)(er[+m[2]]=er[+m[2]]||{})[m[1]]=ex[k];}
+      excl=Object.keys(er).map(Number).sort((a,b)=>a-b).map(r=>{const row=er[r];return Object.values(row).filter(v=>typeof v==='string').sort((a,b)=>b.length-a.length)[0]||'';}).map(s=>s.replace(/ /g,' ').trim()).filter(s=>s&&!/^(standard exclusions|standard clauses|clause$|exclusions and clarifications$)/i.test(s));}
+    const old=Object.keys(S.rates||{});const recs=out.map(r=>({id:uid(),...r}));
+    if(SB){
+      for(let i=0;i<old.length;i+=200){const r=await SB.from('office_docs').delete().eq('collection','rates').in('doc_id',old.slice(i,i+200));if(r.error)throw r.error;}
+      const now=new Date().toISOString();for(let i=0;i<recs.length;i+=200){const r=await SB.from('office_docs').upsert(recs.slice(i,i+200).map(({id,...d})=>({collection:'rates',doc_id:id,data:d,updated_at:now})),{onConflict:'collection,doc_id'});if(r.error)throw r.error;}
+    }
+    S.rates={};recs.forEach(({id,...d})=>{S.rates[id]=d;});
+    if(excl&&excl.length){const cur=(S.biz_costs&&S.biz_costs.quote)||{};write('biz_costs','quote','set',{...cur,excl});}
+    toast('Rate book loaded: '+recs.length+' rates'+(excl&&excl.length?' + '+excl.length+' standard exclusions':''));schedule();
+  }catch(err){toast('Could not load the rate book: '+(err&&err.message||err));}
+}
+function quotePrint(p){
+  const b=boqOf(p),items=b.items||[],nums=boqNums(items),tot=boqTotal(b);
+  const fileBase=('D&C Quote - '+(p.name||'Job')).replace(/[\\/:*?"<>|]+/g,' ');
+  const w=window.open('','_blank');if(!w){toast('Allow pop-ups to save the PDF');return;}
+  const navy='#273E57',ink='#1D2C3D',grid='#BFC7D0';
+  const qf=v=>{if(v===''||v==null)return '';const n=+v;return isFinite(n)?String(+n.toFixed(3)):String(v);};
+  const dmy=iso=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(iso||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';};
+  const th='padding:6px 6px;background:'+navy+';color:#fff;font-weight:700;font-size:11px;text-align:left;border:1px solid '+navy;
+  const c='padding:4px 6px;border:1px solid '+grid+';vertical-align:top;font-size:11.5px';
+  const r='text-align:right;white-space:nowrap';
+  const rows=items.map(it=>it.kind==='head'
+    ?`<tr><td style="${c};font-weight:700">${nums[it.id]}</td><td style="${c};font-weight:700">${esc(it.desc||'')}</td><td style="${c}"></td><td style="${c}"></td><td style="${c}"></td><td style="${c}"></td></tr>`
+    :`<tr><td style="${c}">${nums[it.id]}</td><td style="${c}">${esc(String(it.desc||'').replace(/\s*\|\s*/,' — '))}</td><td style="${c};text-align:center">${esc(qf(it.qty))}</td><td style="${c};text-align:center">${esc(it.unit||'')}</td><td style="${c};${r}">${num(it.rate)?money(num(it.rate)):''}</td><td style="${c};${r}">${it.st?esc(BQ_LBL[it.st]||it.st):(bqPriced(it)?money(bqLine(it)):'')}</td></tr>`).join('');
+  const excl=(b.excl||[]).filter(Boolean);
+  const inner=`<div style="max-width:760px;margin:0 auto;background:#fff;color:${ink};font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.35;padding:26px 26px 30px">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+   <div><table style="border-collapse:collapse;font-size:12px;margin-top:6px"><tr><td style="color:${navy};font-weight:700;padding:2px 12px 2px 0">Site:</td><td>${esc(p.site||p.name||'')}</td></tr><tr><td style="color:${navy};font-weight:700;padding:2px 12px 2px 0">Date:</td><td>${esc(dmy(b.date||todayISO()))}</td></tr><tr><td style="color:${navy};font-weight:700;padding:2px 12px 2px 0">Client:</td><td>${esc(p.client||'')}</td></tr></table>
+   <div style="color:${navy};font-size:19px;font-weight:700;margin:18px 0 0">${esc(b.title||('Groundworks Quote to '+(p.client||p.name||'')))}</div></div>
+   <img src="https://dandcgroundworks.com/assets/logo.png" alt="D&amp;C Groundworks" width="104" height="104" style="flex:0 0 auto">
+  </div>
+  <table style="width:100%;border-collapse:collapse;margin-top:16px"><thead><tr><th style="${th};width:40px">Item</th><th style="${th}">Description of works</th><th style="${th};width:52px;text-align:center">Qty</th><th style="${th};width:44px;text-align:center">Unit</th><th style="${th};width:78px;text-align:right">Rate</th><th style="${th};width:92px;text-align:right">Total (£)</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr><td style="background:${navy};border:1px solid ${navy}"></td><td colspan="4" style="background:${navy};color:#fff;font-weight:700;padding:7px 6px;border:1px solid ${navy}">Total</td><td style="background:${navy};color:#fff;font-weight:700;padding:7px 6px;border:1px solid ${navy};${r}">${money(tot)}</td></tr></tfoot></table>
+  ${excl.length?`<div style="margin-top:26px"><div style="color:${navy};font-weight:700;font-size:14px;margin:0 0 6px">Exclusions and Clarifications</div>${excl.map(t=>`<div style="margin:2px 0">${esc(t)}</div>`).join('')}</div>`:''}
+  <div style="margin-top:24px"><div style="color:${navy};font-weight:700;font-size:14px;margin:0 0 6px">Payment Terms &amp; Conditions</div><div style="font-size:11.5px">${esc(bqTerms()).replace(/\n/g,'<br>')}</div></div></div>`;
+  const btn='<div class="noprint" style="text-align:center;padding:16px"><button data-savepdf onclick="__savePdf()" style="background:#273E57;color:#fff;border:0;border-radius:8px;padding:10px 20px;font:600 15px Arial;cursor:pointer">Save as PDF / Print</button></div>';
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(fileBase)+'</title><style>@page{size:A4;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#e9e3da}@media print{.noprint{display:none}body{background:#fff}}'+FIT_CSS+'</style></head><body>'+printBar()+'<div class="pdfdoc">'+inner+'</div>'+btn+pdfKitScript(fileBase,'.pdfdoc')+'</body></html>');
+  w.document.close();w.focus();
+  if(!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))setTimeout(function(){try{w.print();}catch(e){}},500);
+}
 function stmtPrint(d){
   var w=window.open('','_blank');
   if(!w){toast('Allow pop-ups to save the PDF');return;}
@@ -4723,7 +4897,7 @@ function render(){
 
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.stat[data-act]')){e.preventDefault();e.target.click();}});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=actions[el.dataset.act];if(fn){fn(el.dataset,el);schedule();}});
-view.addEventListener('change',e=>{const el=e.target;if(el&&el.hasAttribute&&el.hasAttribute('data-bcimport')){const f=el.files&&el.files[0];el.value='';if(f)importBizCosts(f);return;}if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
+view.addEventListener('change',e=>{const el=e.target;if(el&&el.hasAttribute&&el.hasAttribute('data-bqimport')){const f=el.files&&el.files[0],pid=el.getAttribute('data-bqimport');el.value='';if(f)importBoq(pid,f);return;}if(el&&el.hasAttribute&&el.hasAttribute('data-rbimport')){const f=el.files&&el.files[0];el.value='';if(f)importRateBook(f);return;}if(el&&el.hasAttribute&&el.hasAttribute('data-bcimport')){const f=el.files&&el.files[0];el.value='';if(f)importBizCosts(f);return;}if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
 view.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.inp){ui[el.dataset.inp]=el.value;schedule();return;}const f=el.closest('form[data-form]');if(f&&el.name){(ui.drafts[f.dataset.form]||(ui.drafts[f.dataset.form]={}))[el.name]=el.value;}});
 view.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const name=f.dataset.form,fn=forms[name];if(!fn)return;const data=Object.fromEntries(new FormData(f));if(fn(data,f)===true)delete ui.drafts[name];schedule();});
 view.addEventListener('dragover',e=>{const z=e.target.closest('[data-droptender]');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='copy';z.classList.add('dragover');});
