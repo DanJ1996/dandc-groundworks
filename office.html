@@ -71,6 +71,16 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .dropdown.open>.dropdown-h{border-bottom:1px solid var(--line)}
 .note{padding:12px 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--sunk)}
 tr.inactive td{opacity:.55}
+.lab-nav{display:flex;align-items:center;gap:6px;white-space:nowrap}.lab-nav b{font-size:.9rem}
+.lab-top{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:10px}
+.lab-top>div{background:var(--sunk);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.lab-top b{font-size:1.25rem}.lab-top b.bad{color:#b3402f}
+.lab-day.off{opacity:.5}
+.lab-days .item{display:flex;align-items:center;flex-wrap:nowrap;gap:10px}.lab-days .item-amt{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;text-align:right;white-space:nowrap}
+.bc-list .item{padding-top:8px;padding-bottom:8px}
+.lab-hist{margin-top:10px}.lab-wk{display:flex;justify-content:space-between;width:100%;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card,#fff);font:inherit;cursor:pointer;min-height:40px}
+.bc-list .item{gap:8px;flex-wrap:wrap}.bc-name{width:100%;min-width:140px}.bc-amt{display:flex;align-items:center;gap:6px}.bc-amt .rt{width:6.5em}
+.linkish{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}
 .note.warn{border-color:#e0b45a;background:#fff6e0;color:#6b4b00}
 .note.bad{border-color:var(--bad)}
 .empty{padding:26px 16px;text-align:center;color:var(--muted);border-top:1px solid var(--line)}
@@ -585,7 +595,7 @@ const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
 const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['rates','Rate card'],['team','Team'],['crew','Holidays'],['bin','Bin']];
-const COLS=['employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates'];
+const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
 let db=null, assets=null, mode='connecting';
@@ -666,30 +676,81 @@ function weekTotals(wk){
       const be=T.byEmp[emp]||(T.byEmp[emp]={h:0,cost:0});be.h+=t;be.cost+=t*rate;}}
   return T;
 }
-function crewLabour(wk){
+/* ---------- labour: every hour worked, by person, job and day ----------
+   Sources: the lads' own submissions (crew_hours) + the office grid (timesheets)
+   for anyone who didn't submit that week (never counted twice).
+   Costs: wage = hours x their Team rate; full = hours x (rate + on-costs + overheads/hr)
+   using the Business costs set on the Team page. */
+function bizRates(){
+  const b=(S.biz_costs&&S.biz_costs.main)||{},items=b.items||[];
+  const perWeek=items.reduce((t,i)=>t+num(i.amount)*(i.per==='year'?1/52:i.per==='month'?12/52:i.per==='day'?5:1),0);
+  const active=Object.values(S.employees||{}).filter(e=>e&&e.active!==false).length;
+  const heads=num(b.heads)||active||1, wh=num(b.weekHours)||45;
+  return {perWeek,ohHr:perWeek/(heads*wh),oncost:num(b.oncostPct)/100,heads,wh,set:perWeek>0||num(b.oncostPct)>0,items,b};
+}
+const fullRate=(rate,R)=>(+rate||0)*(1+R.oncost)+R.ohHr;
+function weekEntries(wk){
   const emps=S.employees||{},rateByName={};for(const id in emps){const e=emps[id]||{};if(e.name)rateByName[e.name.trim().toLowerCase()]=num(e.rate);}
   const locKey={};Object.entries(S.projects||{}).forEach(([id,p])=>{if(!p||p.binned)return;[p.site,p.name].forEach(v=>{const k=String(v||'').trim().toLowerCase();if(k&&!locKey[k])locKey[k]=id;});});
   const toPid=loc=>{const k=String(loc||'').trim().toLowerCase();return k==='yard'?'YARD':k==='driving'?'DRIVING':(locKey[k]||'');};
-  const out={hours:0,cost:0,byProject:{},submitted:new Set(),noRate:new Set()};
-  for(const key in (S.crew_hours||{})){const x=S.crew_hours[key]||{};if(x.week!==wk)continue;const nm=(x.name||'').trim(),rate=rateByName[nm.toLowerCase()]||0;
-    const ents=x.entries&&x.entries.length?x.entries.map(e=>({loc:e.loc,h:num(e.h)})):x.days&&x.days.length?x.days.map(d=>({loc:d.loc,h:num(d.h)})):(x.rows||[]).map(r=>({loc:r.job||r.loc,h:sum((r.h||[]).map(num))}));
-    let any=false;ents.forEach(e=>{if(!e.h)return;any=true;out.hours+=e.h;out.cost+=e.h*rate;const pid=toPid(e.loc);const b=out.byProject[pid]||(out.byProject[pid]={h:0,cost:0});b.h+=e.h;b.cost+=e.h*rate;});
-    if(any&&nm){out.submitted.add(nm.toLowerCase());if(!rate)out.noRate.add(nm);}}
-  return out;
-}
-// Everything for a week: the lads' own submissions + director-grid rows for anyone who didn't submit.
-function weekAll(wk){const C=crewLabour(wk),emps=S.employees||{};const byProject={};let hours=C.hours,cost=C.cost;
-  for(const pid in C.byProject){byProject[pid]={...C.byProject[pid]};}
+  const rows=[],submitted=new Set(),noRate=new Set();
+  for(const key in (S.crew_hours||{})){const x=S.crew_hours[key]||{};if(x.week!==wk)continue;const nm=(x.name||'').trim()||'Crew',rate=rateByName[nm.toLowerCase()]||0;
+    const ents=x.entries&&x.entries.length?x.entries.map(e=>({d:+e.d||0,loc:e.loc,h:num(e.h)})):x.days&&x.days.length?x.days.map((d,i)=>({d:i,loc:d.loc,h:num(d.h)})):[].concat(...(x.rows||[]).map(r=>(r.h||[]).map((h,i)=>({d:i,loc:r.job||r.loc,h:num(h)}))));
+    let any=false;ents.forEach(e=>{if(!(e.h>0))return;any=true;rows.push({name:nm,pid:toPid(e.loc),d:e.d,h:e.h,rate,crew:true});});
+    if(any){submitted.add(nm.toLowerCase());if(!rate)noRate.add(nm);}}
   const sheets=(S.timesheets[wk]||{}).sheets||{};
-  for(const emp in sheets){const e=emps[emp]||{};if(e.name&&C.submitted.has(e.name.trim().toLowerCase()))continue;const rate=num(e.rate);
-    for(const r of sheets[emp]||[]){const t=sum(H(r));if(!t)continue;hours+=t;cost+=t*rate;const b=byProject[r.p||'']||(byProject[r.p||'']={h:0,cost:0});b.h+=t;b.cost+=t*rate;}}
-  return {hours,cost,byProject,noRate:C.noRate};}
-function hoursByProject(){const out={};const wks=new Set(Object.keys(S.timesheets||{}));Object.values(S.crew_hours||{}).forEach(x=>{if(x&&x.week)wks.add(x.week);});for(const wk of wks){const bp=weekAll(wk).byProject;for(const p in bp){const o=out[p]||(out[p]={h:0,cost:0});o.h+=bp[p].h;o.cost+=bp[p].cost;}}return out;}
+  for(const emp in sheets){const e=emps[emp]||{};const nm=(e.name||'').trim();if(nm&&submitted.has(nm.toLowerCase()))continue;const rate=num(e.rate);
+    for(const r of sheets[emp]||[]){H(r).forEach((h,d)=>{if(h>0){rows.push({name:nm||'Someone',pid:r.p||'',d,h,rate});if(!rate&&nm)noRate.add(nm);}});}}
+  return {rows,submitted,noRate};
+}
+function weekAll(wk){const E=weekEntries(wk),R=bizRates();const byProject={};let hours=0,cost=0,full=0;
+  E.rows.forEach(x=>{const f=x.h*fullRate(x.rate,R);hours+=x.h;cost+=x.h*x.rate;full+=f;const b=byProject[x.pid]||(byProject[x.pid]={h:0,cost:0,full:0});b.h+=x.h;b.cost+=x.h*x.rate;b.full+=f;});
+  return {hours,cost,full,byProject,noRate:E.noRate,submitted:E.submitted.size};}
+function labourWeeks(){const wks=new Set(Object.keys(S.timesheets||{}));Object.values(S.crew_hours||{}).forEach(x=>{if(x&&x.week)wks.add(x.week);});return [...wks].sort();}
+// One job: per week, per day, per person
+function jobLabour(pid){const R=bizRates();const out={weeks:{},h:0,cost:0,full:0};
+  for(const wk of labourWeeks()){const E=weekEntries(wk);const mine=E.rows.filter(x=>x.pid===pid);if(!mine.length)continue;
+    const W=out.weeks[wk]={h:0,cost:0,full:0,days:Array.from({length:7},()=>({h:0,cost:0,full:0,people:{}}))};
+    mine.forEach(x=>{const f=x.h*fullRate(x.rate,R),c=x.h*x.rate,D=W.days[x.d]||W.days[0];D.h+=x.h;D.cost+=c;D.full+=f;D.people[x.name]=(D.people[x.name]||0)+x.h;W.h+=x.h;W.cost+=c;W.full+=f;});
+    out.h+=W.h;out.cost+=W.cost;out.full+=W.full;}
+  return out;}
+function bizCostsPanel(all){
+  const R=bizRates(),b=R.b,items=R.items;
+  const perLbl={week:'a week',month:'a month',year:'a year',day:'a day'};
+  const rows=items.map((it,i)=>`<li class="item"><div class="item-main"><input class="bc-name" value="${esc(it.name||'')}" data-chg="bcItem" data-i="${i}" data-k="name" aria-label="Cost"></div><div class="item-act bc-amt"><span>£</span><input class="rt" inputmode="decimal" value="${esc(nf(it.amount))}" data-chg="bcItem" data-i="${i}" data-k="amount" aria-label="Amount"><select data-chg="bcItem" data-i="${i}" data-k="per" aria-label="How often">${['week','month','year'].map(k=>`<option value="${k}"${(it.per||'month')===k?' selected':''}>${perLbl[k]}</option>`).join('')}</select><button type="button" class="btn sm ghost x" data-act="bcDel" data-i="${i}" aria-label="Remove">×</button></div></li>`).join('');
+  const act=all.filter(e=>e.active!==false);
+  const perLad=act.length?`<div class="scroll-x"><table class="grid" style="min-width:0"><thead><tr><th>Lad</th><th class="n">Rate</th><th class="n">Full cost / h</th><th class="n">Per 9h day</th></tr></thead><tbody>${act.map(e=>{const f=fullRate(num(e.rate),R);return `<tr><td>${esc(e.name||'')}</td><td class="n">${num(e.rate)?money(num(e.rate)):'<span class="sub">no rate</span>'}</td><td class="n"><b>${money(f)}</b></td><td class="n">${money(f*9)}</td></tr>`;}).join('')}</tbody></table></div>`:'';
+  return `<section class="panel" id="biz-costs"><div class="panel-h"><h3>Business costs</h3><span class="sub">Your overheads, spread over every hour the lads work, so each job shows what its labour really costs.</span></div><div class="panel-b">
+  ${items.length?`<ul class="items bc-list">${rows}</ul>`:'<p class="sub">No costs yet. Add your overheads below: van leases, fuel, insurance, yard rent, phones, accountant, office wages, software and so on.</p>'}
+  <form class="form bc-add" data-form="bcAdd"><label class="f wide"><span>Cost</span><input id="bcAdd-name" name="name" placeholder="e.g. Van leases" autocomplete="off" required></label><label class="f"><span>£</span><input id="bcAdd-amount" name="amount" inputmode="decimal" required></label><label class="f"><span>How often</span><select id="bcAdd-per" name="per"><option value="month">a month</option><option value="week">a week</option><option value="year">a year</option></select></label><div class="go"><button class="btn sm">Add cost</button></div></form>
+  <div class="form" style="margin-top:12px"><label class="f"><span>On-costs on wages %</span><input inputmode="decimal" value="${esc(nf(b.oncostPct||''))}" placeholder="e.g. 18" data-chg="bcSet" data-k="oncostPct" title="Employer NI, pension, holiday pay"></label><label class="f"><span>Paid hours per lad a week</span><input inputmode="decimal" value="${esc(nf(b.weekHours||''))}" placeholder="45" data-chg="bcSet" data-k="weekHours"></label><label class="f"><span>Lads carrying the overheads</span><input inputmode="numeric" value="${esc(nf(b.heads||''))}" placeholder="${act.length||1}" data-chg="bcSet" data-k="heads"></label></div>
+  <div class="lab-top" style="margin-top:12px"><div><span class="sub">Overheads</span><b>${money(R.perWeek)}</b><span class="sub">a week · ${money(R.perWeek*52/12)} a month</span></div><div><span class="sub">Overhead per hour worked</span><b>${money(R.ohHr)}</b><span class="sub">${R.heads} lads × ${hrs(R.wh)} h a week</span></div></div>
+  ${perLad}</div></section>`;
+}
+function labourBox(p){
+  const L=jobLabour(p.id),R=bizRates(),wks=Object.keys(L.weeks).sort();
+  const cur=mondayOf(todayISO());
+  const wk=ui.labWk||(L.weeks[cur]?cur:(wks[wks.length-1]||cur));
+  const W=L.weeks[wk]||{h:0,cost:0,full:0,days:Array.from({length:7},()=>({h:0,cost:0,full:0,people:{}}))};
+  const c=o=>R.set?o.full:o.cost;
+  const tender=num(p.tender);
+  const pct=tender&&L.h?Math.round(c(L)/tender*100):null;
+  const nav=`<span class="lab-nav"><button type="button" class="btn ghost sm" data-act="labWk" data-v="${addDays(wk,-7)}" aria-label="Previous week">‹</button><b>Week of ${fmtD(wk)}</b><button type="button" class="btn ghost sm" data-act="labWk" data-v="${addDays(wk,7)}" aria-label="Next week">›</button></span>`;
+  const dayRows=W.days.map((D,i)=>{if(!D.h&&i>4)return '';const ppl=Object.entries(D.people).map(([n,h])=>esc(n.split(' ')[0])+' '+hrs(h)+'h').join(', ');
+    return `<li class="item lab-day${D.h?'':' off'}"><div class="item-main"><strong>${DOW[i]} ${parse(addDays(wk,i)).getUTCDate()}</strong><div class="sub">${ppl||'No hours'}</div></div><div class="item-amt"><span class="amt">${D.h?hrs(D.h)+' h':'—'}</span>${D.h?`<span class="sub">${money(c(D))}</span>`:''}</div></li>`;}).join('');
+  const past=wks.slice().reverse().filter(w=>w!==wk).slice(0,ui.labAll?999:6);
+  const hist=past.length?`<div class="lab-hist"><div class="sub" style="margin:4px 0 6px">Other weeks</div>${past.map(w=>{const o=L.weeks[w];return `<button type="button" class="lab-wk" data-act="labWk" data-v="${w}"><span>Week of ${fmtD(w)}</span><span>${hrs(o.h)} h · <b>${money(c(o))}</b></span></button>`;}).join('')}${wks.length-1>6?`<button type="button" class="btn sm ghost" data-act="labAll">${ui.labAll?'Show fewer':'All '+(wks.length-1)+' weeks'}</button>`:''}</div>`:'';
+  const toDate=`<div class="lab-top"><div><span class="sub">Labour to date</span><b>${money(c(L))}</b><span class="sub">${hrs(L.h)} h${R.set?' · wages '+money(L.cost):''}</span></div><div><span class="sub">${wk===cur?'This week':'That week'}</span><b>${money(c(W))}</b><span class="sub">${hrs(W.h)} h</span></div>${pct!=null?`<div><span class="sub">Of the tender</span><b${pct>=40?' class="bad"':''}>${pct}%</b><span class="sub">of ${money(tender)}</span></div>`:''}</div>`;
+  const note=R.set?`<p class="sub" style="margin:8px 0 0">Full cost = each lad's rate${R.oncost?' + '+Math.round(R.oncost*100)+'% on-costs':''} + ${money(R.ohHr)}/h overheads.</p>`:`<p class="note warn" style="margin:8px 0 0">These are wages only. Add your business costs on <button type="button" class="linkish" data-act="tab" data-tab="team">Team</button> to see the full cost of each hour.</p>`;
+  return `<section class="panel" id="job-labour"><div class="panel-h"><h3>Labour</h3>${nav}</div><div class="panel-b">${toDate}${L.h?`<ul class="items lab-days">${dayRows}</ul>`:`<p class="sub">No hours booked to this job yet. When the lads pick this job on their hours (or you enter them on Timesheets), the cost shows here day by day.</p>`}${hist}${note}</div></section>`;
+}
+function hoursByProject(){const out={};const wks=new Set(Object.keys(S.timesheets||{}));Object.values(S.crew_hours||{}).forEach(x=>{if(x&&x.week)wks.add(x.week);});for(const wk of wks){const bp=weekAll(wk).byProject;for(const p in bp){const o=out[p]||(out[p]={h:0,cost:0,full:0});o.h+=bp[p].h;o.cost+=bp[p].cost;o.full+=bp[p].full||0;}}return out;}
 // Combined hours + labour for a week: the lads' own submissions (crew_hours, costed at
 // each man's rate from the Team list, matched by name) PLUS any director-grid rows for
 // people who didn't self-submit (so nobody is counted twice). Used for the Overview
 // headline. The Timesheets grid keeps its own grid-only totals from weekTotals().
-function weekLabour(wk){
+function weekLabour(wk){const A=weekAll(wk);return {hours:A.hours,cost:A.cost,full:A.full};}
+function weekLabourOld(wk){
   const emps=S.employees||{}, rateByName={};
   for(const id in emps){const e=emps[id]||{};if(e.name)rateByName[e.name.trim().toLowerCase()]=num(e.rate);}
   let hours=0,cost=0;const submitted=new Set();
@@ -1214,7 +1275,7 @@ views.timesheets=()=>{
   const tgo=ui.tsGridOpen;
   const table=`<section class="panel dropdown${tgo?' open':''}"><button type="button" class="dropdown-h" data-act="tsGrid" aria-expanded="${tgo}"><span class="dropdown-t">Hours you've entered</span><span class="dropdown-fig">${hrs(T.hours)} h · ${money(T.cost)}</span><span class="chev">${tgo?'▴':'▾'}</span></button>${tgo?`<div class="scroll-x" id="sx-ts"><table class="grid ts"><thead><tr><th>Job</th>${DOW.map((d,i)=>`<th class="day${i>4?' we':''}">${d} ${parse(addDays(wk,i)).getUTCDate()}</th>`).join('')}<th class="n">Hours</th><th class="n">Cost</th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>All staff</th>${T.byDay.map((x,d)=>`<td class="day${d>4?' we':''}">${hrs(x)}</td>`).join('')}<td class="n">${hrs(T.hours)}</td><td class="n">${money(T.cost)}</td></tr></tfoot></table></div><div class="panel-b sub">Enter hours here only if you're filling in for a lad. Otherwise the crew submit their own below.</div>`:''}</section>`;
   const bp=Object.entries(ALL.byProject).sort((a,b)=>b[1].h-a[1].h);
-  const byJob=`<section class="panel"><div class="panel-h"><h3>This week by job</h3></div>${bp.length?`<ul class="items">${bp.map(([p,o])=>`<li class="item"><div class="item-main">${esc(p==='YARD'?'Yard':p==='DRIVING'?'Driving':projName(p)||'General / not on a job')}</div><div class="item-amt"><span class="amt">${hrs(o.h)} h</span><span class="sub">${money(o.cost)} labour</span></div></li>`).join('')}</ul>`:empty('No hours entered for this week','Type hours into the grid above. Totals by job appear here.')}</section>`;
+  const byJob=`<section class="panel"><div class="panel-h"><h3>This week by job</h3></div>${bp.length?`<ul class="items">${bp.map(([p,o])=>`<li class="item"><div class="item-main">${esc(p==='YARD'?'Yard':p==='DRIVING'?'Driving':projName(p)||'General / not on a job')}</div><div class="item-amt"><span class="amt">${hrs(o.h)} h</span><span class="sub">${money(bizRates().set?o.full:o.cost)}${bizRates().set?' full cost':' wages'}</span></div>${p&&S.projects[p]?`<button type="button" class="btn sm ghost" data-act="openJobLab" data-id="${esc(p)}">Days ›</button>`:''}</li>`).join('')}</ul>`:empty('No hours yet this week','When the lads put their hours in, or you type them in the grid, each job\'s labour shows here.')}</section>`;
   const crewNorm=(key,x)=>{let tot=0;const byLoc={};let days=null;
     const add=(loc,h)=>{const t=num(h);if(!t)return;tot+=t;const k=loc||'General / not on a job';byLoc[k]=(byLoc[k]||0)+t;};
     if(x.entries&&x.entries.length){days=x.entries.slice().sort((a,b)=>(+a.d||0)-(+b.d||0)).map(e=>({day:DOW[+e.d||0],date:addDays(wk,+e.d||0),loc:e.loc||'',h:num(e.h)}));x.entries.forEach(e=>add(e.loc,e.h));}
@@ -1237,8 +1298,8 @@ views.timesheets=()=>{
     const rows=ents.map((e,i)=>`<tr><td><select data-chg="cwd" data-key="${esc(x.key)}" data-i="${i}" aria-label="Day">${dayOpts(e.d)}</select></td><td><input value="${esc(e.loc||'')}" data-chg="cwl" data-key="${esc(x.key)}" data-i="${i}" autocomplete="off" aria-label="Where"></td><td class="n"><input class="hr" inputmode="decimal" value="${num(e.h)?hrs(num(e.h)):''}" data-chg="cwh" data-key="${esc(x.key)}" data-i="${i}" aria-label="Hours"></td><td class="n"><button type="button" class="btn ghost sm x" data-act="cwDel" data-key="${esc(x.key)}" data-i="${i}" aria-label="Remove row">×</button></td></tr>`).join('');
     return `<li class="crew-detail"><div class="panel-b" style="padding-top:0"><table class="grid ts" style="min-width:0"><thead><tr><th>Day</th><th>Where</th><th class="n">Hours</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="2">Total</th><td class="n">${hrs(tot)} h</td><td></td></tr></tfoot></table><div style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="cwAdd" data-key="${esc(x.key)}">+ Add a day</button> <span class="sub">Edits save straight to ${esc(x.name)}'s page.</span></div></div></li>`;};
   const crewPanel=`<section class="panel"><div class="panel-h"><h3>Submitted by the crew</h3><span class="sub">Hours the lads logged on their own page — tap a name to see or edit their week</span></div>${crewSubs.length?`<ul class="items">${crewSubs.map(x=>{const open=ui.crewOpen===x.key;const jobs=Object.entries(x.byLoc).map(([j,h])=>esc(j)+' · '+hrs(h)+'h').join(' &nbsp;·&nbsp; ');return `<li class="item crew-sub${open?' open':''}" data-act="crewWeek" data-key="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${open}"><div class="item-main"><strong>${esc(x.name)}</strong> <span class="chev">${open?'▾':'▸'}</span><div class="sub">${jobs}</div></div><div class="item-amt"><span class="amt">${hrs(x.tot)} h</span></div></li>${open?crewWeek(x):''}`;}).join('')}</ul>`:empty('No crew hours submitted yet','When a lad fills in their hours on their page, they appear here automatically — live.')}</section>`;
-  const nr=[...ALL.noRate];
-  const sumCard=`<section class="panel"><div class="panel-b" style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline"><div><span class="sub">This week, everyone</span><div style="font-size:1.35rem;font-weight:700">${hrs(ALL.hours)} h · ${money(ALL.cost)}</div></div><span class="sub">Includes the hours the lads put in themselves${crewSubs.length?' ('+crewSubs.length+' submitted)':''}.</span>${nr.length?`<p class="note warn" style="margin:6px 0 0;width:100%">No hourly rate for ${nr.map(esc).join(', ')} — their hours count as £0. Add a rate on Team.</p>`:''}</div></section>`;
+  const nr=[...ALL.noRate],BR=bizRates();
+  const sumCard=`<section class="panel"><div class="panel-b" style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline"><div><span class="sub">This week, everyone</span><div style="font-size:1.35rem;font-weight:700">${hrs(ALL.hours)} h · ${money(BR.set?ALL.full:ALL.cost)}</div><span class="sub">${BR.set?'full cost incl. overheads · wages '+money(ALL.cost):'wages only — add your business costs on Team for the full cost'}</span></div><span class="sub">Includes the hours the lads put in themselves${crewSubs.length?' ('+crewSubs.length+' submitted)':''}.</span>${nr.length?`<p class="note warn" style="margin:6px 0 0;width:100%">No hourly rate for ${nr.map(esc).join(', ')} — their hours count as £0. Add a rate on Team.</p>`:''}</div></section>`;
   return head+sumCard+table+byJob+crewPanel;
 };
 
@@ -1659,7 +1720,7 @@ function vProject(p){
     :ui.projectFrom==='quotes'?`<button type="button" class="btn ghost sm" id="p-back" data-act="backToEnq">‹ Back to enquiry</button>`
     :`<button type="button" class="btn ghost sm" id="p-back" data-act="closeProject">‹ All jobs</button>`;
   const lead=leadOf(p.gang);
-  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${tenderBox}${variations}${appsBox}${pricing}${meetings}${documents}`;
+  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${labourBox(p)}${tenderBox}${variations}${appsBox}${pricing}${meetings}${documents}`;
 }
 
 const invFields=(f,i,edit)=>{
@@ -1787,7 +1848,7 @@ views.team=()=>{
   const add=`<section class="panel"><div class="panel-h"><h3>Add an employee</h3></div><form class="panel-b form" data-form="employee">${pick}${fld('employee','name','Name','',{attrs:'required autocomplete="off"',cls:'wide'})}${fld('employee','role','Role','',{attrs:'list="dl-role" autocomplete="off"'})}<datalist id="dl-role">${ROLES.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>${fld('employee','rate','Hourly rate £','',{attrs:'inputmode="decimal"'})}<div class="go"><button class="btn">Add</button></div></form></section>`;
   const inp=(e,k,cls,extra='')=>`<input id="em-${e.id}-${k}" class="${cls}" value="${esc(nf(e[k]))}" data-chg="emp" data-id="${e.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
   const table=`<section class="panel"><div class="panel-h"><h3>Team <span class="sub">${all.filter(e=>e.active!==false).length} on timesheets</span></h3></div>${all.length?`<div class="scroll-x" id="sx-tm"><table class="grid tm"><thead><tr><th>Name</th><th>Role</th><th class="n">Rate £/hr</th><th>On timesheets</th><th></th></tr></thead><tbody>${all.map(e=>`<tr${e.active===false?' class="inactive"':''}><td>${inp(e,'name','')}</td><td>${inp(e,'role','')}</td><td class="n">${inp(e,'rate','rt','inputmode="decimal"')}</td><td><input type="checkbox" id="em-${e.id}-active" style="width:auto" data-chg="empActive" data-id="${e.id}"${e.active!==false?' checked':''} aria-label="On timesheets"></td><td class="n">${hist.has(e.id)?(e.active!==false?`<button type="button" class="btn sm ghost" data-act="empLeft" data-id="${e.id}" title="Keeps their past hours">Left</button>`:'<span class="sub">Past hours kept</span>'):del('employees/'+e.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('No employees yet','Add each person with their hourly rate. Timesheets use the rate to cost labour per job.')}</section>`;
-  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${fold('newEmp','+ Add an employee',add,!all.length)}${table}`;
+  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${fold('newEmp','+ Add an employee',add,!all.length)}${table}${bizCostsPanel(all)}`;
 };
 
 views.reminders=()=>{
@@ -1858,8 +1919,13 @@ views.crew=()=>{
 /* ---------- actions ---------- */
 // Set by connect() once Supabase is up, so an action can fetch a stored PDF to share.
 let signDocUrl=null;
+const bcSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.main)||{};write('biz_costs','main','set',{...cur,...patch});};
 const actions={
+  bcDel(d){const it=[...(bizRates().items)];it.splice(+d.i,1);bcSave({items:it});},
   empLeft(d){write('employees',d.id,'update',{active:false});toast('Moved off timesheets — past hours kept');},
+  openJobLab(d){ui.tab='projects';ui.project=d.id;ui.labWk=null;ui.scrollToLab=true;window.scrollTo(0,0);render();},
+  labAll(){ui.labAll=!ui.labAll;render();},
+  labWk(d){ui.labWk=d.v;render();},
   bookOpen(){ui.bookOpen=!ui.bookOpen;render();},
   holAll(){ui.holAll=!ui.holAll;render();},
   fold(d){ui.fold=ui.fold||{};ui.fold[d.v]=!ui.fold[d.v];render();},
@@ -2066,7 +2132,7 @@ const actions={
   cancelXqPick(){ui.xqPick=null;},
   linkXeroQuote(d){const total=num(d.v);write('quotes',d.id,'update',{value:total,status:'Quoted',xeroQuote:d.ref||'',xeroQuoteNo:d.no||''});ui.xqPick=null;toast('Linked Xero quote'+(d.no?' '+d.no:'')+' — '+money(total)+', moved to Out on tender');},
   quoteToReminder(d){const q=S.quotes[d.id];if(!q)return;const me=/chris/i.test(DWME.name||'')?'chris':'dan';const text=[q.client,q.job].filter(Boolean).join(' · ')||'Reminder';const when=q.visitDate?q.visitDate+'T'+(q.visitTime||'08:00'):'';write('reminders',uid(),'set',{owner:me,text,when,done:false,created:Date.now()});write('quotes',d.id,'delete');if(when)askNotify();toast('Moved to your reminders'+(when?' — pings '+fmtD(q.visitDate):''));},
-  openProject(d){if(ui.tab==='projects'&&!ui.project)ui.listY=window.scrollY;ui.tab='projects';ui.project=d.id;ui.projectFrom=d.from||'';ui.confirm=null;ui.jobPeek=null;window.scrollTo(0,0);},
+  openProject(d){if(ui.tab==='projects'&&!ui.project)ui.listY=window.scrollY;ui.tab='projects';ui.project=d.id;ui.projectFrom=d.from||'';ui.confirm=null;ui.jobPeek=null;ui.labWk=null;ui.labAll=false;window.scrollTo(0,0);},
   // Tapping a job bar on the schedule pops a quick preview instead of yanking you to the Projects tab.
   jobPeek(d){ui.jobPeek={id:d.id,vi:null};},
   jobPeekClose(){ui.jobPeek=null;},
@@ -2140,6 +2206,8 @@ const actions={
   ics(d){const col=d.vkind==='p'?'projects':'quotes';const r=S[col][d.id];if(!r||!r.visitDate)return;const v=asVisit(d.vkind==='p'?'p':'q',r);const txt=icsForVisit(v);if(!txt)return;const nm='site-visit-'+((v.client||'visit').replace(/[^a-z0-9]+/gi,'-').replace(/^-|-$/g,'').toLowerCase()||'visit')+'.ics';dwDownload(new Blob([txt],{type:'text/calendar;charset=utf-8'}),nm);toast('Opening in Calendar…');}
 };
 const changes={
+  bcItem(d,v){const it=[...(bizRates().items)].map(x=>({...x}));const i=+d.i;if(!it[i])return;it[i][d.k]=d.k==='amount'?num(v):v;bcSave({items:it});},
+  bcSet(d,v){bcSave({[d.k]:num(v)||''});},
   // Assign/change a job's gang from the schedule peek — recolours the bar into that gang's line; peek stays open.
   peekGang(d,v){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{gang:v});const g=gangOf(v);toast(g?'“'+(p.name||'Job')+'” is now '+g.name:'Gang cleared');},
   ts(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].h=H(rows[i]);rows[i].h[+d.d]=Math.max(0,Math.min(24,num(v)));saveSheet(ui.week,d.e,rows);},
@@ -2267,6 +2335,7 @@ function remCheck(){
 setInterval(()=>{try{remCheck();}catch(e){}},30000);
 function addReminder(owner,f){const t=(f.text||'').trim();if(!t)return false;const when=f.when||'';write('reminders',uid(),'set',{owner,text:t,when,done:false,created:Date.now()});if(when)askNotify();ui.focusNext='reminder'+(owner==='dan'?'Dan':'Chris')+'-text';return true;}
 const forms={
+  bcAdd(f){const name=(f.name||'').trim();if(!name)return false;const it=[...(bizRates().items),{id:uid(),name,amount:num(f.amount),per:f.per||'month'}];bcSave({items:it});ui.focusNext='bcAdd-name';return true;},
   dayNote(f){const d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();if(!text){toast('Type a note first');return false;}
     saveDayNotes(d,dayNoteItems(d).concat([{id:uid(),text,created:Date.now()}]));ui.focusNext='dayNote-text';toast('Note added to '+fmtD(d));return true;},
   dnEdit(f){if(!ui.edit||ui.edit.indexOf('dn/')!==0)return true;const id=ui.edit.slice(3),d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();
@@ -4582,6 +4651,7 @@ function render(){
   // slide the grid so today's column is fully in view instead of leaving Fri off the edge.
   {const el=$('sx-sched');if(el&&(!sx.some(x=>x[0]==='sx-sched')||ui._sxWeek!==ui.schedWeek)){ui._sxWeek=ui.schedWeek;
     const th=el.querySelector('thead th.today');el.scrollLeft=th?Math.max(0,th.offsetLeft+th.offsetWidth-el.clientWidth+12):0;}}
+  if(ui.scrollToLab){ui.scrollToLab=false;const el=$('job-labour');if(el){setTimeout(()=>{el.scrollIntoView({block:'start'});window.scrollBy(0,-10);},30);return;}}
   if(ui.focusNext){const el=$(ui.focusNext);ui.focusNext=null;if(el){el.focus({preventScroll:el.id==='sd-close'});if(el.id==='sd-close'){const pn=$('sd-panel');if(pn)pn.scrollIntoView({block:'start',behavior:'smooth'});}ui.skipKeep=null;return;}}
   if(keep){const el=$(keep.id);if(el){if(keep.text&&ui.skipKeep!==keep.id)el.value=keep.value;el.focus({preventScroll:true});if(keep.text&&keep.s!=null){try{el.setSelectionRange(keep.s,keep.e);}catch(e){}}}}
   ui.skipKeep=null;
