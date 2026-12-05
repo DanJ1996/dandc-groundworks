@@ -84,6 +84,49 @@ main{display:flex;flex-direction:column;gap:20px;padding-block:22px 56px}
 .paste-btn{margin-left:0;font:600 .72rem var(--body);letter-spacing:.04em;text-transform:uppercase;background:var(--accent);color:var(--on-accent);border:0;border-radius:999px;padding:4px 12px;cursor:pointer;vertical-align:1px}
 .qe-visit{border-top:1px solid var(--line);padding-top:10px;margin-top:4px}
 .qe-vh{font-weight:600}
+.hdr-search{align-self:center}
+.td-list{list-style:none;margin:0;padding:6px 16px 14px;display:flex;flex-direction:column;gap:12px}
+.td-m{display:flex;flex-direction:column;gap:2px;min-width:0}
+.td-m .link{text-align:left;padding:0}
+.td-note{font-weight:500;white-space:pre-wrap}
+.td-call{font-weight:600;font-size:.88rem;align-self:flex-start;margin-top:2px}
+#bnav{display:none}
+#cbnav{display:none}
+#fab{position:fixed;right:18px;bottom:22px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);font:400 34px/1 Arial;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer}
+#sheet.sheet-on{position:fixed;inset:0;z-index:70}
+.sh-back{position:absolute;inset:0;background:rgba(15,24,34,.45)}
+.sh-box{position:absolute;left:0;right:0;bottom:0;max-height:80vh;overflow:auto;background:var(--surface);border-radius:16px 16px 0 0;padding:14px 16px max(18px,env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.sh-box.sh-tall{top:max(12px,env(safe-area-inset-top));max-height:none;border-radius:16px 16px 0 0}
+@media(min-width:761px){.sh-box{left:50%;right:auto;width:440px;transform:translateX(-50%);bottom:auto;top:80px;border-radius:16px}.sh-box.sh-tall{top:60px;bottom:60px}}
+.sh-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.sh-h h3{margin:0}
+.sh-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sh-item{position:relative;text-align:left;font:600 1rem var(--body);padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.sh-item.on{border-color:var(--accent)}
+.sh-search{width:100%;text-align:left;font:500 .95rem var(--body);padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--muted);cursor:pointer}
+.sh-add{width:100%;display:flex;gap:14px;align-items:center;text-align:left;padding:12px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
+.sh-add:last-child{border-bottom:0}.sh-add b{display:block;font-size:1.02rem}
+.sh-ic{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--sunk);font-size:1.15rem}
+#sq{width:100%;font-size:1.05rem;padding:12px 14px;border-radius:999px;margin-bottom:10px}
+.sq-list{list-style:none;margin:0;padding:0}
+.sq-list button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 4px;font:inherit;color:var(--ink);cursor:pointer;display:block}
+.sq-list b{display:block}.sq-k{float:right;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.enq.flash{animation:enqfl 1.6s ease-out}@keyframes enqfl{0%{background:color-mix(in srgb,var(--warn) 25%,var(--surface))}100%{background:transparent}}
+@media(max-width:760px){
+  .band .tabs{display:none}
+  .hdr-search{display:none}
+  #bnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px max(6px,env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.08)}
+  #bnav button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:6px 2px;font:600 .7rem var(--body);color:var(--muted);cursor:pointer}
+  #bnav button[aria-current="page"]{color:var(--accent)}
+  #bnav .bn-ic{font-size:1.3rem;line-height:1}
+  #bnav .count{position:absolute;top:2px;left:calc(50% + 6px);background:var(--bad);color:#fff;font-size:.62rem;border-radius:999px;padding:0 5px;min-width:16px;text-align:center}
+  #fab{bottom:calc(74px + env(safe-area-inset-bottom))}
+  body.crew-mode .band .tabs{display:none}
+  #cbnav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:55;background:var(--surface);border-top:1px solid var(--line);padding:4px 4px max(6px,env(safe-area-inset-bottom));box-shadow:0 -4px 14px rgba(0,0,0,.08)}
+  #cbnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;padding:6px 2px;font:600 .72rem var(--body);color:var(--muted);cursor:pointer}
+  #cbnav button[aria-current="page"]{color:var(--accent)}
+  #cbnav .bn-ic{font-size:1.3rem;line-height:1}
+  body{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+}
 .enq{list-style:none;padding:14px 16px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px;border-left:4px solid transparent}
 .enq.unpriced{border-left-color:var(--bad)}.enq.quoted{border-left-color:var(--good)}
 .enq-h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
@@ -470,6 +513,7 @@ body.jdrag .jbin.hot{border-style:solid;border-color:#b23b2c;background:color-mi
     <span class="mark">D&amp;C</span>
     <span class="strap">Groundworks &amp; Civils · Site Office</span>
     <span id="who" style="margin-left:auto;color:var(--on-band);font-weight:600;font-size:.9rem"></span>
+    <button type="button" class="btn ghost sm hdr-search" data-act="searchOpen" aria-label="Search" style="margin-left:auto;border-color:var(--band-muted);color:var(--on-band)">🔍 Search</button>
     <span class="sync" id="sync" style="margin-left:14px">Connecting…</span>
     <button type="button" class="btn ghost sm" id="hdr-out" style="display:none;margin-left:12px;border-color:var(--band-muted);color:var(--on-band)">Sign out</button>
   </div>
@@ -509,7 +553,7 @@ const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''));
 const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
-const TABS=[['overview','Overview'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Dayworks'],['quotes','Enquiries'],['projects','Projects'],['invoices','Invoices'],['rates','Rate card'],['team','Team'],['crew','Holidays'],['bin','Bin']];
+const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Dayworks'],['quotes','Enquiries'],['projects','Projects'],['invoices','Invoices'],['rates','Rate card'],['team','Team'],['crew','Holidays'],['bin','Bin']];
 const COLS=['employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
@@ -777,6 +821,8 @@ const evLabel=e=>(e.time?e.time+' · ':'')+(e.title||'Diary')+(e.client?' · '+e
 /* Colour a gang-less diary item by what it is — keyword-matched on its "what" title. */
 const EVCATS=[{re:/emergenc|urgent|burst|leak|flood|call ?out|breakdown|asap/i,c:'--ev-emergency',label:'Emergency'},{re:/meet|site visit|appointment|appt|inspection|survey|handover|catch ?up/i,c:'--ev-meeting',label:'Meeting'},{re:/deliver|drop ?off|collect|pick ?up|material|aggregate|concrete|muck ?away|skip|tip run/i,c:'--ev-delivery',label:'Delivery'},{re:/plant|hire|digger|excavator|machine|dumper|roller|breaker|attachment/i,c:'--ev-plant',label:'Plant / hire'}];
 const evCat=e=>{const t=e.title||'';for(const c of EVCATS)if(c.re.test(t))return c;return {c:'--good',label:'Diary'};};
+// Shared step bar (same look as the enquiry cards). cur = index of the current step; all = everything done.
+const stepBarHTML=(steps,cur,all)=>`<ol class="enq-steps">${steps.map((t,k)=>`<li class="${all||k<cur?'done':k===cur?'cur':''}">${esc(t)}</li>`).join('')}</ol>`;
 const telHref=p=>'tel:'+String(p||'').replace(/[^+0-9]/g,'');
 /* What's on for one day — derived live from approved holidays, booked site visits and
    project start dates, so approving a holiday puts the lad straight into that day. */
@@ -871,7 +917,19 @@ views.overview=()=>{
   const timeoff=dropSec('timeoff',"Who's off",offs.length?offs.length+' booked':'Nobody booked',(offs.length?`<ul class="items">${offs.map(h=>{const nowOff=h.from<=today&&today<=h.to;return `<li class="item"><div>${pill(nowOff?'warn':'info',nowOff?'Off now':'Booked')}</div><div class="item-main"><strong>${esc(h.name||'Crew')}</strong> · ${esc(holSpan(h))} <span class="sub">(${esc(holDur(h))})</span></div></li>`;}).join('')}</ul>`:empty('No booked time off','Approved holiday requests show here and on the schedule automatically.'))+`<div class="panel-b">${goBtn('schedule','Schedule')}</div>`);
   const statsSec=`<section class="panel"><div class="panel-h"><h3>This week in numbers</h3></div><div class="panel-b">${stats}</div></section>`;
   const newEnq=ui.ovEnq?enqAddPanel(today):'';
-  return `<div class="head"><div><h2>This week at a glance</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${statsSec}${setup}${attention}${diary}${timeoff}${projects}`;
+  /* ---- Today: what's actually on today, straight from the schedule ---- */
+  const tLines=[];const TL=(c,main,sub,extra)=>tLines.push(`<li class="sdl td-l" style="--c:var(${c})"><i></i><div class="td-m">${main}${sub?`<span class="sdl-s">${sub}</span>`:''}${extra||''}</div></li>`);
+  list('company_dates').filter(c=>c.from&&c.from<=today&&cdEnd(c)>=today).forEach(c=>{const k=cdKind(c.kind);TL(k[2],`<span class="sdl-t">${esc(c.title||k[1])}</span>`,esc(k[1]));});
+  list('projects').filter(p=>p.status!=='Complete'&&p.startDate).forEach(p=>{const e=(p.endDate&&p.endDate>=p.startDate)?p.endDate:p.startDate;
+    const spans=[[p.startDate,e]].concat((p.visits||[]).map(v=>[v.from,v.to||v.from]));if(!spans.some(([a,b])=>a&&a<=today&&b>=today))return;
+    const g=gangOf(p.gang);TL(g?g.c:'--nogang',`<button type="button" class="link sdl-t" data-act="openProject" data-id="${p.id}">${esc(p.name||'Job')}</button>`,[g?esc(g.name):'No gang yet',p.site?esc(p.site)+mapLink(p.site):''].filter(Boolean).join(' · '));});
+  const tVis=list('quotes').filter(q=>q.visitDate===today).map(q=>asVisit('q',q)).concat(list('projects').filter(p=>p.visitDate===today).map(p=>asVisit('p',p))).sort((a,b)=>String(a.visitTime||'').localeCompare(String(b.visitTime||'')));
+  tVis.forEach(v=>TL('--info',`<span class="sdl-t">${v.visitTime?esc(v.visitTime)+' · ':''}${esc(v.client||'Visit')}</span>`,['Site visit'+(v.visitBy?' · '+esc(v.visitBy):''),v.site?esc(v.site)+mapLink(v.site):'',v.visitDone?'Done':''].filter(Boolean).join(' · '),v.phone?`<a class="td-call" href="${esc(telHref(v.phone))}">📞 ${esc(v.phone)}</a>`:''));
+  list('events').filter(e=>e.from&&e.from<=today&&evEnd(e)>=today).forEach(e=>{const g=gangOf(e.gang);TL(g?g.c:evCat(e).c,`<span class="sdl-t">${esc(evLabel(e))}</span>`,e.site?esc(e.site)+mapLink(e.site):'');});
+  list('holidays').filter(h=>h.status==='approved'&&h.from&&h.to&&h.from<=today&&h.to>=today).forEach(h=>TL('--muted',`<span class="sdl-t">${esc((h.name||'Crew')+' off')}</span>`,h.time&&h.from===h.to?'from '+esc(h.time):''));
+  dayNoteItems(today).forEach(n=>TL('--note',`<span class="sdl-t td-note">${esc(n.text)}</span>`,'Note'));
+  const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="tab" data-tab="schedule">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
+  return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${todaySec}${statsSec}${setup}${attention}${diary}${timeoff}${projects}`;
 };
 
 views.schedule=()=>{
@@ -1407,7 +1465,9 @@ views.projects=()=>{
     const hasInvoice=(xDueBy[q.id]!=null||xPaidBy[q.id]!=null||(invBy[q.id]||0)>0);
     const owed=owedFor(q.id);
     const moneyPill=hasInvoice?(owed>0.5?pill('warn','Awaiting '+money0(owed)):pill('info','Paid')):'';
-    return `<li class="item"><div class="item-main"><button type="button" class="link" id="po-${q.id}" data-act="openProject" data-id="${q.id}">${esc(q.name)}</button><div class="sub">${[q.client,q.site,q.po?'PO '+q.po:''].filter(Boolean).map(esc).join(' · ')}${mapLink(q.site)}</div></div><div>${pill(projPill(q.status),q.status||'Pricing')}${isDW?' '+pill('info','Cost-plus'):''}${moneyPill?' '+moneyPill:''}${q.status==='Ready to start'?`<div class="startrow"><button type="button" data-act="setStartAsk" data-id="${q.id}" style="background:none;border:0;padding:0;cursor:pointer;font:inherit">${q.startDate?pill('good','Starts '+fmtD(q.startDate)):pill('warn','Set start date')}</button></div>`:''}</div><div class="item-amt">${amtMain}</div><div class="item-amt">${amtRight}</div>${acts?`<div class="item-act">${acts}</div>`:''}</li>`;};
+    const jStep=q.status==='Complete'?(owed>0.5?3:4):(q.interim||(q.status==='Live'&&hasInvoice))?3:q.status==='Live'?2:q.status==='Ready to start'?1:0;
+    const jSteps=stepBarHTML(['Priced','Booked','On site','Billed','Paid'],jStep,q.status==='Complete'&&owed<=0.5);
+    return `<li class="item"><div class="item-main"><button type="button" class="link" id="po-${q.id}" data-act="openProject" data-id="${q.id}">${esc(q.name)}</button><div class="sub">${[q.client,q.site,q.po?'PO '+q.po:''].filter(Boolean).map(esc).join(' · ')}${mapLink(q.site)}</div>${jSteps}</div><div>${pill(projPill(q.status),q.status||'Pricing')}${isDW?' '+pill('info','Cost-plus'):''}${moneyPill?' '+moneyPill:''}${q.status==='Ready to start'?`<div class="startrow"><button type="button" data-act="setStartAsk" data-id="${q.id}" style="background:none;border:0;padding:0;cursor:pointer;font:inherit">${q.startDate?pill('good','Starts '+fmtD(q.startDate)):pill('warn','Set start date')}</button></div>`:''}</div><div class="item-amt">${amtMain}</div><div class="item-amt">${amtRight}</div>${acts?`<div class="item-act">${acts}</div>`:''}</li>`;};
   // Current jobs split into their own collapsible dropdowns by stage, so the live jobs are
   // clearly apart from ones still being priced (a "Pricing" job is still a tender, not on site).
   const liveP=active.filter(p=>p.status==='Live');
@@ -1605,7 +1665,7 @@ views.invoices=()=>{
     const act=i.st==='paid'?`<button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="">Not paid</button>`
       :i.sent?`<button type="button" class="btn sm" id="ip-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="today">Mark paid</button><button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="">Not sent</button>`
       :`<button type="button" class="btn sm" id="is-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="today">Mark sent</button>`;
-    return `<li class="item"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div></div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div></li>`;
+    return `<li class="item"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div>${stepBarHTML(['To send','Sent','Paid'],i.st==='paid'?2:(i.st==='awaiting'||i.st==='overdue')?1:0,i.st==='paid')}</div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div></li>`;
   };
   const sec=(title,rows,emptyT,emptyD)=>`<section class="panel"><div class="panel-h"><h3>${title}</h3><span class="sub">${rows.length?money(rows.reduce((t,i)=>t+num(i.net),0))+' net':''}</span></div>${rows.length?`<ul class="items">${rows.map(row).join('')}</ul>`:empty(emptyT,emptyD)}</section>`;
   const headHtml=`<div class="head"><div><h2>Invoices</h2><p class="sub">What needs sending, what has been sent, and what has been paid.</p></div></div>`;
@@ -1736,7 +1796,7 @@ const actions={
     if(!String(dr.received||'').trim())dr.received=x.received||todayISO();
     toast('Filled from the email \u2014 check it over and tap Add enquiry.');
   },
-  tab(d){ui.tab=d.tab;ui.edit=null;ui.confirm=null;ui.projectFrom='';if(d.tab==='projects')ui.project=null;try{localStorage.setItem('dc-tab',d.tab);}catch(e){}try{history.replaceState(null,'','#'+d.tab);}catch(e){}window.scrollTo(0,0);},
+  tab(d){ui.sheet=null;ui.tab=d.tab;ui.edit=null;ui.confirm=null;ui.projectFrom='';if(d.tab==='projects')ui.project=null;try{localStorage.setItem('dc-tab',d.tab);}catch(e){}try{history.replaceState(null,'','#'+d.tab);}catch(e){}window.scrollTo(0,0);},
   week(d){ui.week=+d.d?addDays(ui.week,+d.d):mondayOf(todayISO());},
   schedWeek(d){ui.schedWeek=+d.d?addDays(ui.schedWeek,+d.d):mondayOf(todayISO());ui.schedDay=null;delete ui.drafts.event;},
   schedDay(d){ui.addGang=null;ui.schedDay=(d.day&&d.day!==ui.schedDay)?d.day:null;if(ui.schedDay)ui.focusNext='sd-close';},
@@ -1871,6 +1931,20 @@ const actions={
       let n=m[0].replace(/[^\d+]/g,'');if(n.startsWith('+44'))n='0'+n.slice(3);else if(n.startsWith('0044'))n='0'+n.slice(4);
       if(/^07\d{9}$/.test(n))n=n.slice(0,5)+' '+n.slice(5);else if(/^0\d{10}$/.test(n))n=n.slice(0,5)+' '+n.slice(5);
       const box=document.getElementById(d.target)||el;box.value=n;box.dispatchEvent(new Event('input',{bubbles:true}));toast('Number pasted');}).catch(()=>{const box=document.getElementById(d.target)||el;box.focus();toast(how);});},
+  sheet(d){ui.sheet=(d.v&&ui.sheet!==d.v)?d.v:null;},
+  searchOpen(){ui.sheet='search';},
+  searchGo(d){ui.sheet=null;const k=d.k,id=d.id;
+    if(k==='p'){actions.openProject({id});return;}
+    if(k==='q'){ui.tab='quotes';ui.quoteFilter='all';ui.flashEnq=id;try{history.replaceState(null,'','#quotes');}catch(e){}return;}
+    if(k==='i'){ui.tab='invoices';ui.xfind=id;try{history.replaceState(null,'','#invoices');}catch(e){}window.scrollTo(0,0);return;}
+    if(k==='e'){const e=S.events[id];if(!e)return;ui.tab='schedule';ui.schedWeek=mondayOf(e.from);ui.schedDay=e.from;ui.focusNext='sd-close';return;}},
+  plusDo(d){ui.sheet=null;const v=d.v,go=(t,f)=>{ui.tab=t;ui.edit=null;ui.focusNext=f||null;try{history.replaceState(null,'','#'+t);}catch(e){}window.scrollTo(0,0);};
+    if(v==='enq'){actions.goNewEnq();return;}
+    if(v==='visit'){ui.ovOpen.diary=true;go('overview','bookVisit-ref');return;}
+    if(v==='note'){const t=todayISO();ui.schedWeek=mondayOf(t);ui.schedDay=t;go('schedule','dayNote-text');return;}
+    if(v==='rem'){go('reminders',/chris/i.test(DWME.name||'')?'reminderChris-text':'reminderDan-text');return;}
+    if(v==='off'){go('crew','timeoff-from');return;}
+    if(v==='inv'){go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
   finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
   qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent');},
@@ -4336,6 +4410,51 @@ function openSigned(getUrl){
     if(w&&!w.closed)w.location.href=u;else location.href=u;})
   .catch(()=>{if(w)try{w.close();}catch(e){}toast('Could not open document — check your connection');});
 }
+/* ---------- phone chrome: bottom bar · "+" · More · Search ----------
+   On a phone the 12 tabs become a fixed bottom bar (Today · Schedule · Enquiries · Jobs · More);
+   "+" adds anything from anywhere; Search finds any client, job, address, PO or invoice. */
+const BNAV=[['overview','Today','☀︎'],['schedule','Schedule','▦'],['quotes','Enquiries','✉︎'],['projects','Jobs','⚒︎']];
+function chromeEl(id,tag){let el=document.getElementById(id);if(!el){el=document.createElement(tag||'div');el.id=id;document.body.appendChild(el);}return el;}
+function renderChrome(badge){
+  if(document.body.classList.contains('crew-mode'))return;
+  const inMore=!BNAV.some(b=>b[0]===ui.tab);
+  const moreN=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).reduce((n,t)=>n+(+badge[t[0]]||0),0);
+  chromeEl('bnav','nav').innerHTML=BNAV.map(([k,l,ic])=>`<button type="button" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}"><span class="bn-ic">${ic}</span><span>${l}</span>${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('')+
+    `<button type="button" data-act="sheet" data-v="more" aria-current="${inMore||ui.sheet==='more'?'page':'false'}"><span class="bn-ic">☰</span><span>More</span>${moreN?`<span class="count">${moreN}</span>`:''}</button>`;
+  chromeEl('fab','button').outerHTML;
+  const fab=document.getElementById('fab');fab.type='button';fab.dataset.act='sheet';fab.dataset.v='plus';fab.setAttribute('aria-label','Add something');fab.textContent=ui.sheet==='plus'?'×':'+';
+  const sh=chromeEl('sheet');
+  if(sh.dataset.kind===(ui.sheet||'')){if(ui.sheet==='search')searchResults();return;}
+  sh.dataset.kind=ui.sheet||'';
+  if(!ui.sheet){sh.innerHTML='';sh.className='';return;}
+  sh.className='sheet-on';
+  const head=t=>`<div class="sh-h"><h3>${t}</h3><button type="button" class="btn sm ghost" data-act="sheet" data-v="">Close</button></div>`;
+  if(ui.sheet==='more'){
+    const rest=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0]));
+    sh.innerHTML=`<div class="sh-back" data-act="sheet" data-v=""></div><div class="sh-box">${head('More')}<button type="button" class="sh-search" data-act="searchOpen">🔍 Search clients, jobs, addresses, POs, invoices…</button><div class="sh-grid">${rest.map(([k,l])=>`<button type="button" class="sh-item${ui.tab===k?' on':''}" data-act="tab" data-tab="${k}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('')}</div></div>`;
+  }else if(ui.sheet==='plus'){
+    const it=(v,ic,l,sub)=>`<button type="button" class="sh-add" data-act="plusDo" data-v="${v}"><span class="sh-ic">${ic}</span><span><b>${l}</b><span class="sub">${sub}</span></span></button>`;
+    sh.innerHTML=`<div class="sh-back" data-act="sheet" data-v=""></div><div class="sh-box">${head('Add')}${it('enq','✉︎','New enquiry','Someone’s called or emailed')}${it('visit','📅','Site visit','For an enquiry or a job you’re going back to')}${it('note','📝','Note for today','On the schedule')}${it('rem','⏰','Reminder','Pops up on your phone')}${it('off','🏖','Time off','Holiday or appointment')}${it('inv','£','Invoice to send','')}</div>`;
+  }else if(ui.sheet==='search'){
+    sh.innerHTML=`<div class="sh-back" data-act="sheet" data-v=""></div><div class="sh-box sh-tall">${head('Search')}<input id="sq" type="search" autocomplete="off" placeholder="Client, job, address, PO, invoice no…" value="${esc(ui.sq||'')}"><div id="sq-res"></div></div>`;
+    searchResults();setTimeout(()=>{const i=document.getElementById('sq');if(i)i.focus();},30);
+  }
+}
+function searchResults(){
+  const box=document.getElementById('sq-res');if(!box)return;
+  const words=String(ui.sq||'').toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length){box.innerHTML='<p class="sub">Type a name, address, PO or invoice number.</p>';return;}
+  const hit=t=>{t=t.toLowerCase();return words.every(w=>t.includes(w));};
+  const R=[];
+  list('quotes').forEach(q=>{if(hit([q.client,q.job,q.site,q.phone,q.email,q.notes].join(' ')))R.push(['q',q.id,'Enquiry',q.client||'—',[q.job,q.site].filter(Boolean).join(' · ')]);});
+  list('projects').forEach(p=>{if(hit([p.name,p.client,p.site,p.po].join(' ')))R.push(['p',p.id,'Job',p.name||'—',[p.client,p.site,p.po?'PO '+p.po:''].filter(Boolean).join(' · ')]);});
+  list('invoices').forEach(i=>{if(hit([i.number,i.client,i.desc].join(' ')))R.push(['i',i.number||i.client||'',`Invoice`,i.number||'No number',[i.client,money(num(i.net))].filter(Boolean).join(' · ')]);});
+  (XERO.rows||[]).forEach(x=>{if(hit([x.number,x.contact,x.ref].join(' ')))R.push(['i',x.number||x.ref||'','Xero invoice',x.number||x.ref||'—',[x.contact,money(num(x.total))].filter(Boolean).join(' · ')]);});
+  list('events').forEach(e=>{if(hit([e.title,e.client,e.site].join(' ')))R.push(['e',e.id,'Diary',e.title||'—',[e.client,e.from?fmtD(e.from):''].filter(Boolean).join(' · ')]);});
+  box.innerHTML=R.length?`<ul class="sq-list">${R.slice(0,40).map(r=>`<li><button type="button" data-act="searchGo" data-k="${r[0]}" data-id="${esc(r[1])}"><span class="sq-k">${esc(r[2])}</span><b>${esc(r[3])}</b><span class="sub">${esc(r[4])}</span></button></li>`).join('')}</ul>`:'<p class="sub">Nothing found.</p>';
+}
+document.addEventListener('input',e=>{if(e.target&&e.target.id==='sq'){ui.sq=e.target.value;searchResults();}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&ui.sheet){ui.sheet=null;schedule();}});
 function syncClientList(){let dl=document.getElementById('dl-clients');if(!dl){dl=document.createElement('datalist');dl.id='dl-clients';document.body.appendChild(dl);}
   const names=Object.keys(knownClients()).sort((a,b)=>a.localeCompare(b));const sig=names.join('|');if(dl.dataset.sig===sig)return;dl.dataset.sig=sig;dl.innerHTML=names.map(n=>`<option value="${esc(n)}"></option>`).join('');}
 function render(){
@@ -4346,6 +4465,7 @@ function render(){
   if(keep&&keep.text){try{keep.s=ae.selectionStart;keep.e=ae.selectionEnd;}catch(e){}}
   const sx=[...view.querySelectorAll('.scroll-x[id]')].map(el=>[el.id,el.scrollLeft]);
   const nq=list('quotes').filter(needsPrice).length, ni=list('invoices').filter(i=>!i.sent&&!i.paid).length, np=list('projects').filter(p=>p.status!=='Complete').length, nh=list('holidays').filter(h=>h.status==='pending').length, nb=binnedJobs().length, badge={quotes:nq,invoices:ni,projects:np,crew:nh,bin:nb};
+  renderChrome(badge);
   tabsEl.innerHTML=TABS.map(([k,l])=>`<button type="button" id="tab-${k}" class="tab" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('');
   $('sync').textContent=mode==='live'?'Shared · saves automatically':mode==='local'?'Not saving in this view':'Connecting…';
   const banner=mode==='local'?`<div class="note bad"><strong>Not connected.</strong> This page can't reach the shared data right now. Check your connection and reload.</div>`:'';
@@ -4359,6 +4479,7 @@ function render(){
   if(keep){const el=$(keep.id);if(el){if(keep.text&&ui.skipKeep!==keep.id)el.value=keep.value;el.focus({preventScroll:true});if(keep.text&&keep.s!=null){try{el.setSelectionRange(keep.s,keep.e);}catch(e){}}}}
   ui.skipKeep=null;
   hydrateThumbs();
+  if(ui.flashEnq){const id=ui.flashEnq;ui.flashEnq=null;setTimeout(()=>{const el=document.querySelector('[data-dropenq="'+CSS.escape(id)+'"]');if(el){const dd=el.closest('.dropdown');if(dd&&!dd.classList.contains('open')){const h=dd.querySelector('.dropdown-h');if(h)h.click();}setTimeout(()=>{const e2=document.querySelector('[data-dropenq="'+CSS.escape(id)+'"]');if(e2){e2.scrollIntoView({block:'center'});e2.classList.add('flash');}},120);}},60);}
 }
 
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.stat[data-act]')){e.preventDefault();e.target.click();}});
@@ -4727,6 +4848,7 @@ render();
   function crewApp(profile,uid,opts){
     opts=opts||{};const lead=!!opts.lead;
     hideGate();setWho(profile);
+    document.body.classList.add('crew-mode');['bnav','fab','sheet'].forEach(i=>{const e=document.getElementById(i);if(e)e.remove();});
     {const sy=$('sync');if(sy)sy.style.display='none';}   /* the director's save-status label never applies here — it sat on "Connecting…" */
     if(lead){const w=$('who');if(w)w.textContent=(w.textContent||'')+' · Lead';}
     const CTABS=(lead?[['reminders','Reminders']]:[]).concat([['jobs','Jobs'],['holiday','Holiday'],['hours','My hours'],['dates','Dates']]);
@@ -4863,7 +4985,10 @@ render();
     function setLeadRem(id,done){const r=cS.reminders.find(x=>x.id===id);if(!r)return;sb.from('office_docs').upsert({collection:'lead_reminders',doc_id:id,data:{uid,text:r.text,done:done,created:r.created||Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(()=>loadReminders().then(render));}
     function delLeadRem(id){sb.from('office_docs').delete().eq('collection','lead_reminders').eq('doc_id',id).then(()=>loadReminders().then(render));}
     function render(){viewEl.innerHTML=nextDateStrip()+(cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());}
-    function renderTabs(){tabsEl.innerHTML=CTABS.map(([k,l])=>`<button type="button" class="tab" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}">${l}</button>`).join('');}
+    const CICON={jobs:'⚒︎',holiday:'🏖',hours:'⏱',dates:'📅',reminders:'⏰'};
+    function renderTabs(){tabsEl.innerHTML=CTABS.map(([k,l])=>`<button type="button" class="tab" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}">${l}</button>`).join('');
+      let bn=document.getElementById('cbnav');if(!bn){bn=document.createElement('nav');bn.id='cbnav';document.body.appendChild(bn);bn.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.tab=b.getAttribute('data-ctab');renderTabs();render();window.scrollTo(0,0);});}
+      bn.innerHTML=CTABS.map(([k,l])=>`<button type="button" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}"><span class="bn-ic">${CICON[k]||'•'}</span><span>${l}</span></button>`).join('');}
 
     tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.tab=b.getAttribute('data-ctab');renderTabs();render();});
     viewEl.addEventListener('click',e=>{
