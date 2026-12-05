@@ -584,7 +584,7 @@ const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''));
 const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
-const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Dayworks'],['quotes','Enquiries'],['projects','Projects'],['invoices','Invoices'],['rates','Rate card'],['team','Team'],['crew','Holidays'],['bin','Bin']];
+const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['rates','Rate card'],['team','Team'],['crew','Holidays'],['bin','Bin']];
 const COLS=['employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
@@ -903,6 +903,7 @@ const area=(form,name,label,val)=>`<label class="f full"><span>${label}</span><t
 const del=(key,label)=>ui.confirm===key
   ?`<span class="confirm"><button type="button" class="btn sm danger" id="cf-${key}" data-act="del" data-key="${key}">Confirm</button><button type="button" class="btn sm ghost" data-act="cancel">Keep</button></span>`
   :`<button type="button" class="btn sm ghost${label==='×'?' x':''}" id="ask-${key}" data-act="ask" data-key="${key}" aria-label="Delete">${label||'Delete'}</button>`;
+const fold=(key,label,html,open)=>(open||(ui.fold&&ui.fold[key]))?html.replace('</h3>','</h3>'+(open?'':`<button type="button" class="btn sm ghost" data-act="fold" data-v="${key}">Close</button>`)):`<div style="margin:0 0 14px"><button type="button" class="btn" data-act="fold" data-v="${key}">${label}</button></div>`;
 const empty=(title,text,btn)=>`<div class="empty"><strong>${title}</strong>${text}${btn?`<div style="margin-top:10px">${btn}</div>`:''}</div>`;
 const goBtn=(tab,label)=>`<button type="button" class="btn sm" data-act="tab" data-tab="${tab}">${label}</button>`;
 /* Collapsible overview panel — the header line stays readable when it's shut. */
@@ -1438,7 +1439,7 @@ views.quotes=()=>{
   const newSec=dropSec('qNew',`New — to price${newQ.length?` <span class="sub" style="font-weight:600">${newQ.length}</span>`:''}`,'',`<div class="panel-b" style="padding-bottom:4px"><div class="item-act">${filterBtns}</div></div>${newBody}`);
   const decidedSec=doneQ.length?`<section class="panel"><div class="panel-h"><h3>Decided <span class="sub" style="font-weight:600">${doneQ.length}</span></h3></div><ul class="items">${doneQ.map(row).join('')}</ul></section>`:'';
   const listing=newSec+tenderSec+decidedSec;
-  return `<div class="head"><div><h2>Enquiries &amp; quotes</h2><p class="sub">From first call to site visit, price, and decision.</p></div><button type="button" class="btn" data-act="goNewEnq">+ New enquiry</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>${stats}${add}${listing}`;
+  return `<div class="head"><div><h2>Enquiries</h2><p class="sub">From first call to site visit, price, and decision.</p></div><button type="button" class="btn" data-act="goNewEnq">+ New enquiry</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>${stats}${add}${listing}`;
 };
 
 // ---- Cost-plus / day-works running totals -----------------------------------
@@ -1510,7 +1511,7 @@ views.projects=()=>{
   const interim=all.filter(p=>p.status!=='Complete'&&p.interim).sort(byName);
   const active=all.filter(p=>p.status!=='Complete'&&!p.interim);
   const projTotal=active.reduce((s,p)=>s+(num(p.tender)||projTotals(p).total),0);
-  const add=`<section class="panel"><div class="panel-h"><h3>New project</h3></div><form class="panel-b form" data-form="project">${fld('project','name','Project',"",{attrs:'required',cls:'wide'})}${fld('project','client','Client','',{attrs:'list="dl-clients" autocomplete="off"'})}${fld('project','site','Site','',{attrs:'data-addr autocomplete="off"'})}${fld('project','po','PO number','',{attrs:'placeholder="if the client raised one"'})}${sel('project','status','Stage','Pricing',PSTATUS.map(s=>[s,s]))}<div class="go"><button class="btn">Add and open</button></div></form></section>`;
+  const add=`<section class="panel"><div class="panel-h"><h3>New job</h3></div><form class="panel-b form" data-form="project">${fld('project','name','Project',"",{attrs:'required',cls:'wide'})}${fld('project','client','Client','',{attrs:'list="dl-clients" autocomplete="off"'})}${fld('project','site','Site','',{attrs:'data-addr autocomplete="off"'})}${fld('project','po','PO number','',{attrs:'placeholder="if the client raised one"'})}${sel('project','status','Stage','Pricing',PSTATUS.map(s=>[s,s]))}<div class="go"><button class="btn">Add and open</button></div></form></section>`;
   const projRow=(q,sec)=>{const h=hb[q.id]||{h:0,cost:0};
     let acts='';
     if(sec==='done')acts=`<button type="button" class="btn sm ghost" data-act="projReopen" data-id="${q.id}">Reopen</button>`;
@@ -1551,7 +1552,7 @@ views.projects=()=>{
   const priceSec=projSec('projPrice','Pricing &amp; tenders',priceP);
   const interimSec=interim.length?dropSec('interimProjects','Interim — part invoiced','<span class="sub">'+interim.length+' on the go</span>',`<ul class="items">${interim.map(q=>projRow(q,'interim')).join('')}</ul>`):'';
   const doneSec=done.length?dropSec('doneProjects','Completed','<span class="sub">'+done.length+' finished</span>',`<ul class="items">${done.map(q=>projRow(q,'done')).join('')}</ul>`):'';
-  return `<div class="head"><div><h2>Projects</h2><p class="sub">Open a project to price it off the rate card and attach its documents.</p></div></div>${add}${active.length?liveSec+readySec+priceSec:`<section class="panel"><div class="panel-h"><h3>Current projects</h3></div>${empty('No active projects','Add one above, or use Price it on a quote request.')}</section>`}${projTotal>0?`<section class="panel"><div class="listfoot"><span>Total — all current jobs</span><strong>${money(projTotal)} <span class="sub">${money(projTotal*1.2)} inc VAT</span></strong></div></section>`:''}${interimSec}${doneSec}`;
+  return `<div class="head"><div><h2>Jobs</h2><p class="sub">Open a job to price it off the rate card and attach its documents.</p></div></div>${fold('newJob','+ New job',add,!list('projects').length)}${active.length?liveSec+readySec+priceSec:`<section class="panel"><div class="panel-h"><h3>Current projects</h3></div>${empty('No active projects','Add one above, or use Price it on a quote request.')}</section>`}${projTotal>0?`<section class="panel"><div class="listfoot"><span>Total — all current jobs</span><strong>${money(projTotal)} <span class="sub">${money(projTotal*1.2)} inc VAT</span></strong></div></section>`:''}${interimSec}${doneSec}`;
 };
 
 function vProject(p){
@@ -1759,7 +1760,7 @@ views.invoices=()=>{
       return `${headHtml}${stats}${focusSec}`;
     }
   }
-  return `${headHtml}${stats}${xero}${add}${sec('To send',toSend,'Nothing waiting to go out','Add an invoice above with the date it should be sent.')}${sec('Sent, awaiting payment',awaiting,'Nothing awaiting payment','Invoices move here when you mark them sent.')}${paid.length?sec('Paid',paid.slice(0,25),'',''):''}`;
+  return `${headHtml}${stats}${fold('newInv','+ Add an invoice',add,!list('invoices').length)}${sec('To send',toSend,'Nothing waiting to go out','Tap + Add an invoice with the date it should be sent.')}${sec('Sent, awaiting payment',awaiting,'Nothing awaiting payment','Invoices move here when you mark them sent.')}${xero}${paid.length?sec('Paid',paid.slice(0,25),'',''):''}`;
 };
 
 const UNITS=['hr','day','week','m','m²','m³','t','nr','item','load','sum'];
@@ -1786,7 +1787,7 @@ views.team=()=>{
   const add=`<section class="panel"><div class="panel-h"><h3>Add an employee</h3></div><form class="panel-b form" data-form="employee">${pick}${fld('employee','name','Name','',{attrs:'required autocomplete="off"',cls:'wide'})}${fld('employee','role','Role','',{attrs:'list="dl-role" autocomplete="off"'})}<datalist id="dl-role">${ROLES.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>${fld('employee','rate','Hourly rate £','',{attrs:'inputmode="decimal"'})}<div class="go"><button class="btn">Add</button></div></form></section>`;
   const inp=(e,k,cls,extra='')=>`<input id="em-${e.id}-${k}" class="${cls}" value="${esc(nf(e[k]))}" data-chg="emp" data-id="${e.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
   const table=`<section class="panel"><div class="panel-h"><h3>Team <span class="sub">${all.filter(e=>e.active!==false).length} on timesheets</span></h3></div>${all.length?`<div class="scroll-x" id="sx-tm"><table class="grid tm"><thead><tr><th>Name</th><th>Role</th><th class="n">Rate £/hr</th><th>On timesheets</th><th></th></tr></thead><tbody>${all.map(e=>`<tr${e.active===false?' class="inactive"':''}><td>${inp(e,'name','')}</td><td>${inp(e,'role','')}</td><td class="n">${inp(e,'rate','rt','inputmode="decimal"')}</td><td><input type="checkbox" id="em-${e.id}-active" style="width:auto" data-chg="empActive" data-id="${e.id}"${e.active!==false?' checked':''} aria-label="On timesheets"></td><td class="n">${hist.has(e.id)?(e.active!==false?`<button type="button" class="btn sm ghost" data-act="empLeft" data-id="${e.id}" title="Keeps their past hours">Left</button>`:'<span class="sub">Past hours kept</span>'):del('employees/'+e.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('No employees yet','Add each person with their hourly rate. Timesheets use the rate to cost labour per job.')}</section>`;
-  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${add}${table}`;
+  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${fold('newEmp','+ Add an employee',add,!all.length)}${table}`;
 };
 
 views.reminders=()=>{
@@ -1861,6 +1862,7 @@ const actions={
   empLeft(d){write('employees',d.id,'update',{active:false});toast('Moved off timesheets — past hours kept');},
   bookOpen(){ui.bookOpen=!ui.bookOpen;render();},
   holAll(){ui.holAll=!ui.holAll;render();},
+  fold(d){ui.fold=ui.fold||{};ui.fold[d.v]=!ui.fold[d.v];render();},
   remAll(d){ui.remAll=ui.remAll||{};ui.remAll[d.v]=!ui.remAll[d.v];render();},
   // Paste an email into the box on Log-an-enquiry → read who it's from, what they
   // need and any tender-return date, and pre-fill the form below for Dan to check.
@@ -2025,8 +2027,8 @@ const actions={
     if(v==='visit'){ui.ovOpen.diary=true;go('overview','bookVisit-ref');return;}
     if(v==='note'){const t=todayISO();ui.schedWeek=mondayOf(t);ui.schedDay=t;go('schedule','dayNote-text');return;}
     if(v==='rem'){go('reminders',/chris/i.test(DWME.name||'')?'reminderChris-text':'reminderDan-text');return;}
-    if(v==='off'){go('crew','timeoff-from');return;}
-    if(v==='inv'){go('invoices','invoice-number');return;}},
+    if(v==='off'){ui.bookOpen=true;go('crew','timeoff-from');return;}
+    if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
   finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,visitDate:q.visitDate||todayISO(),status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
   qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent');},
