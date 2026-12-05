@@ -2949,8 +2949,8 @@ async function importBizCosts(file){
       if(!e){const c=emps.filter(x=>(x.name||'').trim().toLowerCase().split(' ')[0]===first);if(c.length===1)e=c[0];}
       if(e){if(Math.abs(num(e.rate)-rate)>0.001)diffs.push({id:e.id,name:e.name,app:num(e.rate),sheet:rate});}
       else diffs.push({id:null,name:nm,role:String(r.B||''),sheet:rate});});
-    bcSave(patch);ui.rateDiffs=diffs;
-    toast('Loaded '+items.length+' costs'+(diffs.length?' — check the labour rates':''));render();
+    bcSave(patch);ui.rateDiffs=null;void diffs;
+    toast('Loaded '+items.length+' costs — labour rates stay as they are on Team');render();
   }catch(err){toast('Could not read that spreadsheet: '+(err&&err.message||err));}
 }
 function extractSheetAmounts(xml){
