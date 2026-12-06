@@ -387,6 +387,8 @@ button.link:hover{text-decoration-color:var(--ink)}
 .vgroup-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:10px 16px 2px;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .vgroup-h span:last-child{color:var(--ink)}
 select.vapp{max-width:140px}
+a.vdoc{font-weight:600;white-space:nowrap}
+.vdoc-add{white-space:nowrap}
 table.grid{border-collapse:collapse;width:100%}
 .grid th,.grid td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
 .grid thead th{font-size:.74rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600;white-space:nowrap}
@@ -1715,8 +1717,15 @@ function vProject(p){
   const vAppOpts=sel=>`<option value=""${!sel?' selected':''}>Unassigned</option>${vApps.map(a=>`<option value="${a.id}"${a.id===sel?' selected':''}>App ${a.n}${a.void?' (void)':''}</option>`).join('')}`;
   const vln=(l,k,cls,extra='')=>`<input id="vln-${l.id}-${k}" class="${cls}" value="${esc(nf(l[k]))}" data-chg="vline" data-id="${p.id}" data-l="${l.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
   const vAppSel=l=>`<select id="vln-${l.id}-app" class="vapp" data-chg="vline" data-id="${p.id}" data-l="${l.id}" data-k="app" aria-label="application">${vAppOpts(l.app||'')}</select>`;
-  const vRow=l=>`<tr><td>${vln(l,'desc','')}</td><td>${vln(l,'unit','u')}</td><td class="n">${vln(l,'qty','q','inputmode="decimal"')}</td><td class="n">${vln(l,'rate','rt','inputmode="decimal"')}</td><td class="n">${money(vTot(l))}</td><td class="n">${vln(l,'claimed','q','inputmode="decimal"')}</td><td class="n">${money(vClaim(l))}</td><td>${vAppSel(l)}</td><td class="n">${del('vline/'+p.id+'/'+l.id,'×')}</td></tr>`;
-  const vHead=`<thead><tr><th>Variation</th><th>Unit</th><th class="n">Qty</th><th class="n">Rate £</th><th class="n">Total</th><th class="n">Claimed %</th><th class="n">Claim £</th><th>Application</th><th></th></tr></thead>`;
+  // Backup PDF (or photo) per variation — e.g. the extra-over account / measurement statement.
+  // One per line: attaching again replaces it. Opens via the blob link; the office can remove it.
+  const vFile=l=>{
+    if(l.doc)return `<a href="/_blob/${esc(l.doc.id)}" target="_blank" rel="noopener" class="vdoc" title="${esc(l.doc.name)}">PDF</a>${assets?' '+del('vdoc/'+p.id+'/'+l.id,'×'):''}`;
+    if(!assets)return '<span class="sub">—</span>';
+    return ui.varDocBusy===l.id?'<span class="sub">Attaching…</span>':`<label class="btn sm filebtn vdoc-add">Attach<input type="file" accept="application/pdf,image/png,image/jpeg" data-chg="varDoc" data-id="${p.id}" data-l="${l.id}" hidden></label>`;
+  };
+  const vRow=l=>`<tr><td>${vln(l,'desc','')}</td><td>${vln(l,'unit','u')}</td><td class="n">${vln(l,'qty','q','inputmode="decimal"')}</td><td class="n">${vln(l,'rate','rt','inputmode="decimal"')}</td><td class="n">${money(vTot(l))}</td><td class="n">${vln(l,'claimed','q','inputmode="decimal"')}</td><td class="n">${money(vClaim(l))}</td><td>${vAppSel(l)}</td><td>${vFile(l)}</td><td class="n">${del('vline/'+p.id+'/'+l.id,'×')}</td></tr>`;
+  const vHead=`<thead><tr><th>Variation</th><th>Unit</th><th class="n">Qty</th><th class="n">Rate £</th><th class="n">Total</th><th class="n">Claimed %</th><th class="n">Claim £</th><th>Application</th><th>Backup</th><th></th></tr></thead>`;
   // Group the lines under the application each belongs to (in number order), then an
   // "Unassigned" group for any not yet placed in an application. Each group shows its own total.
   const vGroupsArr=vApps.map(a=>({label:'Application '+a.n+(a.void?' (void)':''),lines:vlines.filter(l=>l.app===a.id)}))
@@ -2105,14 +2114,15 @@ const actions={
   del(d){
     const [kind,a,b]=d.key.split('/');ui.confirm=null;
     if(kind==='line'){const p=S.projects[a];if(p)write('projects',a,'update',{lines:(p.lines||[]).filter(l=>l.id!==b)});return;}
-    if(kind==='vline'){const p=S.projects[a];if(p)write('projects',a,'update',{variations:(p.variations||[]).filter(l=>l.id!==b)});return;}
+    if(kind==='vline'){const p=S.projects[a];if(p){const l=(p.variations||[]).find(x=>x.id===b);if(l&&l.doc&&l.doc.id&&assets)assets.delete(l.doc.id).catch(()=>{});write('projects',a,'update',{variations:(p.variations||[]).filter(x=>x.id!==b)});}return;}
+    if(kind==='vdoc'){const p=S.projects[a];if(p){const l=(p.variations||[]).find(x=>x.id===b);if(l&&l.doc&&l.doc.id&&assets)assets.delete(l.doc.id).catch(()=>{});write('projects',a,'update',{variations:(p.variations||[]).map(x=>x.id===b?{...x,doc:null}:x)});}toast('PDF removed');return;}
     if(kind==='doc'){removeDoc('projects',a,b);return;}
     if(kind==='qdoc'){removeDoc('quotes',a,b);return;}
     if(kind==='qphoto'){const q=S.quotes[a];if(!q)return;const shared=list('projects').some(p=>(p.docs||[]).some(x=>x.id===b));write('quotes',a,'update',{photos:(q.photos||[]).filter(x=>x.id!==b)});if(assets&&!shared)assets.delete(b).catch(()=>{});toast('Photo removed');return;}
     if(kind==='app'){const p=S.projects[a];if(p)write('projects',a,'update',{apps:(p.apps||[]).filter(x=>x.id!==b)});return;}
     if(kind==='projects'){
       const p=S.projects[a];
-      if(p&&assets)(p.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));
+      if(p&&assets){(p.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));(p.variations||[]).forEach(l=>{if(l&&l.doc&&l.doc.id)assets.delete(l.doc.id).catch(()=>{});});}
       list('quotes').filter(q=>q.projectId===a).forEach(q=>write('quotes',q.id,'update',{projectId:''}));
       ui.project=null;
     }
@@ -2245,7 +2255,7 @@ const actions={
   binJob(d){const nm=(S.projects[d.id]||{}).name||'Job';write('projects',d.id,'update',{binned:Date.now()});if(ui.project===d.id){ui.project=null;ui.projectFrom='';}toastAction('“'+nm+'” moved to the Bin.','Undo',()=>{write('projects',d.id,'update',{binned:0});schedule();});},
   restoreJob(d){write('projects',d.id,'update',{binned:0});toast('Restored from the Bin');},
   emptyBinAsk(){ui.confirm='bin-empty';ui.focusNext='cf-bin-empty';},
-  emptyBin(){binnedJobs().forEach(p=>{if(assets)(p.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));list('quotes').filter(q=>q.projectId===p.id).forEach(q=>write('quotes',q.id,'update',{projectId:''}));write('projects',p.id,'delete');});ui.confirm=null;toast('Bin emptied');},
+  emptyBin(){binnedJobs().forEach(p=>{if(assets){(p.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));(p.variations||[]).forEach(l=>{if(l&&l.doc&&l.doc.id)assets.delete(l.doc.id).catch(()=>{});});}list('quotes').filter(q=>q.projectId===p.id).forEach(q=>write('quotes',q.id,'update',{projectId:''}));write('projects',p.id,'delete');});ui.confirm=null;toast('Bin emptied');},
   invSet(d){write('invoices',d.id,'update',{[d.k]:d.v==='today'?todayISO():''});toast(d.v?(d.k==='sent'?'Marked sent today':'Marked paid today'):'Updated');},
   remPin(d){write('reminders',d.id,'update',{pri:d.pin==='1'?Date.now():0});},
   notifyOn(){askNotify(true);},
@@ -2293,6 +2303,7 @@ const changes={
   sitePhotos(d,v,el){const files=[...(el.files||[])];el.value='';if(files.length)addSitePhotos(d.id,files);},
   siteNotes(d,v){const q=S.quotes[d.id];if(!q)return;const t=String(v||'');if(t!==(q.meetNotes||''))write('quotes',d.id,'update',{meetNotes:t});},
   upload(d,v,el){const files=[...el.files];el.value='';uploadDocs(d.id,files,{readPO:true});},
+  varDoc(d,v,el){const f=(el.files||[])[0];el.value='';if(f)uploadVarDoc(d.id,d.l,f);},
   emlNew(d,v,el){const f=(el.files||[])[0];el.value='';if(f)importEmailNew(f);},
   enqFiles(d,v,el){const files=[...el.files];el.value='';if(files.length)enqDropFiles(d.id,files);},
   tenderFile(d,v,el){const f=(el.files||[])[0];el.value='';if(f)scanTenderFile(d.id,f);},
@@ -2548,6 +2559,30 @@ async function uploadDocsTo(col,recId,files,opts){
     }
   }
   ui.busy='';if(ok)toast(ok+' document'+(ok===1?'':'s')+' attached');schedule();return ok;
+}
+/* Attach ONE backup file (PDF/photo) to a variation line — the extra-over account,
+   measurement statement, tickets etc. Stored on the line as l.doc; attaching again
+   replaces the old one (and deletes the old blob). Opens via the same /_blob link. */
+async function uploadVarDoc(pid,lineId,file){
+  if(!assets)return;
+  const isPdf=/\.pdf$/i.test(file.name)||file.type==='application/pdf';
+  const isImg=file.type==='image/png'||file.type==='image/jpeg';
+  if(!isPdf&&!isImg){toast('Only PDF, PNG or JPG can be attached to a variation.');return;}
+  const type=isPdf?'application/pdf':file.type;
+  ui.varDocBusy=lineId;schedule();
+  try{
+    const put=()=>assets.upload(file,{type});
+    let res;try{res=await put();}catch(e){if(e&&e.code==='store_unavailable'){await new Promise(r=>setTimeout(r,900));res=await put();}else throw e;}
+    const p=S.projects[pid];if(!p){ui.varDocBusy='';schedule();return;}
+    const old=(p.variations||[]).find(l=>l.id===lineId);
+    if(old&&old.doc&&old.doc.id)assets.delete(old.doc.id).catch(()=>{});
+    await write('projects',pid,'update',{variations:(p.variations||[]).map(l=>l.id===lineId?{...l,doc:{id:res.id,name:file.name,size:res.sizeBytes,added:todayISO()}}:l)});
+    toast('PDF attached to the variation');
+  }catch(e){
+    const c=e&&e.code;
+    toast(c==='too_large'?file.name+' is over the 20 MB limit.':c==='quota_or_state'?'Document storage for this page is full.':c==='rate_limited'?'Too many uploads at once. Wait a moment and try again.':c==='not_granted'||c==='capability_disabled'?'This view cannot add documents.':'Could not attach '+file.name+'. Try again.');
+  }
+  ui.varDocBusy='';schedule();
 }
 
 /* ---------- read a purchase order PDF and fill the project ----------
