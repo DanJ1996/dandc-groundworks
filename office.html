@@ -138,6 +138,11 @@ tr.inactive td{opacity:.55}
 .sh-item .count{background:var(--bad);color:#fff}
 @media(min-width:761px){#fab{display:none}}
 .tab.tab-add{margin-left:auto;color:var(--on-band);font-weight:600}
+/* Desktop (≥761px, where the top .tabs bar shows) gets every section as its own tab and no
+   "More" button. The phone (≤760px) hides .tabs entirely and uses the bottom bar + More sheet,
+   so this is desktop-only and the phone is untouched. */
+.tab-extra{display:none}
+@media(min-width:761px){.tab-extra{display:flex}.tab-more{display:none}}
 .sh-search{width:100%;text-align:left;font:500 .95rem var(--body);padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--muted);cursor:pointer}
 .sh-add{width:100%;display:flex;gap:14px;align-items:center;text-align:left;padding:12px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .sh-add:last-child{border-bottom:0}.sh-add b{display:block;font-size:1.02rem}
@@ -1322,6 +1327,11 @@ views.timesheets=()=>{
     else if(x.rows&&x.rows.length){x.rows.forEach(r=>{const t=sum((r.h||[]).map(num));if(!t)return;tot+=t;const k=[r.job,r.loc].filter(Boolean).join(' — ')||'General / not on a job';byLoc[k]=(byLoc[k]||0)+t;});}
     return {key,name:x.name||'Crew',tot,byLoc,days};};
   const crewSubs=Object.entries(S.crew_hours||{}).filter(([k,x])=>x&&x.week===wk).map(([k,x])=>crewNorm(k,x)).filter(x=>x.tot>0).sort((a,b)=>a.name.localeCompare(b.name));
+  // Who hasn't put hours in yet? Any non-director on the team with nothing submitted for this week.
+  // Only shown for the current week or a week someone's already filling, so old weeks stay quiet.
+  const subUids=new Set(crewSubs.map(x=>(S.crew_hours[x.key]||{}).uid).filter(Boolean));
+  const subNames=new Set(crewSubs.map(x=>(x.name||'').trim().toLowerCase()));
+  const awaiting=(wk===thisWk||crewSubs.length)?PEOPLE.filter(p=>p.role!=='director'&&!subUids.has(p.id)&&!subNames.has((p.full_name||'').trim().toLowerCase())).map(p=>p.full_name||'').filter(Boolean).sort():[];
   const crewWeek=x=>{
     const doc=S.crew_hours[x.key]||{};
     // Modern submissions store an `entries` array — those are editable here. Older
@@ -1336,7 +1346,8 @@ views.timesheets=()=>{
     const dayOpts=sel=>DOW.map((d,i)=>`<option value="${i}"${i===(+sel||0)?' selected':''}>${d} ${parse(addDays(wk,i)).getUTCDate()}</option>`).join('');
     const rows=ents.map((e,i)=>`<tr><td><select data-chg="cwd" data-key="${esc(x.key)}" data-i="${i}" aria-label="Day">${dayOpts(e.d)}</select></td><td><input value="${esc(e.loc||'')}" data-chg="cwl" data-key="${esc(x.key)}" data-i="${i}" autocomplete="off" aria-label="Where"></td><td class="n"><input class="hr" inputmode="decimal" value="${num(e.h)?hrs(num(e.h)):''}" data-chg="cwh" data-key="${esc(x.key)}" data-i="${i}" aria-label="Hours"></td><td class="n"><button type="button" class="btn ghost sm x" data-act="cwDel" data-key="${esc(x.key)}" data-i="${i}" aria-label="Remove row">×</button></td></tr>`).join('');
     return `<li class="crew-detail"><div class="panel-b" style="padding-top:0"><table class="grid ts" style="min-width:0"><thead><tr><th>Day</th><th>Where</th><th class="n">Hours</th><th></th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="2">Total</th><td class="n">${hrs(tot)} h</td><td></td></tr></tfoot></table><div style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="cwAdd" data-key="${esc(x.key)}">+ Add a day</button> <span class="sub">Edits save straight to ${esc(x.name)}'s page.</span></div></div></li>`;};
-  const crewPanel=`<section class="panel"><div class="panel-h"><h3>Submitted by the crew</h3><span class="sub">Each lad's hours this week, by job. Tap a lad to see the days or change them.</span></div>${crewSubs.length?`<ul class="items">${crewSubs.map(x=>{const open=ui.crewOpen===x.key;const jobs=Object.entries(x.byLoc).sort((a,b)=>b[1]-a[1]).map(([j,h])=>{const pid=crewLocPid(j);const nm=pid==='YARD'?'Yard':pid==='DRIVING'?'Driving':pid?projName(pid):shortLoc(j);return `<li><span class="cj-n">${esc(nm)}${pid?'':' <em class="cj-tag">no job</em>'}</span><span class="cj-h">${hrs(h)} h</span></li>`;}).join('');return `<li class="item crew-sub${open?' open':''}" data-act="crewWeek" data-key="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${open}"><div class="item-main"><div class="cj-top"><strong>${esc(x.name)}</strong><span class="cj-tot">${hrs(x.tot)} h <span class="chev">${open?'▾':'▸'}</span></span></div><ul class="cj">${jobs}</ul></div></li>${open?crewWeek(x):''}`;}).join('')}</ul>`:empty('No crew hours submitted yet','When a lad fills in their hours on their page, they appear here automatically — live.')}</section>`;
+  const awaitNote=awaiting.length?`<p class="note warn" style="margin:0 12px 10px">Waiting on hours from <strong>${awaiting.map(esc).join(', ')}</strong>.</p>`:(crewSubs.length?`<p class="note good" style="margin:0 12px 10px">Everyone's hours are in for this week.</p>`:'');
+  const crewPanel=`<section class="panel"><div class="panel-h"><h3>Submitted by the crew</h3><span class="sub">Each lad's hours this week, by job. Tap a lad to see the days or change them.</span></div>${awaitNote}${crewSubs.length?`<ul class="items">${crewSubs.map(x=>{const open=ui.crewOpen===x.key;const sent=!!(S.crew_hours[x.key]||{}).submittedAt;const jobs=Object.entries(x.byLoc).sort((a,b)=>b[1]-a[1]).map(([j,h])=>{const pid=crewLocPid(j);const nm=pid==='YARD'?'Yard':pid==='DRIVING'?'Driving':pid?projName(pid):shortLoc(j);return `<li><span class="cj-n">${esc(nm)}${pid?'':' <em class="cj-tag">no job</em>'}</span><span class="cj-h">${hrs(h)} h</span></li>`;}).join('');return `<li class="item crew-sub${open?' open':''}" data-act="crewWeek" data-key="${esc(x.key)}" role="button" tabindex="0" aria-expanded="${open}"><div class="item-main"><div class="cj-top"><strong>${esc(x.name)}</strong> ${sent?pill('good','Submitted'):pill('warn','Not sent')}<span class="cj-tot">${hrs(x.tot)} h <span class="chev">${open?'▾':'▸'}</span></span></div><ul class="cj">${jobs}</ul></div></li>${open?crewWeek(x):''}`;}).join('')}</ul>`:empty('No crew hours submitted yet','When a lad fills in their hours on their page, they appear here automatically — live.')}</section>`;
   const nr=[...ALL.noRate],BR=bizRates();
   const sumCard=`<section class="panel"><div class="panel-b" style="display:flex;gap:18px;flex-wrap:wrap;align-items:baseline"><div><span class="sub">This week, everyone</span><div style="font-size:1.35rem;font-weight:700">${hrs(ALL.hours)} h · ${money(BR.set?ALL.full:ALL.cost)}</div><span class="sub">${BR.set?'true cost incl. overheads, no mark-up · wages '+money(ALL.cost):'wages only — add your business costs on Team for the full cost'}</span></div><span class="sub">Includes the hours the lads put in themselves${crewSubs.length?' ('+crewSubs.length+' submitted)':''}.</span>${nr.length?`<p class="note warn" style="margin:6px 0 0;width:100%">No hourly rate for ${nr.map(esc).join(', ')} — their hours count as £0. Add a rate on Team.</p>`:''}</div></section>`;
   return head+sumCard+table+byJob+crewPanel;
@@ -2108,7 +2119,6 @@ const actions={
   meetCancel(){ui.meetDone=null;delete ui.drafts.meetDone;},
   setStartAsk(d){ui.setStart=d.id;},
   setStartCancel(){ui.setStart=null;},
-  _visitDoneNow(d){if(d.vkind==='p'){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{visitDone:true});toast('Site visit marked done.');return;}const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,status:q.status==='Visit booked'?'Pricing':q.status});toast('Visit done. Ready to price.');},
   clearVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,status:q.status==='Visit booked'?'New':q.status});ui.edit=null;delete ui.drafts.visit;},
   ovClearVisit(d){const patch={visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false};if(d.kind==='p'){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',patch);}else{const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{...patch,status:q.status==='Visit booked'?'New':q.status});}ui.edit=null;delete ui.drafts.ovVisit;toast('Site visit removed');},
   del(d){
@@ -2258,7 +2268,6 @@ const actions={
   emptyBin(){binnedJobs().forEach(p=>{if(assets){(p.docs||[]).forEach(x=>assets.delete(x.id).catch(()=>{}));(p.variations||[]).forEach(l=>{if(l&&l.doc&&l.doc.id)assets.delete(l.doc.id).catch(()=>{});});}list('quotes').filter(q=>q.projectId===p.id).forEach(q=>write('quotes',q.id,'update',{projectId:''}));write('projects',p.id,'delete');});ui.confirm=null;toast('Bin emptied');},
   invSet(d){write('invoices',d.id,'update',{[d.k]:d.v==='today'?todayISO():''});toast(d.v?(d.k==='sent'?'Marked sent today':'Marked paid today'):'Updated');},
   remPin(d){write('reminders',d.id,'update',{pri:d.pin==='1'?Date.now():0});},
-  notifyOn(){askNotify(true);},
   pushOn(){pushOn();},
   pushOff(){pushOff();},
   pushTest(){pushTest();},
@@ -2313,9 +2322,6 @@ const changes={
   cwh(d,v){const doc=S.crew_hours[d.key];if(!doc||!doc.entries)return;const ents=doc.entries.map(e=>({...e}));if(!ents[+d.i])return;ents[+d.i].h=Math.max(0,Math.min(24,num(v)));write('crew_hours',d.key,'update',{entries:ents});},
   cwl(d,v){const doc=S.crew_hours[d.key];if(!doc||!doc.entries)return;const ents=doc.entries.map(e=>({...e}));if(!ents[+d.i])return;ents[+d.i].loc=v;write('crew_hours',d.key,'update',{entries:ents});},
   cwd(d,v){const doc=S.crew_hours[d.key];if(!doc||!doc.entries)return;const ents=doc.entries.map(e=>({...e}));if(!ents[+d.i])return;ents[+d.i].d=+v;write('crew_hours',d.key,'update',{entries:ents});},
-  // Link (or unlink) a Xero invoice to one of our jobs. Stored on the xero_status
-  // row so it survives re-syncs; clears the "invoice due" nudge on that project.
-  xlinkPick(d,v){if(!SB){toast('Not connected — try again');return;}const row=XERO.rows.find(x=>x.ref===d.ref);if(row)row.project_id=v||null;ui.xlink=null;SB.from('xero_status').update({project_id:v||null}).eq('ref',d.ref).then(r=>{if(r.error){toast('Could not link — '+(r.error.message||'try again'));xeroLoad();return;}toast(v?'Invoice linked to '+projName(v):'Invoice unlinked');});},
   // Search box for finding one invoice to link — keeps the wall of historical
   // invoices hidden; only linked ones and live search matches ever show.
   xfind(d,v){ui.xfind=v;}
@@ -2410,17 +2416,17 @@ const forms={
   reminderDan(f){return addReminder('dan',f);},
   reminderChris(f){return addReminder('chris',f);},
   event(f){
-    const t=(f.title||'').trim();if(!t||!f.from)return false;
+    const t=(f.title||'').trim();if(!t||!f.from){toast(!t?'Give it a title':'Pick a date');return false;}
     write('events',uid(),'set',{title:t,from:f.from,to:(f.to&&f.to>=f.from)?f.to:f.from,time:f.time||'',who:(f.who||'').trim(),gang:(f.gang||'').trim(),client:(f.client||'').trim(),phone:(f.phone||'').trim(),site:(f.site||'').trim(),projectId:(f.projectId||'').trim(),created:Date.now()});
     ui.schedWeek=mondayOf(f.from);ui.focusNext='event-title';toast('Added to the schedule');return true;
   },
   eventEdit(f){
-    if(!ui.edit)return true;const id=ui.edit.split('/')[1];const t=(f.title||'').trim();if(!t||!f.from)return false;
+    if(!ui.edit)return true;const id=ui.edit.split('/')[1];const t=(f.title||'').trim();if(!t||!f.from){toast(!t?'Give it a title':'Pick a date');return false;}
     write('events',id,'update',{title:t,from:f.from,to:(f.to&&f.to>=f.from)?f.to:f.from,time:f.time||'',who:(f.who||'').trim(),gang:(f.gang||'').trim(),client:(f.client||'').trim(),phone:(f.phone||'').trim(),site:(f.site||'').trim(),projectId:(f.projectId||'').trim()});
     ui.edit=null;toast('Diary item updated');return true;
   },
   cdate(f){
-    const t=(f.title||'').trim();if(!t||!f.from)return false;
+    const t=(f.title||'').trim();if(!t||!f.from){toast(!t?'Give it a title':'Pick a date');return false;}
     write('company_dates',uid(),'set',{title:t,kind:f.kind||'other',from:f.from,to:(f.to&&f.to>=f.from)?f.to:f.from,time:(f.time||'').trim()==='00:00'?'':(f.time||'').trim(),place:(f.place||'').trim(),note:(f.note||'').trim(),by:DWME.name||'',created:Date.now()});
     ui.cdAdd=false;toast('Added — the lads can see it now');return true;
   },
@@ -2440,13 +2446,13 @@ const forms={
     ui.edit=null;toast(text?'Meeting notes saved':'Meeting notes cleared');return true;
   },
   cdEdit(f){
-    if(!ui.edit)return true;const id=ui.edit.split('/')[1];const t=(f.title||'').trim();if(!t||!f.from)return false;
+    if(!ui.edit)return true;const id=ui.edit.split('/')[1];const t=(f.title||'').trim();if(!t||!f.from){toast(!t?'Give it a title':'Pick a date');return false;}
     const tm=(f.time||'').trim();
     write('company_dates',id,'update',{title:t,kind:f.kind||'other',from:f.from,to:(f.to&&f.to>=f.from)?f.to:f.from,time:tm==='00:00'?'':tm,place:(f.place||'').trim(),note:(f.note||'').trim()});
     ui.edit=null;toast('Updated — the lads see the change');return true;
   },
   timeoff(f){
-    if(!f.from)return false;
+    if(!f.from){toast('Pick a date');return false;}
     const to=(f.to&&f.to>=f.from)?f.to:f.from;
     const days=Math.round((parse(to)-parse(f.from))/86400000)+1;
     const whoN=(f.who||'').trim(),per=PEOPLE.find(p=>(p.full_name||'').trim().toLowerCase()===whoN.toLowerCase());ui.bookOpen=false;
@@ -2457,7 +2463,7 @@ const forms={
   job(f){const title=(f.title||'').trim();if(!title)return false;SB.from('jobs').insert({title,client:canonClient(f.client),location:(f.location||'').trim(),created_by:DWME.id,creator_name:DWME.name}).then(r=>{if(r.error){toast('Could not add job: '+(r.error.message||''));return;}toast('Job added');if(dwLoad)dwLoad();});ui.focusNext='job-title';return true;},
   employee(f){write('employees',uid(),'set',{name:f.name.trim(),role:f.role.trim(),rate:num(f.rate),active:true});ui.focusNext='employee-name';return true;},
   rate(f){write('rates',uid(),'set',{cat:f.cat.trim()||'Other',code:f.code.trim(),desc:f.desc.trim(),unit:f.unit.trim()||'item',rate:num(f.rate)});ui.drafts.rate={cat:f.cat,unit:f.unit};ui.focusNext='rate-code';return false;},
-  project(f){const id=uid();write('projects',id,'set',{name:f.name.trim(),client:f.client.trim(),site:f.site.trim(),po:(f.po||'').trim(),status:f.status,lines:[],markup:0,docs:[],notes:'',created:todayISO()});ui.project=id;window.scrollTo(0,0);return true;},
+  project(f){const name=(f.name||'').trim();if(!name){toast('Give the job a name');return false;}const id=uid();write('projects',id,'set',{name,client:f.client.trim(),site:f.site.trim(),po:(f.po||'').trim(),status:f.status,lines:[],markup:0,docs:[],notes:'',created:todayISO()});ui.project=id;window.scrollTo(0,0);return true;},
   addline(f){
     const p=S.projects[ui.project];if(!p)return false;
     const r=f.rateId&&S.rates[f.rateId];
@@ -2467,14 +2473,14 @@ const forms={
   },
   vlineAdd(f){
     const p=S.projects[ui.project];if(!p)return false;
-    const desc=(f.desc||'').trim();if(!desc)return false;
+    const desc=(f.desc||'').trim();if(!desc){toast('Describe the variation first');return false;}
     const line={id:uid(),desc,unit:'item',qty:num(f.qty)||1,rate:num(f.rate),claimed:100,app:(f.app||'')};
     write('projects',ui.project,'update',{variations:(p.variations||[]).concat([line])});
     ui.drafts.vlineAdd={desc:'',qty:'1',rate:'',app:(f.app||'')};ui.focusNext='vlineAdd-desc';return false;
   },
   appAdd(f){
     const p=S.projects[ui.project];if(!p)return false;
-    const pct=num(f.pct), amt=num(f.amt);if(!f.date||!(pct>0||amt>0))return false;
+    const pct=num(f.pct), amt=num(f.amt);if(!f.date||!(pct>0||amt>0)){toast(!f.date?'Pick a date':'Enter a % or a £ amount');return false;}
     const n=(p.apps||[]).reduce((m,a)=>Math.max(m,num(a.n)),0)+1;
     const app={id:uid(),n,date:f.date,pct,amt,ret:num(f.ret),tender:num(p.tender),dueDate:(f.dueDate||'').trim(),void:false,created:Date.now()};
     write('projects',ui.project,'update',{apps:(p.apps||[]).concat([app])});
@@ -2482,16 +2488,12 @@ const forms={
   },
   appEdit(f){
     const p=S.projects[ui.project];if(!p||!ui.appEdit)return false;
-    const pct=num(f.pct), amt=num(f.amt);if(!f.date||!(pct>0||amt>0))return false;
+    const pct=num(f.pct), amt=num(f.amt);if(!f.date||!(pct>0||amt>0)){toast(!f.date?'Pick a date':'Enter a % or a £ amount');return false;}
     const n=((p.apps||[]).find(a=>a.id===ui.appEdit)||{}).n;
     write('projects',ui.project,'update',{apps:(p.apps||[]).map(a=>a.id===ui.appEdit?{...a,date:f.date,pct,amt,ret:num(f.ret),dueDate:(f.dueDate||'').trim()}:a)});
     ui.appEdit=null;toast('Application '+(n||'')+' updated');return true;
   },
-  quickEnq(f){const client=String(f.client||'').trim(),job=String(f.job||'').trim();if(!client||!job)return false;
-    const vd=String(f.visitDate||'').trim();
-    const id=uid();write('quotes',id,'set',{client,phone:String(f.phone||'').trim(),email:'',source:'Phone',workType:'',job,site:String(f.site||'').trim(),received:todayISO(),due:'',value:0,notes:String(f.notes||'').trim(),status:vd?'Visit booked':'New',projectId:'',visitDate:vd,visitTime:vd?String(f.visitTime||'').trim():'',visitBy:vd?(DWME.name||'').split(' ')[0]:'',visitNotes:'',visitDone:false,created:todayISO()});
-    ui.ovEnq=false;toastAction('Enquiry logged — '+client+'.','Open',()=>{ui.tab='quotes';ui.siteQ=null;try{history.replaceState(null,'','#quotes');}catch(e){}window.scrollTo(0,0);schedule();});return true;},
-  quote(f){const vd=String(f.visitDate||'').trim();const id=uid();
+  quote(f){if(!String(f.client||'').trim()){toast('Add the client');return false;}const vd=String(f.visitDate||'').trim();const id=uid();
     write('quotes',id,'set',{...enqBody(f),received:f.received||todayISO(),status:vd?'Visit booked':'New',projectId:'',visitDate:vd,visitTime:vd?String(f.visitTime||'').trim():'',visitBy:vd?(DWME.name||'').split(' ')[0]:'',visitNotes:'',visitDone:false,created:todayISO()});
     const nm=String(f.client||'').trim()||'New enquiry';ui.ovEnq=false;
     toastAction('Enquiry logged — '+nm+(vd?' · visit '+fmtD(vd):'')+'.','Open',()=>{ui.tab='quotes';try{history.replaceState(null,'','#quotes');}catch(e){}window.scrollTo(0,0);schedule();});return true;},
@@ -2523,7 +2525,7 @@ const forms={
     else toast('"'+(p.name||'Job')+'" is ready to start — set its date whenever you like');
     ui.setStart=null;return true;
   },
-  visit(f){const id=ui.edit.split('/')[1],q=S.quotes[id];if(!q||!f.visitDate)return false;write('quotes',id,'update',{visitDate:f.visitDate,visitTime:f.visitTime||'',visitBy:f.visitBy.trim(),visitNotes:f.visitNotes.trim(),visitDone:false,status:q.status==='New'?'Visit booked':q.status});ui.edit=null;toast('Site visit booked for '+fmtD(f.visitDate)+(f.visitTime?' at '+f.visitTime:''));return true;},
+  visit(f){const id=ui.edit.split('/')[1],q=S.quotes[id];if(!q)return false;if(!f.visitDate){toast('Pick a date');return false;}write('quotes',id,'update',{visitDate:f.visitDate,visitTime:f.visitTime||'',visitBy:f.visitBy.trim(),visitNotes:f.visitNotes.trim(),visitDone:false,status:q.status==='New'?'Visit booked':q.status});ui.edit=null;toast('Site visit booked for '+fmtD(f.visitDate)+(f.visitTime?' at '+f.visitTime:''));return true;},
   bookVisit(f){const ref=f.ref||'',kind=ref.slice(0,1),id=ref.slice(2);if(kind!=='q'&&kind!=='p'){toast('Pick an enquiry or job first');return false;}if(!f.visitDate){toast('Add a date');return false;}const patch={visitDate:f.visitDate,visitTime:f.visitTime||'',visitBy:(f.visitBy||'').trim(),visitNotes:(f.visitNotes||'').trim(),visitDone:false};if(kind==='q'){const q=S.quotes[id];if(!q){toast('Pick an enquiry or job first');return false;}write('quotes',id,'update',{...patch,status:q.status==='New'?'Visit booked':q.status});}else{const p=S.projects[id];if(!p){toast('Pick an enquiry or job first');return false;}write('projects',id,'update',patch);}toast('Site visit booked for '+fmtD(f.visitDate)+(f.visitTime?' at '+f.visitTime:''));return true;},
   ovVisit(f){const parts=ui.edit.split('/'),kind=parts[1],id=parts[2];if(!f.visitDate){toast('Add a date');return false;}const patch={visitDate:f.visitDate,visitTime:f.visitTime||'',visitBy:(f.visitBy||'').trim(),visitNotes:(f.visitNotes||'').trim()};if(kind==='p'){const p=S.projects[id];if(!p)return false;write('projects',id,'update',patch);}else{const q=S.quotes[id];if(!q)return false;write('quotes',id,'update',patch);}ui.edit=null;toast('Site visit updated for '+fmtD(f.visitDate)+(f.visitTime?' at '+f.visitTime:''));return true;},
   invoice(f){write('invoices',uid(),'set',invBody(f,false));toast('Invoice added to send');return true;},
@@ -4922,13 +4924,17 @@ function render(){
   const sx=[...view.querySelectorAll('.scroll-x[id]')].map(el=>[el.id,el.scrollLeft]);
   const nq=list('quotes').filter(needsPrice).length, ni=list('invoices').filter(i=>!i.sent&&!i.paid).length, np=list('projects').filter(p=>p.status!=='Complete').length, nh=list('holidays').filter(h=>h.status==='pending').length, nb=binnedJobs().length, badge={quotes:nq,invoices:ni,crew:nh};
   renderChrome(badge);
-  // Same five sections on a computer as on the phone; everything else lives under More.
+  // Phone + narrow laptop: five sections, the rest under "More". Wide monitor (CSS ≥1080px):
+  // every section is a real tab (.tab-extra shown, .tab-more hidden) — all media-query driven,
+  // so the phone's bottom bar is untouched.
   {const inMore=!BNAV.some(b=>b[0]===ui.tab);const curL=(TABS.find(t=>t[0]===ui.tab)||[])[1]||'';
-   const moreN=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).reduce((n,t)=>n+(+badge[t[0]]||0),0);
-   tabsEl.innerHTML=BNAV.map(([k,l])=>`<button type="button" id="tab-${k}" class="tab" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('')
-     +`<button type="button" id="tab-more" class="tab" data-act="sheet" data-v="more" aria-current="${inMore?'page':'false'}">${inMore?'More · '+esc(curL):'More'} ▾${moreN?`<span class="count">${moreN}</span>`:''}</button>`
-     +`<button type="button" class="tab tab-add" data-act="sheet" data-v="plus">+ Add</button>`
-     +TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).map(([k])=>`<span id="tab-${k}" hidden></span>`).join('');}
+   const extra=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0]));
+   const moreN=extra.reduce((n,t)=>n+(+badge[t[0]]||0),0);
+   const tabBtn=(k,l,cls)=>`<button type="button" id="tab-${k}" class="tab${cls?' '+cls:''}" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`;
+   tabsEl.innerHTML=BNAV.map(([k,l])=>tabBtn(k,l)).join('')
+     +`<button type="button" id="tab-more" class="tab tab-more" data-act="sheet" data-v="more" aria-current="${inMore?'page':'false'}">${inMore?'More · '+esc(curL):'More'} ▾${moreN?`<span class="count">${moreN}</span>`:''}</button>`
+     +extra.map(([k,l])=>tabBtn(k,l,'tab-extra')).join('')
+     +`<button type="button" class="tab tab-add" data-act="sheet" data-v="plus">+ Add</button>`;}
   $('sync').textContent=mode==='live'?'Shared · saves automatically':mode==='local'?'Not saving in this view':'Connecting…';
   const banner=mode==='local'?`<div class="note bad"><strong>Not connected.</strong> This page can't reach the shared data right now. Check your connection and reload.</div>`:'';
   view.innerHTML=mode==='connecting'?`<section class="panel">${empty('Loading your records','Timesheets, quotes, invoices, projects and rates will appear here.')}</section>`:banner+views[ui.tab]()+meetDoneModal()+setStartModal()+certModal()+jobPeekModal();
