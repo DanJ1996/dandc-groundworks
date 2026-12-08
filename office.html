@@ -153,6 +153,7 @@ tr.inactive td{opacity:.55}
 .hs-clear{position:absolute;top:6px;right:6px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:.8rem;cursor:pointer}
 .hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hj-time{font-weight:700}
+@media (min-width:760px){.hb{max-width:640px}.hb-x input:first-child{max-width:360px}.hr-wrap{max-width:680px}.hp-grid{grid-template-columns:repeat(4,1fr)!important}}
 .hb{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-head .btn{margin-left:auto}
 .hb-b{margin-top:8px}.hb-fuel{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-fuel input{width:80px}.hb-x{display:flex;gap:6px;margin:0 0 6px}.hb-x input:first-child{flex:1;min-width:0}.hb-x input:nth-child(2){width:80px}
 .hb-t{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:.9rem}.hb-t td{padding:5px 2px;border-bottom:1px solid var(--line)}.hb-t td.n{text-align:right;white-space:nowrap}.hb-s td{font-weight:700}.hb-tot td{font-weight:800;font-size:1rem;border-bottom:0}
@@ -2053,7 +2054,8 @@ function hrView(env,title,intro){
 }
 function hrLeft(j,R){const del=j.kind==='delivery',d=R.d;const left=[!d.done?'tick '+(del?'delivered':'collected'):'',!d.fuel?'answer the fuel':'',R.got<R.need?(R.need-R.got)+' photo'+(R.need-R.got>1?'s':'')+' to take':'',!R.signed?'customer signature':''].filter(Boolean);
   return left.length?'Still to do: '+left.join(' · '):'All done — ready to send.';}
-function hrCheckView(j){
+function hrCheckView(j){return '<div class="hr-wrap">'+hrCheckView0(j)+'</div>';}
+function hrCheckView0(j){
   const del=j.kind==='delivery',k=hrKey(j),R=hrReady(j),d=R.d,ms=hrMachines(j);
   const tile=(mi,si)=>{const ph=d.photos[mi+'|'+si];const src=ph&&(ph.local||HR.img[ph.path]);
     return `<label class="hp-tile${ph&&ph.path?' ok':''}">${src?`<img alt="" src="${esc(src)}">`:`<span class="hp-ic">📷</span>`}<span class="hp-l">${ph&&ph.busy?'Uploading…':ph&&ph.path?'✓ '+HSIDES[si]:HSIDES[si]}</span><input type="file" accept="image/*" capture="environment" data-hphoto="${esc(k)}" data-m="${mi}" data-s="${si}" hidden></label>`;};
@@ -2071,7 +2073,7 @@ function hrCheckView(j){
     ${fuelQ}
   </div></section>
   ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div><div class="panel-b" style="padding-top:0"><label class="f full hh"><span>Hours meter reading (if it has one)</span><input id="hh-${esc(k)}-${mi}" inputmode="decimal" placeholder="e.g. 1234.5" data-hhours="${esc(k)}" data-m="${mi}" value="${esc((d.hours||{})[mi]||'')}"></label></div></section>`).join('')}
-  <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks, hours reading)</span><textarea id="hs-note-${esc(k)}" rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label></div></section>
+  <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks)</span><textarea id="hs-note-${esc(k)}" rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label></div></section>
   ${sigBox}
   <section class="panel"><div class="panel-b"><p class="sub" style="margin:0 0 8px" data-hleft>${esc(hrLeft(j,R))}</p>
     <button type="button" class="btn" style="width:100%" data-hsend="${esc(k)}"${R.ok?'':' disabled'}>${del?'Send delivery to the office':'Send collection to the office'}</button></div></section>`;
