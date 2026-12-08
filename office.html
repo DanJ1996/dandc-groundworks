@@ -4383,8 +4383,8 @@ function dwBuild(){
     #dw-ov label{display:block;font-size:.68rem;font-weight:600;letter-spacing:.3px;text-transform:uppercase;color:#5a6472;margin:0 0 4px}
     #dw-ov input,#dw-ov select,#dw-ov textarea{width:100%;padding:10px;border:1px solid #cfc8bc;border-radius:9px;font:inherit;background:#fff;color:#222831;box-sizing:border-box}
     #dw-ov input::placeholder,#dw-ov textarea::placeholder{color:#9aa1ab}
-    #dw-ov .dw-g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-    #dw-ov .dw-g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+    #dw-ov .dw-g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+    #dw-ov .dw-g3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:12px}
     #dw-ov .dw-field{margin-bottom:12px}
     #dw-ov textarea{min-height:72px;resize:vertical}
     #dw-ov .dw-row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:12px 26px 12px 0;border-top:1px solid var(--line,#eee);position:relative}
@@ -4443,9 +4443,18 @@ function dwBuild(){
     #dw-ov .dw-pad-wrap{position:relative}
     #dw-ov .dw-pad{width:100%;height:150px;border:1px solid var(--line,#ccc);border-radius:10px;background:#fff;touch-action:none;display:block}
     #dw-ov .dw-pad-clear{position:absolute;top:6px;right:6px;background:#fff;border:1px solid var(--line,#ccc);border-radius:7px;padding:3px 8px;font-size:.72rem;cursor:pointer}
-    #dw-ov .dw-sig-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+    #dw-ov .dw-sig-meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
     #dw-ov .dw-consent{font-size:.78rem;color:#5a6472;margin-top:12px}
-    @media(max-width:620px){#dw-ov .dw-g3,#dw-ov .dw-g2,#dw-ov .dw-sigs{grid-template-columns:1fr}}
+    @media(max-width:620px){#dw-ov .dw-g3,#dw-ov .dw-g2,#dw-ov .dw-sigs{grid-template-columns:minmax(0,1fr)}}
+    /* iPhone Safari: date boxes have a wide built-in minimum width that pushed the whole sheet off the right edge */
+    #dw-ov{overflow-x:hidden;max-width:100vw}
+    #dw-ov .dw-doc,#dw-ov .dw-sec,#dw-ov .dw-sec-b{min-width:0;max-width:100%}
+    #dw-ov .dw-g2>*,#dw-ov .dw-g3>*,#dw-ov .dw-sigs>*,#dw-ov .dw-sig-meta>*,#dw-ov .dw-field{min-width:0}
+    #dw-ov input,#dw-ov select,#dw-ov textarea{min-width:0;max-width:100%}
+    #dw-ov input[type=date],#dw-ov input[type=time]{-webkit-appearance:none;appearance:none;display:block;min-height:2.6em;text-align:left}
+    #dw-ov .dw-bar strong{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    #dw-ov .dw-bar .btn{flex:none}
+    #dw-ov .dw-bar>span[style]{display:none}
     /* ---- the new (trial) sheet: pre-filled, chips, checks, drafts ---- */
     #dw-ov .dw-newonly{display:none!important}
     #dw-ov.dw-new .dw-newonly{display:block!important}
