@@ -153,6 +153,10 @@ tr.inactive td{opacity:.55}
 .hs-clear{position:absolute;top:6px;right:6px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:.8rem;cursor:pointer}
 .hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hj-time{font-weight:700}
+.hb{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-head .btn{margin-left:auto}
+.hb-b{margin-top:8px}.hb-fuel{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-fuel input{width:80px}.hb-x{display:flex;gap:6px;margin:0 0 6px}.hb-x input:first-child{flex:1;min-width:0}.hb-x input:nth-child(2){width:80px}
+.hb-t{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:.9rem}.hb-t td{padding:5px 2px;border-bottom:1px solid var(--line)}.hb-t td.n{text-align:right;white-space:nowrap}.hb-s td{font-weight:700}.hb-tot td{font-weight:800;font-size:1rem;border-bottom:0}
+.hb-act{margin-top:10px}.hb-st{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
 .hx{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hx-modes{display:flex;flex-direction:column;gap:8px}.hx-modes label{display:flex;gap:8px;align-items:center;font-weight:600}.hx-modes input{width:20px;height:20px}.hx-log{margin-top:4px}
 .hc-wait{margin-top:4px;color:#8a6100}.hc-done{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef6ee}.hc-tick{color:#2e7d32;font-weight:800}.bad-t{color:#b3402f}
 .hc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:6px}.hc-ph{display:block;text-align:left;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.75rem;cursor:pointer}.hc-load{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:6px;background:var(--sunk);color:var(--muted)}.hc-ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--sunk)}
@@ -2009,7 +2013,8 @@ const bcSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.main)||{};write('biz_co
    Kit the lads hire out. Items hold the rate schedule (1 day / 2 day / 3–5 day / week). Bookings
    link a customer + dates to an item; the band rate is suggested from the days booked. One place:
    Bookings · Schedule · Rates, with a one-tap Rate Schedule PDF to send to anyone who enquires. */
-const hireCfg=()=>{const h=(S.biz_costs&&S.biz_costs.hire)||{};return {delivery:h.delivery!=null&&h.delivery!==''?num(h.delivery):40,radius:h.radius!=null?h.radius:'10 miles',extra:h.extra||'',validity:h.validity!=null&&h.validity!==''?num(h.validity):30,notes:h.notes||'',raw:h};};
+const hireCfg=()=>{const h=(S.biz_costs&&S.biz_costs.hire)||{};return {delivery:h.delivery!=null&&h.delivery!==''?num(h.delivery):40,radius:h.radius!=null?h.radius:'10 miles',extra:h.extra||'',validity:h.validity!=null&&h.validity!==''?num(h.validity):30,notes:h.notes||'',fuel:h.fuel!=null&&h.fuel!==''?num(h.fuel):3.5,terms:h.terms||HIRE_TERMS,raw:h};};
+const HIRE_TERMS='1. The hirer is responsible for the equipment from delivery until it is collected, and must keep it secure and use it only for its intended purpose.\n2. The hirer is liable for any severe damage or marks made to the machine, and for loss or theft while on hire.\n3. Equipment is supplied full of fuel. Any machine returned without a full tank is charged a fuel surcharge of £{fuel} per litre.\n4. Hire is charged from the on-hire date to the off-hire date inclusive. Extensions are charged at the standard rates.\n5. Machines must only be operated by competent, trained persons.\n6. All prices exclude VAT. Payment is due on receipt of invoice.';
 const hireSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.hire)||{};write('biz_costs','hire','set',{...cur,...patch});};
 const hireItems=()=>list('hire_items').sort((a,b)=>(num(a.order)-num(b.order))||byName(a,b));
 const hireBookings=()=>list('hire_bookings');
@@ -2065,7 +2070,7 @@ function hrCheckView(j){
     <label class="hc-row"><input type="checkbox" data-hdone="${esc(k)}"${d.done?' checked':''}> <span>${del?'Delivered to site':'Collected from site'}</span></label>
     ${fuelQ}
   </div></section>
-  ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div></section>`).join('')}
+  ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div><div class="panel-b" style="padding-top:0"><label class="f full hh"><span>Hours meter reading (if it has one)</span><input id="hh-${esc(k)}-${mi}" inputmode="decimal" placeholder="e.g. 1234.5" data-hhours="${esc(k)}" data-m="${mi}" value="${esc((d.hours||{})[mi]||'')}"></label></div></section>`).join('')}
   <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks, hours reading)</span><textarea id="hs-note-${esc(k)}" rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label></div></section>
   ${sigBox}
   <section class="panel"><div class="panel-b"><p class="sub" style="margin:0 0 8px" data-hleft>${esc(hrLeft(j,R))}</p>
@@ -2088,7 +2093,8 @@ async function hrOpen(k){const env=hrEnv();if(!env)return;HR.open=k;env.render()
 function hrSend(k){const env=hrEnv();if(!env)return;const j=(env.jobs()||[]).find(x=>hrKey(x)===k);if(!j)return;const R=hrReady(j);if(!R.ok){toast('Finish the checklist first');return;}const d=R.d;
   const photos=[];hrMachines(j).forEach((m,mi)=>HSIDES.forEach((x,si)=>{const ph=d.photos[mi+'|'+si];if(ph&&ph.path)photos.push({machine:m,side:x,path:ph.path});}));
   const b=document.querySelector('[data-hsend]');if(b){b.disabled=true;b.textContent='Sending…';}
-  const data={done:true,fuel:d.fuel,note:(d.note||'').trim(),photos,signature:d.nosig?'':d.sig,signer:d.nosig?'':(d.signer||'').trim(),nosig:!!d.nosig};
+  const hours=hrMachines(j).map((m,mi)=>({machine:m,reading:String((d.hours||{})[mi]||'').trim()})).filter(h=>h.reading);
+  const data={done:true,fuel:d.fuel,note:(d.note||'').trim(),photos,hours,signature:d.nosig?'':d.sig,signer:d.nosig?'':(d.signer||'').trim(),nosig:!!d.nosig};
   Promise.resolve().then(()=>env.send(j,data)).then(()=>{try{localStorage.removeItem('dc-hd-'+k);}catch(e){}delete HR.drafts[k];HR.open=null;toast(j.kind==='delivery'?'Delivery logged — the office has it':'Collection logged — the office has it');return env.after();})
     .catch(()=>{toast('Not sent — check your signal and try again');env.render();});}
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
@@ -2103,6 +2109,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.hasAttribute)r
   if(t.hasAttribute('data-hnosig')){const k=t.getAttribute('data-hnosig');hrDraft(k).nosig=t.checked;hrKeep(k);if(env)env.render();return;}});
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.hasAttribute)return;
   if(t.hasAttribute('data-hnote')){const k=t.getAttribute('data-hnote');hrDraft(k).note=t.value;hrKeep(k);return;}
+  if(t.hasAttribute('data-hhours')){const k=t.getAttribute('data-hhours');const d=hrDraft(k);d.hours=d.hours||{};d.hours[t.getAttribute('data-m')]=t.value;hrKeep(k);return;}
   if(t.hasAttribute('data-hsigner')){const k=t.getAttribute('data-hsigner');hrDraft(k).signer=t.value;hrKeep(k);hrRefreshLeft(k);return;}});
 /* the office side: directors doing a delivery themselves */
 const hrOfficeJobs=()=>hireBookings().filter(b=>b.driver&&b.driver===DWME.id&&b.status!=='returned'&&!(b.status==='out'&&b.rolling)).map(b=>{const out=b.status==='out';return {id:b.id,kind:out?'collection':'delivery',date:out?hireCollDay(b):b.from,time:(out?b.toTime:b.fromTime)||'',customer:b.customer||'',phone:b.phone||'',site:b.site||'',machines:hireLineNames(b)};});
@@ -2112,6 +2119,118 @@ const HR_OFFICE={get uid(){return DWME.id||'office';},jobs:hrOfficeJobs,render:(
   send:(j,data)=>{const now=new Date().toISOString();write('hire_checks',j.id+'__'+j.kind,'set',{...data,booking:j.id,kind:j.kind,by:DWME.name||'',uid:DWME.id||'',at:now});
     write('hire_bookings',j.id,'update',j.kind==='delivery'?{status:'out',deliveredAt:now}:{status:'returned',collectedAt:now,offHire:todayISO()});return Promise.resolve();},
   after:()=>{schedule();}};
+/* ===== the money side of a hire: final bill, payment status, extras, PDFs, earnings ===== */
+/* the final bill, line by line (ex VAT). Lines add up to the agreed price, then fuel + extra charges. */
+function hireBill(b,items){
+  items=items||hireItems();const cfg=hireCfg();const days=b.rolling?hireDays(b.from,hireEnd(b)):hirePriceDays(b);
+  const lines=[];let comp=0;
+  hireLines(b).forEach(l=>{const it=items.find(x=>x.id===l.item);const nm=(it&&it.name)||l.itemName||'Equipment';const amt=it?hireBandRate(it,days):0;comp+=amt;
+    lines.push({desc:`${nm} hire — ${days} day${days>1?'s':''} (${hireBandLbl(days)} rate)`,qty:1,unit:amt,amt});});
+  const dc=num(b.delivery);if(dc){comp+=dc;lines.push({desc:'Delivery & collection',qty:1,unit:dc,amt:dc});}
+  const agreed=b.rolling?hireExtPrice(b,hireEnd(b)):num(b.price);
+  if(agreed&&Math.abs(agreed-comp)>0.005)lines.push({desc:agreed<comp?'Discount — agreed hire price':'Adjustment — agreed hire price',qty:1,unit:r2(agreed-comp),amt:r2(agreed-comp)});
+  const fl=num(b.fuelL);if(fl)lines.push({desc:`Fuel surcharge — ${fl} litre${fl!==1?'s':''} @ ${money(cfg.fuel)}/litre`,qty:fl,unit:cfg.fuel,amt:r2(fl*cfg.fuel)});
+  (b.extras||[]).forEach(x=>{if(num(x.amt)||x.desc)lines.push({desc:x.desc||'Extra charge',qty:1,unit:num(x.amt),amt:num(x.amt)});});
+  const sub=r2(lines.reduce((s,l)=>s+l.amt,0)),vat=r2(sub*0.2);
+  return {lines,days,sub,vat,total:r2(sub+vat),deposit:num(b.deposit)};
+}
+const hireRef=b=>'HIRE-'+String(b.from||'').replace(/-/g,'').slice(2)+'-'+String(b.id).slice(-4).toUpperCase();
+const hireBillPill=b=>b.status!=='returned'?'':b.bill==='paid'?pill('good','Paid'):b.bill==='invoiced'?pill('info','Invoiced'):pill('warn','To invoice');
+/* hours meter: reading at delivery and at collection, per machine */
+function hireHours(b){const d=hireCheck(b.id,'delivery'),c=hireCheck(b.id,'collection');const rd=x=>{const m={};((x&&x.hours)||[]).forEach(h=>{if(h&&h.reading!==''&&h.reading!=null)m[h.machine]=num(h.reading);});return m;};
+  const a=rd(d),z=rd(c);return Object.keys({...a,...z}).map(m=>({machine:m,out:a[m],back:z[m],used:a[m]!=null&&z[m]!=null?r2(z[m]-a[m]):null}));}
+function hireBillHtml(b,items){
+  const st=hireBookState(b);const coll=hireCheck(b.id,'collection');if(st!=='returned'&&!coll)return '';
+  const cfg=hireCfg(),B=hireBill(b,items),open=ui.hireBill===b.id;
+  const notFull=coll&&coll.fuel==='not_full';const dmg=coll&&coll.note;
+  const flags=[notFull&&!num(b.fuelL)?'came back <b>not full of fuel</b> — add the litres':'',dmg&&!(b.extras||[]).length?'collection note: “'+esc(coll.note)+'” — add a damage charge if needed':''].filter(Boolean);
+  const head=`<div class="hb-head"><b>Final bill</b> ${money(B.total)} inc VAT ${hireBillPill(b)}${flags.length?` <span class="pill bad">${flags.length} to check</span>`:''}<button type="button" class="btn sm ghost" data-act="hireBillOpen" data-id="${b.id}">${open?'Close':'Open'}</button></div>`;
+  if(!open)return `<div class="hb">${head}</div>`;
+  const xrow=(x,i)=>`<div class="hb-x"><input value="${esc(x.desc||'')}" placeholder="e.g. Damage to bucket teeth" data-chg="hireXtra" data-id="${b.id}" data-i="${i}" data-k="desc" aria-label="Charge description"><input value="${esc(nf(x.amt))}" inputmode="decimal" placeholder="£" data-chg="hireXtra" data-id="${b.id}" data-i="${i}" data-k="amt" aria-label="Charge amount"><button type="button" class="btn sm ghost" data-act="hireXtraDel" data-id="${b.id}" data-i="${i}" aria-label="Remove">✕</button></div>`;
+  const hrs=hireHours(b);
+  return `<div class="hb">${head}
+    ${flags.length?`<div class="note warn" style="margin:8px 0 0">${flags.join('<br>')}</div>`:''}
+    <div class="hb-b">
+      <label class="hb-fuel"><span>Fuel to charge${notFull?' (came back not full)':''}</span><input value="${esc(nf(b.fuelL))}" inputmode="decimal" placeholder="0" data-chg="hireBook" data-id="${b.id}" data-k="fuelL" aria-label="Litres"> <span>litres × ${money(cfg.fuel)}</span></label>
+      <div class="sub" style="margin:8px 0 4px">Extra charges (damage, cleaning, extra hours…)</div>
+      ${(b.extras||[]).map(xrow).join('')}
+      <button type="button" class="btn sm ghost" data-act="hireXtraAdd" data-id="${b.id}">+ Add charge</button>
+      ${hrs.length?`<div class="sub" style="margin-top:8px">Hours: ${hrs.map(h=>esc(h.machine)+' '+(h.out!=null?h.out:'?')+' → '+(h.back!=null?h.back:'?')+(h.used!=null?' (<b>'+h.used+' h used</b>)':'')).join(' · ')}</div>`:''}
+      <table class="hb-t"><tbody>${B.lines.map(l=>`<tr><td>${esc(l.desc)}</td><td class="n">${money(l.amt)}</td></tr>`).join('')}
+        <tr class="hb-s"><td>Subtotal (ex VAT)</td><td class="n">${money(B.sub)}</td></tr><tr><td>VAT 20%</td><td class="n">${money(B.vat)}</td></tr><tr class="hb-tot"><td>Total</td><td class="n">${money(B.total)}</td></tr></tbody></table>
+      ${B.deposit?`<label class="hc-row" style="margin-top:6px"><input type="checkbox" data-chg="hireBook" data-id="${b.id}" data-k="depBack"${b.depBack?' checked':''}> <span>Deposit of ${money(B.deposit)} returned to the customer</span></label>`:''}
+      <div class="hb-act"><button type="button" class="btn sm" data-act="hireBillPdf" data-id="${b.id}">Final total PDF</button></div>
+      <div class="hb-st"><span class="sub">In Xero:</span>
+        ${[['','Not invoiced'],['invoiced','Invoiced'],['paid','Paid']].map(([k,l])=>`<button type="button" class="btn sm${(b.bill||'')===k?'':' ghost'}" data-act="hireBillSt" data-id="${b.id}" data-v="${k}">${l}</button>`).join('')}
+        <input value="${esc(b.xeroRef||'')}" placeholder="Xero invoice no." data-chg="hireBook" data-id="${b.id}" data-k="xeroRef" aria-label="Xero invoice number" style="max-width:150px">
+      </div>
+    </div></div>`;
+}
+/* shared print shell */
+function hireDoc(title,inner){const w=window.open('','_blank');if(!w){toast('Allow pop-ups to save the PDF');return null;}
+  const write=html=>{w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>@page{size:A4;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#e9e3da}@media print{.noprint{display:none}body{background:#fff}}'+FIT_CSS+'</style></head><body>'+printBar()+'<div class="pdfdoc">'+html+'</div>'+pdfKitScript(title,'.pdfdoc')+'</body></html>');w.document.close();};
+  write(inner||'<p style="font:16px Arial;padding:30px;text-align:center">Getting the photos…</p>');return {w,write};}
+const HD={navy:'#273E57',ink:'#1D2C3D',line:'#D3C9BB',muted:'#586574',band:'#EDE7DF'};
+const hdHead=(title,sub)=>`<div style="background:${HD.navy};color:#F4EFE8;padding:20px 24px;display:flex;align-items:center;gap:16px"><img src="https://dandcgroundworks.com/assets/logo.png" alt="" width="60" height="60" style="border-radius:50%;background:#fff;flex:0 0 auto"><div><div style="font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.82">D&amp;C Groundworks &amp; Civils Ltd</div><div style="font-size:22px;font-weight:700;letter-spacing:.02em">${title}</div><div style="font-size:12px;opacity:.85;margin-top:2px">${sub}</div></div></div>`;
+const hdBox=(rows)=>`<table style="width:100%;border-collapse:collapse;margin:14px 0 0;font-size:13px">${rows.filter(r=>r[1]).map(r=>`<tr><td style="padding:5px 24px 5px 24px;width:150px;color:${HD.muted};vertical-align:top">${r[0]}</td><td style="padding:5px 24px 5px 0;font-weight:600">${r[1]}</td></tr>`).join('')}</table>`;
+const hdWrap=x=>`<div style="max-width:760px;margin:0 auto;background:#fff;color:${HD.ink};font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.4;padding-bottom:20px">${x}</div>`;
+const hdWhen=b=>{const cd=hireCollDay(b);return [fmtD(b.from,true)+(b.fromTime?' '+b.fromTime:''),b.rolling?'Rolling — until further notice':fmtD(b.to||b.from,true),!b.rolling&&cd!==(b.to||b.from)?fmtD(cd,true)+(b.toTime?' '+b.toTime:''):(b.toTime||'')];};
+/* 1) the final bill PDF — everything you need to raise the invoice in Xero */
+function hireBillPrint(b){const items=hireItems(),B=hireBill(b,items);const d=hireCheck(b.id,'delivery'),c=hireCheck(b.id,'collection');const [on,off,col]=hdWhen(b);
+  const cL=`padding:8px 12px;border-bottom:1px solid ${HD.line}`,cR=cL+';text-align:right;white-space:nowrap',th=`padding:9px 12px;background:${HD.navy};color:#F4EFE8;font-weight:700;font-size:12px`;
+  const chk=(x,l)=>x?`${l} ${new Date(x.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} by ${esc(x.by||'')}${x.fuel==='not_full'?' — <b>not full of fuel</b>':x.fuel==='full'?' — full of fuel':''}${x.signer?' — signed by '+esc(x.signer):x.nosig?' — customer not on site':''}`:'';
+  const hrs=hireHours(b);
+  const inner=hdWrap(hdHead('HIRE — FINAL TOTAL',`Ref ${esc(hireRef(b))} · ${fmtD(todayISO(),true)}`)
+    +hdBox([['Customer',esc(b.customer||'')],['Phone',esc(b.phone||'')],['Site',esc(b.site||'')],['On hire',on],['Off hire (last day charged)',off],['Collected',c?new Date(c.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):col],['Days charged',String(B.days)]])
+    +`<div style="padding:14px 24px 0"><table style="width:100%;border-collapse:collapse"><thead><tr><th style="${th};text-align:left">Description</th><th style="${th};text-align:right">Qty</th><th style="${th};text-align:right">Unit £</th><th style="${th};text-align:right">Amount £</th></tr></thead><tbody>
+      ${B.lines.map(l=>`<tr><td style="${cL}">${esc(l.desc)}</td><td style="${cR}">${l.qty}</td><td style="${cR}">${money(l.unit)}</td><td style="${cR}">${money(l.amt)}</td></tr>`).join('')}
+      <tr><td colspan="3" style="${cR};font-weight:700">Subtotal (ex VAT)</td><td style="${cR};font-weight:700">${money(B.sub)}</td></tr>
+      <tr><td colspan="3" style="${cR}">VAT 20%</td><td style="${cR}">${money(B.vat)}</td></tr>
+      <tr><td colspan="3" style="padding:10px 12px;background:${HD.navy};color:#fff;text-align:right;font-weight:700">TOTAL</td><td style="padding:10px 12px;background:${HD.navy};color:#fff;text-align:right;font-weight:700;white-space:nowrap">${money(B.total)}</td></tr></tbody></table></div>`
+    +(B.deposit?`<div style="margin:12px 24px 0;background:${HD.band};border-radius:8px;padding:10px 14px">Deposit taken: <b>${money(B.deposit)}</b> — ${b.depBack?'returned to the customer':'<b>held</b> (not deducted above)'}</div>`:'')
+    +`<div style="margin:12px 24px 0;font-size:12px;color:${HD.muted}">${[chk(d,'Delivered'),chk(c,'Collected')].filter(Boolean).join('<br>')}${hrs.length?'<br>Hours: '+hrs.map(h=>esc(h.machine)+' '+(h.out!=null?h.out:'?')+' → '+(h.back!=null?h.back:'?')+(h.used!=null?' ('+h.used+' h)':'')).join(' · '):''}${c&&c.note?'<br>Collection note: “'+esc(c.note)+'”':''}</div>`
+    +`<div style="margin:14px 24px 0;border-top:1px solid ${HD.line};padding-top:10px;font-size:11.5px;color:${HD.muted}">For Xero: new invoice to <b>${esc(b.customer||'')}</b>, reference <b>${esc(hireRef(b))}</b>, one line per row above (amounts ex VAT, 20% VAT on income).</div>`);
+  hireDoc('Hire final total '+hireRef(b)+' '+(b.customer||''),inner);}
+/* 2) the customer's delivery / collection note — terms, kit, photos, signature */
+async function hireNotePrint(b,kind){const c=hireCheck(b.id,kind);if(!c){toast('No '+kind+' check yet');return;}const cfg=hireCfg();
+  const doc=hireDoc((kind==='delivery'?'Delivery':'Collection')+' note '+hireRef(b)+' '+(b.customer||''));if(!doc)return;
+  const ph=(c.photos||[]).filter(x=>x&&x.path);
+  if(typeof signDocUrl==='function')await Promise.all(ph.filter(x=>!HIREIMG[x.path]).map(x=>signDocUrl(x.path).then(u=>{const v=u&&(u.signedUrl||(u.data&&u.data.signedUrl)||u);if(typeof v==='string')HIREIMG[x.path]=v;}).catch(()=>{})));
+  const [on,off,col]=hdWhen(b);const when=new Date(c.at);const hrs=(c.hours||[]).filter(h=>h&&h.reading!=='');
+  const B=hireBill(b);
+  const inner=hdWrap(hdHead(kind==='delivery'?'HIRE — DELIVERY NOTE':'HIRE — COLLECTION NOTE',`Ref ${esc(hireRef(b))} · ${when.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} ${when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`)
+    +hdBox([['Customer',esc(b.customer||'')],['Site',esc(b.site||'')],['Equipment',esc(hireLineNames(b).join(', '))],['On hire',on],['Off hire',off],['Collection',col],['Hire price',kind==='delivery'&&!b.rolling&&num(b.price)?money(num(b.price))+' + VAT':''],[kind==='delivery'?'Delivered by':'Collected by',esc(c.by||'')],['Fuel',c.fuel==='full'?'Full':c.fuel==='not_full'?'Not full':''],['Hours meter',hrs.map(h=>esc(h.machine)+': '+esc(h.reading)).join(' · ')],['Notes',esc(c.note||'')]])
+    +(ph.length?`<div style="padding:12px 24px 0"><div style="font-weight:700;color:${HD.navy};margin-bottom:6px">Condition photos</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${ph.map(x=>`<div style="font-size:10px;color:${HD.muted}">${HIREIMG[x.path]?`<img src="${esc(HIREIMG[x.path])}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;border:1px solid ${HD.line}">`:''}${esc((x.machine?x.machine+' · ':'')+(x.side||''))}</div>`).join('')}</div></div>`:'')
+    +(kind==='delivery'?`<div style="margin:14px 24px 0;background:${HD.band};border-radius:8px;padding:12px 14px;font-size:11.5px;white-space:pre-line"><b style="color:${HD.navy}">Hire terms</b>\n${esc(cfg.terms.replace(/\{fuel\}/g,cfg.fuel.toFixed(2)))}</div>`:'')
+    +`<div style="margin:14px 24px 0;display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap"><div>${c.signature?`<img src="${esc(c.signature)}" style="height:70px;border-bottom:1px solid ${HD.ink}">`:`<div style="height:70px;width:220px;border-bottom:1px solid ${HD.ink}"></div>`}<div style="font-size:12px;color:${HD.muted}">${c.signer?'Signed by '+esc(c.signer)+(kind==='delivery'?' — accepts the equipment in the condition shown and the hire terms':' — confirms the collection'):c.nosig?'Customer not on site to sign':'Customer signature'}</div></div></div>`
+    +`<div style="margin:16px 24px 0;color:${HD.muted};font-size:12px">D&amp;C Groundworks &amp; Civils Ltd · dandcgroundworks.com</div>`);
+  doc.write(inner);}
+/* earnings per machine: days out + income, this month and this year */
+function hireEarnTab(items){
+  const all=hireBookings().filter(b=>b.from);const td=todayISO(),y0=td.slice(0,4)+'-01-01',m0=td.slice(0,7)+'-01';
+  const ov=(a,b,f,t)=>{const s=a>f?a:f,e=b<t?b:t;return e<s?0:hireDays(s,e);};
+  const rows=items.map(it=>({it,dm:0,dy:0,inc:0,incM:0,n:0}));const extra={dc:0,fuel:0,x:0};
+  all.forEach(b=>{const end=b.rolling?hireEnd(b):(b.to||b.from);const ids=hireLineItems(b);const days=hireDays(b.from,end);
+    const B=hireBill(b,items);const machineLines=B.lines.slice(0,ids.length);const baseSum=machineLines.reduce((s,l)=>s+l.amt,0);
+    const adj=B.lines.filter(l=>/^Discount|^Adjustment/.test(l.desc)).reduce((s,l)=>s+l.amt,0);
+    const dy=ov(b.from,end,y0,td.slice(0,4)+'-12-31');if(!dy)return;const share=dy/days;const dm=ov(b.from,end,m0,td.slice(0,7)+'-31');
+    ids.forEach((id,i)=>{const r=rows.find(x=>x.it.id===id);if(!r)return;const l=machineLines[i]?machineLines[i].amt:0;const inc=(l+(baseSum?adj*l/baseSum:0))*share;
+      r.dy+=dy;r.dm+=dm;r.inc+=inc;r.incM+=dm?inc*dm/dy:0;r.n++;});
+    extra.dc+=num(b.delivery)*share;extra.fuel+=num(b.fuelL)*hireCfg().fuel*share;extra.x+=(b.extras||[]).reduce((s,x)=>s+num(x.amt),0)*share;});
+  const daysYr=hireDays(y0,td),daysMo=hireDays(m0,td);const tot=rows.reduce((s,r)=>s+r.inc,0)+extra.dc+extra.fuel+extra.x;
+  rows.sort((a,b)=>b.inc-a.inc);
+  const pc=(d,n)=>n?Math.min(100,Math.round(d/n*100)):0;
+  const body=rows.map(r=>`<tr><td><b>${esc(r.it.name||'')}</b><div class="sub">${r.n} hire${r.n!==1?'s':''} this year</div></td><td class="n">${r.dm} <span class="sub">(${pc(r.dm,daysMo)}%)</span></td><td class="n">${r.dy} <span class="sub">(${pc(r.dy,daysYr)}%)</span></td><td class="n"><b>${money0(r.inc)}</b></td></tr>`).join('');
+  return `<section class="panel"><div class="panel-h"><h3>Earnings per machine</h3><span class="sub">${td.slice(0,4)} so far, ex VAT</span></div><div class="panel-b">
+    <div class="lab-top" style="margin-bottom:12px"><div><span class="sub">Hire income this year</span><b>${money0(tot)}</b></div><div><span class="sub">of which delivery</span><b>${money0(extra.dc)}</b></div><div><span class="sub">fuel &amp; extra charges</span><b>${money0(extra.fuel+extra.x)}</b></div></div>
+    ${items.length?`<div class="scroll-x"><table class="grid tm"><thead><tr><th>Machine</th><th class="n">Days out · month</th><th class="n">Days out · year</th><th class="n">Earned · year</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="sub" style="margin:8px 0 0">% = share of days it was out on hire. A machine that's rarely out is costing you yard space and finance — worth pricing sharper or selling.</p>`:empty('No kit yet','Add your machines on Rates.')}
+  </div></section>`;}
+/* saved customers: everyone you've hired to before */
+function hireCustomers(){const m={};hireBookings().slice().sort((a,b)=>String(a.from||'').localeCompare(String(b.from||''))).forEach(b=>{const n=(b.customer||'').trim();if(!n)return;const k=n.toLowerCase();const c=m[k]||(m[k]={name:n,phone:'',site:'',n:0,spend:0,last:''});c.n++;c.spend+=num(b.price);if(b.phone)c.phone=b.phone;if(b.site)c.site=b.site;c.last=b.from||c.last;});return Object.values(m).sort((a,b)=>b.last.localeCompare(a.last));}
+document.addEventListener('change',e=>{const t=e.target;if(!t||t.id!=='hireBook-customer')return;const c=hireCustomers().find(x=>x.name.toLowerCase()===t.value.trim().toLowerCase());if(!c)return;
+  const ph=document.getElementById('hireBook-phone'),si=document.getElementById('hireBook-site');if(ph&&!ph.value)ph.value=c.phone;if(si&&!si.value)si.value=c.site;
+  const n=document.getElementById('hb-cust-note');if(n)n.textContent=`Returning customer — ${c.n} hire${c.n>1?'s':''} before, last ${fmtD(c.last,true)}${c.spend?' · '+money0(c.spend)+' spent':''}. Phone and address filled in.`;});
 function hireChecksHtml(b,items){
   const st=hireBookState(b),out=[];
   if(st!=='returned'&&!b.driver)out.push(`<div class="note warn" style="margin:6px 0 0">Pick <b>who delivers</b> (Edit) — the delivery won't show on anyone's app until you do.</div>`);
@@ -2121,7 +2240,7 @@ function hireChecksHtml(b,items){
     const t=when?when.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' '+when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
     const fuel=c.fuel==='full'?'Full of fuel':c.fuel==='not_full'?'<b class="bad-t">Not full of fuel</b>':'';
     const key=b.id+'__'+kind,open=ui.hirePh===key;
-    out.push(`<div class="hc-done"><div><span class="hc-tick">✓</span> <b>${lbl}</b> · ${esc(t)} · ${esc(c.by||'')}${fuel?' · '+fuel:''}${c.note?`<div class="sub">“${esc(c.note)}”</div>`:''}${c.signature?`<div class="hc-sig"><img alt="Customer signature" src="${esc(c.signature)}"><span class="sub">Signed by ${esc(c.signer||'the customer')}</span></div>`:c.nosig?'<div class="sub">Customer not on site to sign</div>':''}</div>${ph.length?`<button type="button" class="btn sm ghost" data-act="hirePh" data-v="${esc(key)}">${open?'Hide':'Photos'} (${ph.length})</button>`:''}</div>`
+    out.push(`<div class="hc-done"><div><span class="hc-tick">✓</span> <b>${lbl}</b> · ${esc(t)} · ${esc(c.by||'')}${fuel?' · '+fuel:''}${c.note?`<div class="sub">“${esc(c.note)}”</div>`:''}${(c.hours||[]).filter(h=>h&&h.reading!=='').length?`<div class="sub">Hours: ${(c.hours||[]).filter(h=>h&&h.reading!=='').map(h=>esc(h.machine)+' '+esc(h.reading)).join(' · ')}</div>`:''}${c.signature?`<div class="hc-sig"><img alt="Customer signature" src="${esc(c.signature)}"><span class="sub">Signed by ${esc(c.signer||'the customer')}</span></div>`:c.nosig?'<div class="sub">Customer not on site to sign</div>':''}<button type="button" class="btn sm ghost" style="margin-top:6px" data-act="hireNote" data-id="${b.id}" data-v="${kind}">${kind==='delivery'?'Delivery':'Collection'} note PDF</button></div>${ph.length?`<button type="button" class="btn sm ghost" data-act="hirePh" data-v="${esc(key)}">${open?'Hide':'Photos'} (${ph.length})</button>`:''}</div>`
       +(open?`<div class="hc-grid">${ph.map(x=>`<button type="button" class="hc-ph" data-act="hirePhOpen" data-v="${esc(x.path)}">${HIREIMG[x.path]?`<img alt="" src="${esc(HIREIMG[x.path])}">`:'<span class="hc-load">Loading…</span>'}<span>${esc((x.machine?x.machine+' · ':'')+(x.side||''))}</span></button>`).join('')}</div>`:''));});
   return out.join('');
 }
@@ -2172,11 +2291,11 @@ document.addEventListener('change',e=>{const t=e.target;if(t&&t.name==='mode'&&t
 function hireBookState(b){if(b.status==='returned')return 'returned';const td=todayISO();if(b.status==='out')return 'out';if(b.from&&b.from<=td&&(b.rolling||(b.to||b.from)>=td))return 'due';if(b.from&&b.from>td)return 'soon';return 'open';}
 views.hire=()=>{
   const tab=ui.hireTab||'bookings';
-  const myN=hrOfficeJobs().length;const seg=[['mine','My deliveries'+(myN?' ('+myN+')':'')],['bookings','Bookings'],['schedule','Schedule'],['rates','Rates']].map(([k,l])=>`<button type="button" class="btn sm${tab===k?'':' ghost'}" data-act="hireTab" data-v="${k}" aria-current="${tab===k?'page':'false'}">${l}</button>`).join('');
+  const myN=hrOfficeJobs().length;const seg=[['mine','My deliveries'+(myN?' ('+myN+')':'')],['bookings','Bookings'],['schedule','Schedule'],['earn','Earnings'],['rates','Rates']].map(([k,l])=>`<button type="button" class="btn sm${tab===k?'':' ghost'}" data-act="hireTab" data-v="${k}" aria-current="${tab===k?'page':'false'}">${l}</button>`).join('');
   const head=`<div class="head"><div><h2>Hire</h2><p class="sub">Your plant on hire — bookings, what's out when, and the rate schedule you send to enquiries.</p></div></div><div class="seg-row" style="display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap">${seg}</div>`;
   const items=hireItems();
   if(tab==='mine')return head+hrView(HR_OFFICE,'My deliveries','Plant you\u2019re dropping off or collecting. Tap the address for directions, then do the checklist on site.')+(HR.open?'':'<p class="sub" style="margin:8px 2px">'+'Only bookings with you as the driver show here. Dave\u2019s show on his app.</p>');
-  return head+(tab==='rates'?hireRatesTab(items):tab==='schedule'?hireScheduleTab(items):hireBookingsTab(items));
+  return head+(tab==='earn'?hireEarnTab(items):tab==='rates'?hireRatesTab(items):tab==='schedule'?hireScheduleTab(items):hireBookingsTab(items));
 };
 function hireItemOpts(items,cur){return `<option value="">— pick the kit —</option>`+items.map(it=>`<option value="${esc(it.id)}"${cur===it.id?' selected':''}>${esc(it.name||'(no name)')}</option>`).join('');}
 function hireKitPicker(items,picked,id){const sel=picked||new Set();
@@ -2186,7 +2305,7 @@ function hireBookingsTab(items){
   const all=hireBookings();
   const addForm=`<section class="panel"><div class="panel-h"><h3>New booking</h3></div><form class="panel-b form" data-form="hireBook">
     ${hireKitPicker(items,null,'')}
-    ${fld('hireBook','customer','Customer','',{cls:'wide',attrs:'autocomplete="off"'})}
+    ${fld('hireBook','customer','Customer','',{cls:'wide',attrs:'autocomplete="off" list="hb-custs"'})}<datalist id="hb-custs">${hireCustomers().map(c=>`<option value="${esc(c.name)}"></option>`).join('')}</datalist><p class="sub" id="hb-cust-note" style="margin:-4px 0 0;grid-column:1/-1"></p>
     ${fld('hireBook','phone','Phone','',{type:'tel',cls:'wide'})}
     ${fld('hireBook','from','On-hire date','',{type:'date'})}
     ${fld('hireBook','fromTime','Delivery time','',{type:'time'})}
@@ -2202,7 +2321,9 @@ function hireBookingsTab(items){
     <div class="go"><button class="btn">Add booking</button></div></form></section>`;
   const order={due:0,out:1,soon:2,open:3,returned:4};
   const rows=all.slice().sort((a,b)=>{const sa=order[hireBookState(a)]??3,sb=order[hireBookState(b)]??3;return (sa-sb)||String(a.from||'').localeCompare(String(b.from||''));}).map(b=>hireBookingRow(b,items,all)).join('');
-  const listPanel=`<section class="panel"><div class="panel-h"><h3>Bookings <span class="sub">${all.length}</span></h3></div>${all.length?`<ul class="items">${rows}</ul>`:empty('No bookings yet','Add your first booking above. Tick the kit, the customer and the dates — the price is suggested from your rate schedule.')}</section>`;
+  const toInv=all.filter(b=>b.status==='returned'&&b.bill!=='invoiced'&&b.bill!=='paid'),unpaid=all.filter(b=>b.bill==='invoiced');
+  const moneyNote=(toInv.length||unpaid.length)?`<div class="note warn" style="margin:0 0 12px">${toInv.length?`<b>${toInv.length} hire${toInv.length>1?'s':''} to invoice</b> · ${money(toInv.reduce((s,b)=>s+hireBill(b,items).total,0))} inc VAT`:''}${toInv.length&&unpaid.length?' &nbsp;·&nbsp; ':''}${unpaid.length?`${unpaid.length} invoiced, waiting to be paid · ${money(unpaid.reduce((s,b)=>s+hireBill(b,items).total,0))}`:''}</div>`:'';
+  const listPanel=moneyNote+`<section class="panel"><div class="panel-h"><h3>Bookings <span class="sub">${all.length}</span></h3></div>${all.length?`<ul class="items">${rows}</ul>`:empty('No bookings yet','Add your first booking above. Tick the kit, the customer and the dates — the price is suggested from your rate schedule.')}</section>`;
   return fold('hireNewBook','+ New booking',addForm,!all.length)+listPanel;
 }
 function hireBookingRow(b,items,all){
@@ -2233,7 +2354,7 @@ function hireBookingRow(b,items,all){
     :`<button type="button" class="btn sm" data-act="hireOut" data-id="${b.id}">On hire</button>`)
     +(st!=='returned'?`<button type="button" class="btn sm ghost" data-act="hireExtOpen" data-id="${b.id}">${b.rolling?'Off-hire / dates':'Extend hire'}</button>`:'')
     +`<button type="button" class="btn sm ghost" data-act="hireEdit" data-id="${b.id}">Edit</button>${del('hire_bookings/'+b.id,'Delete')}`;
-  return `<li class="item"><div class="item-main"><strong>${esc(nm)} ${pills}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}${b.driver?`<div class="sub">Driver: ${esc(hireDriverName(b.driver)||'—')}</div>`:''}${hireChecksHtml(b,items)}${hireExtLog(b)}${ui.hireExt===b.id?hireExtForm(b):''}</div><div class="item-act">${acts}</div></li>`;
+  return `<li class="item"><div class="item-main"><strong>${esc(nm)} ${pills}${hireBillPill(b)}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}${b.driver?`<div class="sub">Driver: ${esc(hireDriverName(b.driver)||'—')}</div>`:''}${hireChecksHtml(b,items)}${hireBillHtml(b,items)}${hireExtLog(b)}${ui.hireExt===b.id?hireExtForm(b):''}</div><div class="item-act">${acts}</div></li>`;
 }
 function hireScheduleTab(items){
   const all=hireBookings();
@@ -2276,7 +2397,9 @@ function hireRatesTab(items){
     ${cinp('radius','Within','placeholder="10 miles"')}
     ${cinp('extra','Beyond that','placeholder="e.g. £1.20 / mile"')}
     ${cinp('validity','Prices valid (days)','inputmode="numeric"')}
+    ${cinp('fuel','Fuel surcharge £ / litre','inputmode="decimal" placeholder="3.50"')}
     <label class="f wide"><span>Notes (foot of PDF)</span><textarea rows="3" data-chg="hireSet" data-k="notes" aria-label="Notes" placeholder="All rates exclude VAT and are subject to availability…">${esc(cfg.notes)}</textarea></label>
+    <label class="f wide"><span>Hire terms (printed on the customer's delivery note — {fuel} becomes your fuel rate)</span><textarea rows="7" data-chg="hireSet" data-k="terms" aria-label="Hire terms">${esc(cfg.terms)}</textarea></label>
   </div></section>`;
   return addForm+itemsPanel+cfgPanel;
 }
@@ -2338,6 +2461,12 @@ const actions={
   hireReturn(d){write('hire_bookings',d.id,'update',{status:'returned',offHire:todayISO()});toast('Marked returned');},
   hireReopen(d){write('hire_bookings',d.id,'update',{status:'booked',offHire:''});},
   hireEdit(d){ui.hireEdit=d.id;render();},
+  hireBillOpen(d){ui.hireBill=ui.hireBill===d.id?null:d.id;render();},
+  hireBillSt(d){write('hire_bookings',d.id,'update',{bill:d.v,billAt:d.v?todayISO():''});toast(d.v==='paid'?'Marked paid':d.v==='invoiced'?'Marked invoiced in Xero':'Back to not invoiced');},
+  hireBillPdf(d){const b=hireBookings().find(x=>x.id===d.id);if(b)hireBillPrint(b);},
+  hireNote(d){const b=hireBookings().find(x=>x.id===d.id);if(b)hireNotePrint(b,d.v);},
+  hireXtraAdd(d){const b=S.hire_bookings[d.id];if(!b)return;write('hire_bookings',d.id,'update',{extras:[...(b.extras||[]),{desc:'',amt:''}]});setTimeout(()=>{const a=document.querySelectorAll(`[data-chg=hireXtra][data-id="${d.id}"][data-k=desc]`);if(a.length)a[a.length-1].focus();},80);},
+  hireXtraDel(d){const b=S.hire_bookings[d.id];if(!b)return;const x=(b.extras||[]).slice();x.splice(+d.i,1);write('hire_bookings',d.id,'update',{extras:x});},
   hireExtOpen(d){ui.hireExt=ui.hireExt===d.id?null:d.id;render();},
   hireExtClose(){ui.hireExt=null;render();},
   hireEditDone(){ui.hireEdit=null;render();},
@@ -2661,7 +2790,8 @@ const changes={
   emp(d,v){write('employees',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
   empActive(d,v,el){write('employees',d.id,'update',{active:el.checked});},
   hireItem(d,v){const num_k=['d1','d2','d35','wk'];write('hire_items',d.id,'update',{[d.k]:num_k.includes(d.k)?nf(v):v});},
-  hireBook(d,v){const b=S.hire_bookings[d.id];if(!b)return;let patch={[d.k]:v};if(d.k==='price'||d.k==='deposit')patch[d.k]=nf(v);write('hire_bookings',d.id,'update',patch);},
+  hireXtra(d,v){const b=S.hire_bookings[d.id];if(!b)return;const x=(b.extras||[]).map(y=>({...y}));if(!x[+d.i])return;x[+d.i][d.k]=d.k==='amt'?nf(v):v;write('hire_bookings',d.id,'update',{extras:x});},
+  hireBook(d,v,el){const b=S.hire_bookings[d.id];if(!b)return;let patch={[d.k]:v};if(d.k==='price'||d.k==='deposit'||d.k==='fuelL')patch[d.k]=nf(v);if(d.k==='depBack')patch[d.k]=!!(el&&el.checked);write('hire_bookings',d.id,'update',patch);},
   hireBookKit(d,v,el){const b=S.hire_bookings[d.id];if(!b)return;let lines=hireLines(b).slice();const id=d.k;if(el.checked){if(!lines.some(l=>l.item===id)){const it=S.hire_items[id];lines.push({item:id,itemName:(it&&it.name)||''});}}else{lines=lines.filter(l=>l.item!==id);}write('hire_bookings',d.id,'update',{lines,item:'',itemName:''});},
   hireSet(d,v){hireSave({[d.k]:v});},
   sitePhotos(d,v,el){const files=[...(el.files||[])];el.value='';if(files.length)addSitePhotos(d.id,files);},
@@ -3563,6 +3693,14 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:5,d:'8 Dec 2026',items:[
+    {who:'driver',t:'Deliveries checklist: there\u2019s now a box for the hours meter reading on each machine — pop it in at delivery and again at collection.'},
+    {who:'director',t:'Hire: once a hire is collected, open its Final bill — add fuel litres and any damage or extra charges, then tap Final total PDF to raise it in Xero. Mark it Invoiced / Paid and the deposit returned.'},
+    {who:'director',t:'Hire: Delivery note and Collection note PDFs for the customer — terms, photos, hours and their signature.'},
+    {who:'director',t:'Hire → Earnings: days out and money earned per machine, this month and this year.'},
+    {who:'director',t:'New booking remembers your customers — pick a name and the phone and address fill in.'},
+    {who:'director',t:'Hire → Rates: set your fuel surcharge per litre and your hire terms.'}
+  ]},
   {v:4,d:'8 Dec 2026',items:[
     {who:'driver',t:'New 🚚 Deliveries tab — when you\u2019re down to drop off or collect hire plant, it shows here with the day, the time, the address (tap it for directions), the machines and the customer\u2019s number.'},
     {who:'driver',t:'Tap “Start delivery checklist” on site: tick delivered, tick full of fuel, and take a photo of all 4 sides of every machine (front, back, left, right).'},
