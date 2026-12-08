@@ -1194,6 +1194,7 @@ views.overview=()=>{
   tVis.forEach(v=>TL('--info',`<button type="button" class="link sdl-t" ${v.vkind==='p'?`data-act="openProject" data-id="${v.id}"`:`data-act="searchGo" data-k="q" data-id="${v.id}"`}>${v.visitTime?esc(v.visitTime)+' · ':''}${esc(v.client||'Visit')}</button>`,['Site visit'+(v.visitBy?' · '+esc(v.visitBy):''),v.site?esc(v.site)+mapLink(v.site):'',v.visitDone?'Done':''].filter(Boolean).join(' · '),v.phone?`<a class="td-call" href="${esc(telHref(v.phone))}">📞 ${esc(v.phone)}</a>`:''));
   list('events').filter(e=>e.from&&e.from<=today&&evEnd(e)>=today).forEach(e=>{const g=gangOf(e.gang);TL(g?g.c:evCat(e).c,`<span class="sdl-t">${esc(evLabel(e))}</span>`,e.site?esc(e.site)+mapLink(e.site):'');});
   list('holidays').filter(h=>h.status==='approved'&&h.from&&h.to&&h.from<=today&&h.to>=today).forEach(h=>TL('--muted',`<span class="sdl-t">${esc((h.name||'Crew')+' off')}</span>`,h.time&&h.from===h.to?'from '+esc(h.time):''));
+  hireOnDay(today).forEach(h=>TL('--ev-plant',`<button type="button" class="link sdl-t" data-act="hireGo" data-id="${h.b.id}">${h.k==='Collect'?'⬆ Collect':'⬇ '+h.k}${h.time?' '+esc(h.time):''} · ${esc(h.nm)}</button>`,['Plant hire',h.b.customer?esc(h.b.customer):'',h.drv?esc(h.drv.split(' ')[0]):'',h.b.site?esc(h.b.site)+mapLink(h.b.site):''].filter(Boolean).join(' · ')));
   dayNoteItems(today).forEach(n=>TL('--note',`<span class="sdl-t td-note">${esc(n.text)}</span>`,'Note'));
   const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="thisWeek">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
   return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${todaySec}${attention}${diary}${statsSec}${setup}${timeoff}${projects}`;
@@ -1359,6 +1360,7 @@ views.schedule=()=>{
         ?`<form class="vnotes-edit" data-form="vnoteEdit"><label class="f full"><span>Meeting notes</span><textarea id="vnoteEdit-text" name="text" rows="7">${esc(dv('vnoteEdit','text',q.meetNotes))}</textarea></label><div class="go"><button class="btn sm">Save notes</button><button type="button" class="btn sm ghost" data-act="cancel">Cancel</button></div></form>`
         :q.meetNotes?`<div class="vnotes"><span class="vnotes-h">Meeting notes</span>${esc(q.meetNotes)}</div>`:''],
         (q.visitDone?'':`<button type="button" class="btn sm" data-act="visitDone" data-id="${q.id}" data-vkind="${q.vkind}">Meeting done</button>`)+(ui.edit==='vnote/'+q.vkind+'/'+q.id?'':`<button type="button" class="btn sm ghost" data-act="vnoteEditOpen" data-key="vnote/${q.vkind}/${q.id}">${q.meetNotes?'Edit notes':'Add notes'}</button>`+(q.meetNotes?`<button type="button" class="btn sm ghost" data-act="vnoteCopy" data-id="${esc(q.id)}" data-vkind="${q.vkind}">Copy</button>`:'')))))+
+      sec('Plant hire',hireOnDay(sd).map(h=>li('--ev-plant',`<strong>${h.k==='Collect'?'⬆ Collect':'⬇ '+h.k}${h.time?' '+esc(h.time):''} · ${esc(h.nm)}</strong>${h.b.customer?' · '+esc(h.b.customer):''}`,[h.drv?'Driver: '+esc(h.drv):'No driver set',contact(h.b.phone,h.b.site)],`<button type="button" class="btn sm ghost" data-act="hireGo" data-id="${h.b.id}">Open booking</button>`)))+
       sec('Quotes due',dDue.map(q=>li('--warn',`<strong>${esc(q.client||'Quote')}</strong>${q.job?' · '+esc(q.job):''}`,[contact(q.phone,q.site)])))+
       sec("Who's off",dOff.map(h=>li('--muted',`<strong>${esc(h.name||'Crew')}</strong>`,[holSpan(h)+((h.time&&h.from===h.to)?' · part day '+esc(h.time):'')+(h.reason?' · '+esc(h.reason):'')])));
     const dNotes=dayNoteItems(sd);
@@ -1384,6 +1386,7 @@ views.schedule=()=>{
     schedVisits.filter(q=>q.visitDate===d.day).sort((a,b)=>String(a.visitTime||'').localeCompare(String(b.visitTime||''))).forEach(q=>L('--info',(q.visitTime?esc(q.visitTime)+' · ':'')+esc(q.client||'Visit'),['Site visit'+(q.visitBy?' · '+esc(q.visitBy):''),q.site?esc(q.site):'',q.visitDone?'Done':''].filter(Boolean).join(' · '),q.meetNotes?'<span class="tnote sdl-note">Notes</span>':''));
     list('quotes').filter(q=>q.due===d.day&&needsPrice(q)).forEach(q=>L('--warn',esc(q.client||'Quote'),'Quote due'));
     list('holidays').filter(h=>h.status==='approved'&&h.from&&h.to&&h.from<=d.day&&h.to>=d.day).forEach(h=>L('--muted',esc((h.name||'Crew')+' off'),h.time&&h.from===h.to?'from '+esc(h.time):''));
+    hireOnDay(d.day).forEach(h=>L('--ev-plant',esc((h.k==='Collect'?'⬆ Collect ':'⬇ '+h.k+' ')+(h.time?h.time+' ':'')+'· '+h.nm),'Plant hire'+(h.b.customer?' · '+esc(h.b.customer):'')));
     dayNoteItems(d.day).forEach(n=>{const t=n.text.trim();L('--note',esc(t.length>90?t.slice(0,90)+'…':t),'Note');});
     const f=parse(d.day);
     return `<li><button type="button" class="sdcard${d.isT?' today':''}${d.we?' we':''}${ui.schedDay===d.day?' picked':''}${it.length?'':' empty'}" data-act="schedDay" data-day="${d.day}"><div class="cd-date"><span class="cd-dow">${DOW[d.i]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="sd-body">${d.isT?'<span class="sd-today">Today</span>':''}${it.length?it.join(''):'<span class="sd-none">Nothing booked</span>'}</div><span class="sd-chev">›</span></button></li>`;}).join('');
@@ -2389,6 +2392,11 @@ function hireQuote(ids,days,cfg,deliver){const base=ids.reduce((s,id)=>{const it
 // true when two live (not returned) bookings share any machine and overlap on the calendar
 /* the day the plant is physically picked up — can be after the hire ends (hire to Sunday, collect Monday) */
 const hireCollDay=b=>b.rolling?'9999-12-31':(b.collectDate||b.to||b.from);
+/* Plant hire drop-offs / collections on one day — for Today's "On today" and the Schedule's day lists. */
+function hireOnDay(day){const items=hireItems(),out=[];hireBookings().filter(b=>b.status!=='returned'&&b.from).forEach(b=>{const nm=hireLineNames(b,items).join(', ')||'Plant';const drv=b.driver?((PEOPLE.find(x=>x.id===b.driver)||{}).full_name||''):'';
+  if(b.from===day)out.push({k:b.status==='out'?'Delivered ✓':'Deliver',time:b.fromTime||'',nm,b,drv});
+  if(hireCollDay(b)===day&&(b.to||b.collectDate))out.push({k:'Collect',time:b.toTime||'',nm,b,drv});});
+  return out.sort((a,b)=>String(a.time||'99').localeCompare(String(b.time||'99')));}
 /* rolling = on hire until further notice: charged up to today, no collection booked yet */
 const hireEnd=b=>b.rolling?(b.to&&b.to>todayISO()?b.to:todayISO()):b.to;
 function hireClash(b,all){const o=hireOcc(b);if(!o)return null;return hireClashFor(hireLineItems(b),o.f,o.t,b.id,all)[0]||null;}
