@@ -315,6 +315,24 @@ body.cam-open{overflow:hidden}
 .cn-seen{color:var(--ink)}
 .cn-past{padding:0 16px 12px}
 .cn-hint{grid-column:1/-1;margin:0}
+.mw-list{list-style:none;margin:0;padding:4px 12px 12px;display:flex;flex-direction:column;gap:6px}
+.mw-day{display:flex;gap:10px;align-items:flex-start;min-width:0;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;background:var(--surface)}
+.mw-day.mw-empty{background:transparent}
+.mw-day.is-today{border-left:4px solid var(--accent);background:color-mix(in srgb,var(--info) 12%,var(--surface))}
+.mw-day.is-tom{border-left:4px solid var(--info)}
+.mw-d{flex:0 0 74px;width:74px;display:flex;flex-direction:column;line-height:1.15}
+.mw-dow{font-weight:700;font-size:.86rem;color:var(--ink)}
+.mw-dn{font-size:.74rem;color:var(--muted)}
+.mw-b{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.mw-job{min-width:0}
+.mw-name{font-size:.94rem;overflow-wrap:anywhere}
+.mw-name .pill{font-size:.66rem;vertical-align:1px}
+.mw-site{font-size:.82rem;color:var(--ink);overflow-wrap:anywhere}
+.mw-site .maplink{display:inline-block;margin-top:2px}
+.mw-none{font-size:.84rem;color:var(--muted);padding-top:1px}
+.cts tr.sug select{border-style:dashed;border-color:var(--info)}
+.cts-sug{display:block;font-size:.7rem;font-weight:600;color:color-mix(in srgb,var(--info) 70%,var(--ink));margin-top:2px}
+.cts-sug-h{display:block;margin-top:4px;color:color-mix(in srgb,var(--info) 70%,var(--ink))}
 .stat[data-act]{cursor:pointer;transition:background .15s}
 .stat[data-act]:hover,.stat[data-act]:focus-visible{background:var(--sunk)}
 .stat[data-act]:active{opacity:.8}
@@ -6198,7 +6216,7 @@ render();
     if(lead){const w=$('who');if(w)w.textContent=(w.textContent||'')+' · Lead';}
     const CTABS=(lead?[['reminders','Reminders']]:[]).concat([['jobs','Jobs'],['holiday','Holiday'],['hours','My hours'],['dates','Dates']]);
     const cui={tab:CTABS[0][0],week:mondayOf(todayISO())};
-    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[],hire:[],notices:[],acks:{}};
+    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[],hire:[],notices:[],acks:{},myweek:null};
     const docId=w=>uid+'__'+w;
     const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     /* a lad can be on 1–3 jobs the same day, so hours are a flat list of
@@ -6209,13 +6227,27 @@ render();
     const tabsEl=$('tabs'),viewEl=$('view');
     let saveT=null,saving=false;
 
-    const loadWeek=w=>sb.from('office_docs').select('data').eq('collection','crew_hours').eq('doc_id',docId(w)).maybeSingle()
-      .then(r=>{const d=(r.data&&r.data.data)||{};
+    /* where the office had him booked, Mon–Fri of week w up to today (crew_my_days,
+       his own rows only — office-crew-notices.sql). null = not available. */
+    const bookedDays=w=>{const today=todayISO();if(w>today)return Promise.resolve(null);const to=addDays(w,4)<today?addDays(w,4):today;
+      return sb.rpc('crew_my_days',{p_from:w,p_to:to}).then(r=>r&&!r.error&&Array.isArray(r.data)?r.data:null).catch(()=>null);};
+    /* blank weekdays (no place, no hours) up to today get the job he was booked on as a
+       SUGGESTION: hours stay empty for him to type, and it isn't saved until he does. */
+    const sugOff=new Set();
+    const prefillWeek=(w,bk)=>{if(!bk)return;const today=todayISO();
+      for(let i=0;i<5;i++){const d=addDays(w,i);if(d>today||sugOff.has(w+':'+i))continue;
+        if(cS.entries.some(e=>e.d===i&&((e.loc||'').trim()||num(e.h)>0)))continue;
+        const jobs=[...new Set(bk.filter(x=>x&&String(x.day).slice(0,10)===d&&(x.kind==='job'||x.kind==='moved')&&(x.job||'').trim()).map(x=>x.job.trim()))];
+        if(!jobs.length)continue;
+        cS.entries=cS.entries.filter(e=>e.d!==i).concat(jobs.map(j=>({id:newId(),d:i,loc:j,h:0,sug:true})));}
+      cS.entries.sort((a,b)=>a.d-b.d);};
+    const loadWeek=w=>Promise.all([sb.from('office_docs').select('data').eq('collection','crew_hours').eq('doc_id',docId(w)).maybeSingle(),bookedDays(w)])
+      .then(([r,bk])=>{const d=(r.data&&r.data.data)||{};
         if(d.entries&&d.entries.length)cS.entries=d.entries.map(e=>({id:newId(),d:+e.d||0,loc:e.loc||'',h:num(e.h)}));
         else if(d.days&&d.days.length)cS.entries=d.days.map((x,i)=>({id:newId(),d:i,loc:x.loc||'',h:num(x.h)})).filter(e=>e.loc||e.h);
         else if(d.rows&&d.rows.length){cS.entries=[];d.rows.forEach(row=>{(row.h||[]).forEach((h,i)=>{const v=num(h);if(v>0)cS.entries.push({id:newId(),d:i,loc:row.job||row.loc||'',h:v});});});}
         else cS.entries=[];
-        cS.submittedAt=d.submittedAt||null;});
+        cS.submittedAt=d.submittedAt||null;prefillWeek(w,bk);});
     /* crew get ONLY name/site/status of live jobs via a locked-down function —
        never prices, markup, tender, client or notes (see office-schema.sql) */
     const loadProjects=()=>sb.rpc('crew_live_projects').then(r=>{cS.projects=(r.data||[]).filter(p=>p&&p.name);}).catch(()=>{cS.projects=[];});
@@ -6286,6 +6318,25 @@ render();
         return cnCard(n,today,(all?'Whole crew · ':'')+'From '+(n.by||'the office'),'',a&&a.got?pill('good','✓ Got it'):`<button type="button" class="btn sm" data-cngot="${esc(n.id)}">Got it</button>`);};
       return `<section class="panel cn-crew"><div class="panel-h"><h3>From the office <span class="sub">${up.length}</span></h3>${ctl?`<div class="cn-alerts">${ctl}</div>`:''}</div><ul class="cdlist">${up.map(card).join('')}</ul></section>`;
     }
+    /* "My week": where the office has HIM, today + 6 days — his gang's jobs, jobs he's
+       picked for, one-day moves. Only his own rows, via a locked-down function
+       (office-crew-notices.sql). Not installed yet → panel just hides (no error shown). */
+    const loadMyWeek=()=>sb.rpc('crew_my_week').then(r=>{if(!r||r.error)throw (r&&r.error)||1;cS.myweek=(r.data||[]).filter(x=>x&&x.day);}).catch(()=>{});   /* keeps the last good week on a blip */
+    function myWeekPanel(){
+      if(cui.tab!==CTABS[0][0]||!cS.myweek||!cS.myweek.length)return '';
+      const today=todayISO(),tom=addDays(today,1);
+      const days=Array.from({length:7},(_,i)=>addDays(today,i));
+      const row=d=>{
+        const rs=cS.myweek.filter(x=>String(x.day).slice(0,10)===d);
+        const jobs=rs.filter(x=>x.job),dow=(parse(d).getUTCDay()+6)%7,we=dow>4;
+        const flag=rs.map(x=>x.note).find(n=>n==='On holiday'||n==='Off for the day');
+        const lbl=d===today?'Today':d===tom?'Tomorrow':DOW[dow];
+        const body=jobs.length?jobs.map(x=>{const g=gangOf(x.gang),mv=x.kind?x.kind==='moved':/^Moved/.test(x.note||''),dia=x.kind?x.kind==='diary':/^Diary/.test(x.note||'');
+            return `<div class="mw-job"><div class="mw-name"><strong>${esc(x.job)}</strong>${mv?' '+pill('info','Moved for the day'):''}${dia?' <span class="sub">'+esc(x.note)+'</span>':''}</div>${x.site?`<div class="mw-site">${esc(x.site)}${mapLink(x.site)}</div>`:''}${g&&!dia?`<div class="sub">${esc(g.name)}</div>`:''}</div>`;}).join('')
+          :`<div class="mw-none">${flag?esc(flag):we?'Weekend — nothing booked':'Nothing booked'}</div>`;
+        return `<li class="mw-day${d===today?' is-today':d===tom?' is-tom':''}${!jobs.length?' mw-empty':''}"><div class="mw-d"><span class="mw-dow">${lbl}</span><span class="mw-dn">${esc(fmtD(d))}</span></div><div class="mw-b">${body}</div></li>`;};
+      return `<section class="panel mw"><div class="panel-h"><h3>My week</h3><span class="sub">Where the office has you</span></div><ul class="mw-list">${days.map(row).join('')}</ul></section>`;
+    }
     /* lead only — private reminders, nobody else's shown */
     const loadReminders=()=>!lead?Promise.resolve():sb.from('office_docs').select('doc_id,data').eq('collection','lead_reminders').then(r=>{cS.reminders=(r.data||[]).map(x=>({id:x.doc_id,...(x.data||{})})).filter(x=>x.uid===uid);}).catch(()=>{cS.reminders=[];});
     /* crew get ONLY material NAMES for the day-works dropdown via a locked-down
@@ -6308,7 +6359,7 @@ render();
     let saveWk=null;
     function saveHours(submit){
       saving=true;setHint();
-      const entries=cS.entries.filter(e=>num(e.h)>0||(e.loc||'').trim()).map(e=>({d:e.d,loc:e.loc||'',h:num(e.h)}));
+      const entries=cS.entries.filter(e=>num(e.h)>0||((e.loc||'').trim()&&!e.sug)).map(e=>({d:e.d,loc:e.loc||'',h:num(e.h)}));
       const data={uid,name:(profile&&profile.full_name)||'',week:saveWk||cui.week,entries};
       if(submit)cS.submittedAt=new Date().toISOString();if(cS.submittedAt)data.submittedAt=cS.submittedAt;/* flags the office's "hours submitted" phone alert */
       return sb.from('office_docs').upsert({collection:'crew_hours',doc_id:docId(cui.week),data,updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'})
@@ -6336,11 +6387,11 @@ render();
       const head=`<div class="head"><div class="week"><button type="button" class="btn ghost sm" data-cwk="-7" aria-label="Previous week">‹</button><h2>Week commencing ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" data-cwk="7" aria-label="Next week">›</button>${wk!==mondayOf(todayISO())?`<button type="button" class="btn ghost sm" data-cwk="0">This week</button>`:''}</div><div class="sub" id="c-hint">Saved automatically</div></div>`;
       const dayBlock=i=>{
         const es=cS.entries.filter(e=>e.d===i);
-        const rows=es.map((e,j)=>`<tr class="cday${j>0?' more':''}"><th class="dow${i>4?' we':''}">${j===0?DOW[i]+`<span class="dnum">${parse(addDays(wk,i)).getUTCDate()}</span>`:'<span class="sub">↳</span>'}</th><td class="job"><select data-eid="${e.id}" data-cfield="loc" aria-label="Where on ${DOW[i]}">${locOptions(e.loc||'')}</select></td><td class="n"><input class="hr" inputmode="decimal" autocomplete="off" value="${num(e.h)?hrs(num(e.h)):''}" data-eid="${e.id}" data-cfield="h" aria-label="Hours ${DOW[i]}"></td><td class="x">${es.length>1?`<button type="button" class="btn ghost sm" data-cdel="${e.id}" aria-label="Remove this job">×</button>`:''}</td></tr>`).join('');
+        const rows=es.map((e,j)=>`<tr class="cday${j>0?' more':''}${e.sug?' sug':''}"><th class="dow${i>4?' we':''}">${j===0?DOW[i]+`<span class="dnum">${parse(addDays(wk,i)).getUTCDate()}</span>`:'<span class="sub">↳</span>'}</th><td class="job"><select data-eid="${e.id}" data-cfield="loc" aria-label="Where on ${DOW[i]}">${locOptions(e.loc||'')}</select>${e.sug?'<span class="cts-sug">Booked here — add your hours</span>':''}</td><td class="n"><input class="hr" inputmode="decimal" autocomplete="off" value="${num(e.h)?hrs(num(e.h)):''}" data-eid="${e.id}" data-cfield="h" aria-label="Hours ${DOW[i]}"></td><td class="x">${es.length>1?`<button type="button" class="btn ghost sm" data-cdel="${e.id}" aria-label="Remove this job">×</button>`:''}</td></tr>`).join('');
         return rows+`<tr class="addrow"><th></th><td colspan="3"><button type="button" class="btn ghost sm" data-caddday="${i}">+ Add another job</button></td></tr>`;
       };
       const body=Array.from({length:7},(_,i)=>dayBlock(i)).join('');
-      const table=`<section class="panel"><div class="panel-h"><h3>Your hours, Mon–Sun</h3><span class="sub">Pick where you were, then your hours. On more than one job that day? Tap “+ Add another job”.</span></div><div class="scroll-x"><table class="grid ts cts"><thead><tr><th>Day</th><th>Where</th><th class="n">Hours</th><th></th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>Weekly total</th><td></td><td class="n" data-cgrand>${hrs(total)}</td><td></td></tr></tfoot></table></div></section>`;
+      const table=`<section class="panel"><div class="panel-h"><h3>Your hours, Mon–Sun</h3><span class="sub">Pick where you were, then your hours. On more than one job that day? Tap “+ Add another job”.</span>${cS.entries.some(e=>e.sug)?'<span class="sub cts-sug-h">Days the office had you booked are filled in for you — check the place and type your hours.</span>':''}</div><div class="scroll-x"><table class="grid ts cts"><thead><tr><th>Day</th><th>Where</th><th class="n">Hours</th><th></th></tr></thead><tbody>${body}</tbody><tfoot><tr><th>Weekly total</th><td></td><td class="n" data-cgrand>${hrs(total)}</td><td></td></tr></tfoot></table></div></section>`;
       const sent=cui.sent===todayISO();
       const submit=`<section class="panel"><div class="panel-b cform"><button type="button" class="btn" data-csubmit>Submit my hours</button><span class="sub">They save as you type — tap this when you're finished.</span></div>${sent?`<div class="panel-b thanks"><strong>${esc(isWeekend()?WEEKEND_MSG:'Hours sent. Thanks.')}</strong></div>`:''}</section>`;
       return head+table+submit;
@@ -6403,7 +6454,7 @@ render();
     function setLeadRem(id,done){const r=cS.reminders.find(x=>x.id===id);if(!r)return;sb.from('office_docs').upsert({collection:'lead_reminders',doc_id:id,data:{uid,text:r.text,done:done,created:r.created||Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(()=>loadReminders().then(render));}
     function delLeadRem(id){sb.from('office_docs').delete().eq('collection','lead_reminders').eq('doc_id',id).then(()=>loadReminders().then(render));}
     window.__crewRender=()=>render();
-    function render(){if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}viewEl.innerHTML=noticesPanel()+nextDateStrip()+(cui.tab==='hire'?hrView(window.__hrCrewEnv,'Deliveries'):cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());if(cui.tab==='hire')hrMount(viewEl);}
+    function render(){if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}viewEl.innerHTML=noticesPanel()+myWeekPanel()+nextDateStrip()+(cui.tab==='hire'?hrView(window.__hrCrewEnv,'Deliveries'):cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());if(cui.tab==='hire')hrMount(viewEl);}
     const CICON={jobs:'⚒︎',holiday:'🏖',hours:'⏱',dates:'📅',reminders:'⏰',hire:'🚚'};
     function renderTabs(){tabsEl.innerHTML=CTABS.map(([k,l])=>`<button type="button" class="tab" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}">${l}</button>`).join('');
       let bn=document.getElementById('cbnav');if(!bn){bn=document.createElement('nav');bn.id='cbnav';document.body.appendChild(bn);bn.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;HR.open=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();window.scrollTo(0,0);});}
@@ -6421,10 +6472,10 @@ render();
       if(e.target.closest('[data-radd]')){addLeadRem();return;}
       const rx=e.target.closest('[data-rdel]');if(rx){delLeadRem(rx.getAttribute('data-rdel'));return;}
       const ad=e.target.closest('[data-caddday]');if(ad){cS.entries.push({id:newId(),d:+ad.getAttribute('data-caddday'),loc:'',h:0});render();return;}
-      const cd=e.target.closest('[data-cdel]');if(cd){cS.entries=cS.entries.filter(x=>x.id!==cd.getAttribute('data-cdel'));queueSave();render();return;}
+      const cd=e.target.closest('[data-cdel]');if(cd){const gone=cS.entries.find(x=>x.id===cd.getAttribute('data-cdel'));if(gone&&gone.sug)sugOff.add(cui.week+':'+gone.d);cS.entries=cS.entries.filter(x=>x.id!==cd.getAttribute('data-cdel'));queueSave();render();return;}
     });
-    viewEl.addEventListener('input',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='h'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.h=Math.max(0,Math.min(24,num(String(t.value).replace(',','.'))));updateTotals();queueSave();}}});
-    viewEl.addEventListener('change',e=>{const t=e.target;      if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
+    viewEl.addEventListener('input',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='h'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.h=Math.max(0,Math.min(24,num(String(t.value).replace(',','.'))));if(en.sug&&en.h>0)en.sug=false;updateTotals();queueSave();}}});
+    viewEl.addEventListener('change',e=>{const t=e.target;      if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){if(en.sug){en.sug=false;sugOff.add(cui.week+':'+en.d);}en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
 
     viewEl.addEventListener('click',e=>{
       const g=e.target.closest('[data-cngot]');if(g){ackNotice(g.getAttribute('data-cngot'),true);render();toast('Thanks — the office can see you’ve got it');return;}
@@ -6435,9 +6486,9 @@ render();
     renderTabs();viewEl.innerHTML='<div class="head"><h2>Loading…</h2></div>';
     loadMaterials();loadPlant();
     const _wn=()=>showWhatsNew(profile&&profile.role,{driver:cS.hire.length>0});
-    {const _fg=fgRefresh;fgRefresh=()=>Promise.all([_fg(),loadNotices()]).then(render).catch(()=>{});}
+    {const _fg=fgRefresh;fgRefresh=()=>Promise.all([_fg(),loadNotices(),loadMyWeek()]).then(render).catch(()=>{});}
     if(!PUSH.state){PUSH.state='checking';cPushInit();}
-    loadNotices().then(cRe);
+    loadNotices().then(cRe);loadMyWeek().then(cRe);
     Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()]).finally(_wn).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
   }
   /* open a job drawing (crew) via a signed URL from the job-files bucket */

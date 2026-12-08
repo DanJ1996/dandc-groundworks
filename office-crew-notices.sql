@@ -17,9 +17,14 @@
 --   2) The lad(s) get a phone ping the moment a reminder is added, plus
 --      (as picked) one at 7:30pm the evening before and/or 7am on the day.
 --   3) Every evening at 7:30pm: each lad gets "where you're working
---      tomorrow" (job + address) from his gang's jobs on the schedule,
---      and the hire driver gets tomorrow's deliveries / collections.
+--      tomorrow" (job + address): his gang's jobs on the schedule, or the
+--      jobs he's been picked for, or where the office has moved him for
+--      that one day — and the hire driver gets tomorrow's deliveries /
+--      collections.
 --   4) Lads can turn phone alerts on in their own app (push_subs).
+--   5) "My week" in the lads' app + pre-filled blank days on his hours:
+--      crew_my_week() / crew_my_days() give the signed-in lad ONLY his own
+--      bookings. Lads still can't read jobs or crew_moves.
 -- ==================================================================
 
 create extension if not exists pg_cron;
@@ -162,6 +167,184 @@ begin
 end $$;
 revoke all on function public.crew_push_once(text) from public, anon, authenticated;
 
+-- 6b) WHO IS ON WHICH JOB, DAY BY DAY. Used by the 7:30pm alert and by the
+--     lads' "My week" panel. A job's crew is the lads picked on the job
+--     (projects data.crew = list of user ids); if none are picked, it's the
+--     lads whose Team-tab gang = the job's gang (name on the Team tab = login
+--     name, any case). A one-day move (collection 'crew_moves', doc_id
+--     '<YYYY-MM-DD>__<user id>') replaces ALL his jobs that day: off = no job.
+
+-- The lad's gang from the Team tab ('' if none / not on the Team tab).
+create or replace function public.crew_gang_of(p_uid uuid)
+returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select e.data->>'gang'
+      from public.profiles p
+      join public.office_docs e
+        on e.collection = 'employees'
+       and lower(trim(e.data->>'name')) = lower(trim(p.full_name))
+     where p.id = p_uid
+       and coalesce(p.role,'') <> 'director'
+       and coalesce(trim(p.full_name),'') <> ''
+       and coalesce(e.data->>'active','') <> 'false'
+       and coalesce(e.data->>'gang','') <> ''
+     order by e.doc_id
+     limit 1), '')
+$$;
+revoke all on function public.crew_gang_of(uuid) from public, anon, authenticated;
+
+-- Is a job (main dates or any return visit) on day p_day ('YYYY-MM-DD')?
+-- A blank or earlier end date means a one-day job / visit.
+create or replace function public.crew_job_on_day(p_job jsonb, p_day text)
+returns boolean
+language sql immutable set search_path = public as $$
+  select coalesce(p_job->>'startDate' <= p_day
+          and (case when coalesce(p_job->>'endDate','') >= p_job->>'startDate'
+                    then p_job->>'endDate' else p_job->>'startDate' end) >= p_day, false)
+      or exists (
+           select 1
+             from jsonb_array_elements(case when jsonb_typeof(p_job->'visits') = 'array'
+                                            then p_job->'visits' else '[]'::jsonb end) v
+            where v->>'from' <= p_day
+              and (case when coalesce(v->>'to','') >= v->>'from' then v->>'to' else v->>'from' end) >= p_day)
+$$;
+revoke all on function public.crew_job_on_day(jsonb, text) from public, anon, authenticated;
+
+-- The jobs lad p_uid is on, on p_day. via = 'moved' (one-day move),
+-- 'crew' (picked on the job) or 'gang' (his gang's job).
+create or replace function public.crew_jobs_on(p_uid uuid, p_day date)
+returns table(pid text, name text, site text, via text)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  d  text := p_day::text;
+  mv jsonb;
+  g  text;
+begin
+  if p_uid is null or p_day is null then return; end if;
+  select m.data into mv from public.office_docs m
+   where m.collection = 'crew_moves' and m.doc_id = d || '__' || p_uid::text;
+  if found then
+    -- moved for the day: that job only (nothing if he's off, or the job's gone)
+    if coalesce(mv->>'off','') in ('true','1') or coalesce(mv->>'pid','') = '' then return; end if;
+    return query
+      select pr.doc_id, coalesce(nullif(pr.data->>'name',''),'Job'), pr.data->>'site', 'moved'::text
+        from public.office_docs pr
+       where pr.collection = 'projects' and pr.doc_id = mv->>'pid'
+         and coalesce(pr.data->>'binned','') in ('','false','0');
+    return;
+  end if;
+  g := public.crew_gang_of(p_uid);
+  return query
+    select pr.doc_id, coalesce(nullif(pr.data->>'name',''),'Job'), pr.data->>'site',
+           case when jsonb_typeof(pr.data->'crew') = 'array' and jsonb_array_length(pr.data->'crew') > 0
+                then 'crew' else 'gang' end
+      from public.office_docs pr
+     where pr.collection = 'projects'
+       and coalesce(pr.data->>'binned','') in ('','false','0')
+       and coalesce(pr.data->>'status','') <> 'Complete'   -- same jobs the schedule shows
+       and public.crew_job_on_day(pr.data, d)
+       and case when jsonb_typeof(pr.data->'crew') = 'array' and jsonb_array_length(pr.data->'crew') > 0
+                then pr.data->'crew' ? p_uid::text
+                else g <> '' and coalesce(pr.data->>'gang','') = g end
+     order by 2;
+end $$;
+revoke all on function public.crew_jobs_on(uuid, date) from public, anon, authenticated;
+
+-- Approved all-day holiday for this lad on p_day?
+create or replace function public.crew_off_all_day(p_uid uuid, p_name text, p_day text)
+returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from public.office_docs h
+     where h.collection = 'holidays'
+       and h.data->>'status' = 'approved'
+       and coalesce(trim(h.data->>'time'),'') = ''
+       and (h.data->>'uid' = p_uid::text or lower(trim(h.data->>'name')) = lower(trim(p_name)))
+       and h.data->>'from' <= p_day
+       and (case when coalesce(h.data->>'to','') >= h.data->>'from' then h.data->>'to' else h.data->>'from' end) >= p_day)
+$$;
+revoke all on function public.crew_off_all_day(uuid, text, text) from public, anon, authenticated;
+
+-- The SIGNED-IN lad's bookings, day by day, p_from..p_to (at most 14 days).
+-- Used by "My week" and to pre-fill blank days on his hours. One row per
+-- job / diary item, or one row with job = null when nothing's booked.
+-- kind: 'job' (gang / picked), 'moved' (one-day move), 'diary', 'holiday',
+-- 'off' (moved off for the day) or 'none'. job = the job's name exactly as
+-- the office has it (the office matches hours to jobs by name or site).
+-- Weekends follow the alert: only a one-day move shows. Only ever his own —
+-- crew can't read projects or crew_moves.
+create or replace function public.crew_my_days(p_from date, p_to date)
+returns table(day date, job text, site text, gang text, note text, kind text)
+language plpgsql stable security definer set search_path = public as $$
+#variable_conflict use_column
+declare
+  me    uuid := auth.uid();
+  v_to  date := least(p_to, p_from + 13);
+  nm    text;
+  g     text;
+  dd    date;
+  d     text;
+  mv    jsonb;
+  we    boolean;
+  k     int;
+  c     int;
+begin
+  if me is null or p_from is null or p_to is null or public.is_director() then return; end if;
+  select p.full_name into nm from public.profiles p where p.id = me;
+  g := public.crew_gang_of(me);
+  dd := p_from;
+  while dd <= v_to loop
+    d := dd::text;  k := 0;  we := extract(isodow from dd) > 5;
+    if public.crew_off_all_day(me, nm, d) then
+      return query select dd, null::text, null::text, null::text, 'On holiday'::text, 'holiday'::text;
+    else
+      mv := (select m.data from public.office_docs m
+              where m.collection = 'crew_moves' and m.doc_id = d || '__' || me::text);
+      return query
+        select dd, j.name, j.site, nullif(pr.data->>'gang',''),
+               case when j.via = 'moved' then 'Moved here for the day' end,
+               case when j.via = 'moved' then 'moved' else 'job' end
+          from public.crew_jobs_on(me, dd) j
+          left join public.office_docs pr on pr.collection = 'projects' and pr.doc_id = j.pid
+         where not we or j.via = 'moved';   -- weekends: only if put on a job
+      get diagnostics c = row_count;  k := k + c;
+      -- his gang's diary items (weekdays, not when he's been moved for the day)
+      if mv is null and g <> '' and not we then
+        return query
+          select dd, coalesce(nullif(ev.data->>'title',''),'Diary'), ev.data->>'site', g,
+                 'Diary' || coalesce(' · ' || nullif(trim(ev.data->>'time'),''), ''), 'diary'::text
+            from public.office_docs ev
+           where ev.collection = 'events'
+             and ev.data->>'gang' = g
+             and ev.data->>'from' <= d
+             and (case when coalesce(ev.data->>'to','') >= ev.data->>'from' then ev.data->>'to' else ev.data->>'from' end) >= d
+           order by ev.data->>'time';
+        get diagnostics c = row_count;  k := k + c;
+      end if;
+      if k = 0 then
+        return query select dd, null::text, null::text, null::text,
+          case when mv is not null then 'Off for the day' end,
+          case when mv is not null then 'off' else 'none' end;
+      end if;
+    end if;
+    dd := dd + 1;
+  end loop;
+end $$;
+revoke all on function public.crew_my_days(date, date) from public, anon;
+grant execute on function public.crew_my_days(date, date) to authenticated;
+
+-- "My week" in the lads' app: today + 6 days (UK date).
+create or replace function public.crew_my_week()
+returns table(day date, job text, site text, gang text, note text, kind text)
+language sql stable security definer set search_path = public as $$
+  select * from public.crew_my_days((now() at time zone 'Europe/London')::date,
+                                    (now() at time zone 'Europe/London')::date + 6)
+$$;
+revoke all on function public.crew_my_week() from public, anon;
+grant execute on function public.crew_my_week() to authenticated;
+
 -- 7) The clock. Runs every half hour; does its work at 7:00am and 7:30pm UK time
 --    (works out GMT/BST itself). p_hour/p_today are only for testing.
 create or replace function public.crew_notices_tick(p_hour int default null, p_today date default null)
@@ -210,80 +393,55 @@ begin
     end if;
   end loop;
 
-  -- 7:30pm: where each lad is working tomorrow (weekdays only). A lad is matched
-  -- to his gang by his name on the Team tab = his login name (any case).
-  if extract(isodow from v_tom) <= 5 then
-    for r in
-      with lads as (
-        select distinct on (p.id) p.id, e.data->>'gang' as gang, p.full_name
-          from public.profiles p
-          join public.office_docs e
-            on e.collection = 'employees'
-           and lower(trim(e.data->>'name')) = lower(trim(p.full_name))
-         where coalesce(p.role,'') <> 'director'
-           and coalesce(trim(p.full_name),'') <> ''
-           and coalesce(e.data->>'active','') <> 'false'
-           and coalesce(e.data->>'gang','') <> ''
-      ),
-      work as (
-        -- jobs on the schedule (main dates)
-        select pr.data->>'gang' as gang, coalesce(nullif(pr.data->>'name',''),'Job') as what,
-               pr.data->>'site' as site, '' as tm
-          from public.office_docs pr
-         where pr.collection = 'projects'
-           and coalesce(pr.data->>'binned','') in ('','false','0')
-           and coalesce(pr.data->>'status','') <> 'Complete'   -- same jobs the schedule shows
-           and pr.data->>'startDate' <= t
-           and (case when coalesce(pr.data->>'endDate','') >= pr.data->>'startDate'
-                     then pr.data->>'endDate' else pr.data->>'startDate' end) >= t
-        union all
-        -- return visits to a job
-        select pr.data->>'gang', coalesce(nullif(pr.data->>'name',''),'Job'), pr.data->>'site', ''
-          from public.office_docs pr,
-               jsonb_array_elements(case when jsonb_typeof(pr.data->'visits') = 'array'
-                                         then pr.data->'visits' else '[]'::jsonb end) v
-         where pr.collection = 'projects'
-           and coalesce(pr.data->>'binned','') in ('','false','0')
-           and coalesce(pr.data->>'status','') <> 'Complete'
-           and v->>'from' <= t
-           and (case when coalesce(v->>'to','') >= v->>'from' then v->>'to' else v->>'from' end) >= t
-        union all
-        -- diary items given to a gang
-        select ev.data->>'gang', coalesce(nullif(ev.data->>'title',''),'Diary'), ev.data->>'site',
-               coalesce(ev.data->>'time','')
-          from public.office_docs ev
-         where ev.collection = 'events'
-           and ev.data->>'from' <= t
-           and (case when coalesce(ev.data->>'to','') >= ev.data->>'from' then ev.data->>'to' else ev.data->>'from' end) >= t
-      )
-      select l.id,
-             string_agg(distinct
-               w.what || coalesce(' · ' || nullif(trim(w.tm),''), '') || coalesce(E'\n' || nullif(trim(w.site),''), ''),
-               E'\n') as body,
-             count(distinct w.what) as jobs,
-             min(w.what) as first_job
+  -- 7:30pm: where each lad is working tomorrow — his gang's jobs, or the jobs
+  -- he's picked for, or where the office has moved him for the day (see
+  -- crew_jobs_on). Weekdays only, EXCEPT a one-day move onto a Saturday /
+  -- Sunday job (someone was put on it on purpose) still alerts.
+  for r in
+    with lads as (
+      select p.id, p.full_name, public.crew_gang_of(p.id) as gang,
+             exists (select 1 from public.office_docs m
+                      where m.collection = 'crew_moves' and m.doc_id = t || '__' || p.id::text) as moved
+        from public.profiles p
+       where coalesce(p.role,'') <> 'director'
+    ),
+    work as (
+      -- jobs on the schedule (main dates + return visits), or his move
+      select l.id, j.name as what, j.site, '' as tm
         from lads l
-        join work w on w.gang = l.gang
-       -- not if he's booked off all day tomorrow
-       where not exists (
-         select 1 from public.office_docs h
-          where h.collection = 'holidays'
-            and h.data->>'status' = 'approved'
-            and coalesce(trim(h.data->>'time'),'') = ''
-            and (h.data->>'uid' = l.id::text or lower(trim(h.data->>'name')) = lower(trim(l.full_name)))
-            and h.data->>'from' <= t
-            and (case when coalesce(h.data->>'to','') >= h.data->>'from' then h.data->>'to' else h.data->>'from' end) >= t)
-       group by l.id
-    loop
-      if public.crew_push_once('where:' || r.id || ':' || t) then
-        perform public.push_send_to(
-          'Tomorrow (' || to_char(v_tom,'Dy DD Mon') || '): '
-            || case when r.jobs > 1 then r.jobs || ' jobs' else r.first_job end,
-          r.body, 'where-' || t, array[r.id], 'office.html', null);
-        n := n + 1;
-      end if;
-    end loop;
-  end if;
+        cross join lateral public.crew_jobs_on(l.id, v_tom) j
+       where extract(isodow from v_tom) <= 5 or l.moved
+      union all
+      -- diary items given to his gang (weekdays, not when he's moved)
+      select l.id, coalesce(nullif(ev.data->>'title',''),'Diary'), ev.data->>'site',
+             coalesce(ev.data->>'time','')
+        from lads l
+        join public.office_docs ev
+          on ev.collection = 'events' and l.gang <> '' and ev.data->>'gang' = l.gang
+       where extract(isodow from v_tom) <= 5 and not l.moved
+         and ev.data->>'from' <= t
+         and (case when coalesce(ev.data->>'to','') >= ev.data->>'from' then ev.data->>'to' else ev.data->>'from' end) >= t
+    )
+    select l.id,
+           string_agg(distinct
+             w.what || coalesce(' · ' || nullif(trim(w.tm),''), '') || coalesce(E'\n' || nullif(trim(w.site),''), ''),
+             E'\n') as body,
+           count(distinct w.what) as jobs,
+           min(w.what) as first_job
+      from lads l
+      join work w on w.id = l.id
+     -- not if he's booked off all day tomorrow
+     where not public.crew_off_all_day(l.id, l.full_name, t)
+     group by l.id
+  loop
+    if public.crew_push_once('where:' || r.id || ':' || t) then
+      perform public.push_send_to(
+        'Tomorrow (' || to_char(v_tom,'Dy DD Mon') || '): '
+          || case when r.jobs > 1 then r.jobs || ' jobs' else r.first_job end,
+        r.body, 'where-' || t, array[r.id], 'office.html', null);
+      n := n + 1;
+    end if;
+  end loop;
 
   -- 7:30pm: the hire driver's deliveries + collections for tomorrow (any day).
   for r in
