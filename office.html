@@ -1265,7 +1265,7 @@ views.overview=()=>{
   hireOnDay(today).forEach(h=>TL('--ev-plant',`<button type="button" class="link sdl-t" data-act="hireGo" data-id="${h.b.id}">${h.k==='Collect'?'⬆ Collect':'⬇ '+h.k}${h.time?' '+esc(h.time):''} · ${esc(h.nm)}</button>`,['Plant hire',h.b.customer?esc(h.b.customer):'',h.drv?esc(h.drv.split(' ')[0]):'',h.b.site?esc(h.b.site)+mapLink(h.b.site):''].filter(Boolean).join(' · ')));
   dayNoteItems(today).forEach(n=>TL('--note',`<span class="sdl-t td-note">${esc(n.text)}</span>`,'Note'));
   const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="thisWeek">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
-  return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${statsSec}${todaySec}${attention}${projects}${diary}${timeoff}${setup}`;
+  return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${dwTrialNudge()}${newEnq}${statsSec}${todaySec}${attention}${projects}${diary}${timeoff}${setup}`;
 };
 
 views.schedule=()=>{
@@ -1547,7 +1547,7 @@ views.timesheets=()=>{
 
 views.dayworks=()=>{
   const head=`<div class="head"><div><h2>Day works</h2><p class="sub">Every job, with its day works &amp; variation sheets filed underneath. Add a job, then log sheets against it — on site too.</p></div><div class="item-act"><button type="button" class="btn sm" data-act="newDW" data-mode="dayworks">+ Day works</button><button type="button" class="btn sm ghost" data-act="newDW" data-mode="variation">+ Variation</button><button type="button" class="btn ghost sm" data-act="refreshDW" aria-label="Refresh">↻</button></div></div>`;
-  if(!DWDATA.loaded){dwLoad();return head+`<section class="panel">${empty('Loading day works…','')}</section>`;}
+  if(!DWDATA.loaded){dwLoad();return head+dwDraftsPanel()+`<section class="panel">${empty('Loading day works…','')}</section>`;}
   const jobs=DWDATA.jobs,sheets=DWDATA.sheets;
   const byTitle={};sheets.forEach(x=>{const k=x.project||'—';(byTitle[k]=byTitle[k]||[]).push(x);});
   const invOn=id=>!!(S.dw_invoiced[id]&&S.dw_invoiced[id].on);
@@ -1632,10 +1632,10 @@ views.dayworks=()=>{
   const seen={};
   let out=jobs.map(j=>{seen[j.title]=1;return hit(j.title,j.client)?section(j.title,j.client,j.id,(byTitle[j.title]||[])):'';}).join('');
   Object.keys(byTitle).forEach(t=>{if(!seen[t]){seen[t]=1;if(hit(t,''))out+=section(t,'','',byTitle[t]);}});
-  if(!jobs.length&&!Object.keys(byTitle).length)return head+addJob+`<section class="panel">${empty('No day works yet','Add a job above, then tap “+ Day works” on it — or create a sheet straight away and it files itself.')}</section>`;
+  if(!jobs.length&&!Object.keys(byTitle).length)return head+dwDraftsPanel()+addJob+`<section class="panel">${empty('No day works yet','Add a job above, then tap “+ Day works” on it — or create a sheet straight away and it files itself.')}</section>`;
   if(q&&!out)return head+search+`<section class="panel">${empty('No jobs match “'+esc(ui.dwSearch)+'”','Try a different spelling, or clear the search to see every job.')}</section>`;
   // While searching, hide the "Add a job" form so the matches are front and centre.
-  return head+search+(q?'':addJob)+out;
+  return head+dwDraftsPanel()+search+(q?'':addJob)+out;
 };
 
 const opt=a=>a.map(x=>[x,x]);
@@ -2136,7 +2136,7 @@ views.team=()=>{
   const add=`<section class="panel"><div class="panel-h"><h3>Add an employee</h3></div><form class="panel-b form" data-form="employee">${pick}${fld('employee','name','Name','',{attrs:'required autocomplete="off"',cls:'wide'})}${fld('employee','role','Role','',{attrs:'list="dl-role" autocomplete="off"'})}<datalist id="dl-role">${ROLES.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>${fld('employee','rate','Hourly rate £','',{attrs:'inputmode="decimal"'})}<div class="go"><button class="btn">Add</button></div></form></section>`;
   const inp=(e,k,cls,extra='')=>`<input id="em-${e.id}-${k}" class="${cls}" value="${esc(nf(e[k]))}" data-chg="emp" data-id="${e.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
   const table=`<section class="panel"><div class="panel-h"><h3>Team <span class="sub">${all.filter(e=>e.active!==false).length} on timesheets</span></h3></div>${all.length?`<div class="scroll-x" id="sx-tm"><table class="grid tm"><thead><tr><th>Name</th><th>Role</th><th class="n">Rate £/hr</th><th>Gang</th><th>On timesheets</th><th></th></tr></thead><tbody>${all.map(e=>`<tr${e.active===false?' class="inactive"':''}><td>${inp(e,'name','')}</td><td>${inp(e,'role','')}</td><td class="n">${inp(e,'rate','rt','inputmode="decimal"')}</td><td><select id="em-${e.id}-gang" data-chg="emp" data-id="${e.id}" data-k="gang" aria-label="Gang"><option value="">—</option>${GANGS.map(g=>`<option value="${g.k}"${e.gang===g.k?' selected':''}>${esc(g.name)}</option>`).join('')}</select></td><td><input type="checkbox" id="em-${e.id}-active" style="width:auto" data-chg="empActive" data-id="${e.id}"${e.active!==false?' checked':''} aria-label="On timesheets"></td><td class="n">${hist.has(e.id)?(e.active!==false?`<button type="button" class="btn sm ghost" data-act="empLeft" data-id="${e.id}" title="Keeps their past hours">Left</button>`:'<span class="sub">Past hours kept</span>'):del('employees/'+e.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('No employees yet','Add each person with their hourly rate. Timesheets use the rate to cost labour per job.')}</section>`;
-  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${fold('newEmp','+ Add an employee',add,!all.length)}${table}${cardsPanel(all)}${bizCostsPanel(all)}`;
+  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${fold('newEmp','+ Add an employee',add,!all.length)}${table}${cardsPanel(all)}${dwTrialPanel()}${bizCostsPanel(all)}`;
 };
 /* ---- Cards & tickets: CSCS, CPCS, first aid etc per lad, with expiry. Flags on Today 30 days out. ---- */
 const CARD_TYPES=['CSCS','CPCS','NPORS','SMSTS','SSSTS','First aid','Asbestos awareness','Street works (NRSWA)','Driving licence','Other'];
@@ -4171,7 +4171,9 @@ const _DW_PLANT_HIDE=/delivery|fuel cube|mobilise|demobilise/i;
 const DW_PLANT=((_RL.plant&&_RL.plant.length)?_RL.plant:['1.5T Excavator','3T Excavator','5T Excavator','8T Excavator','13T Excavator','360 Excavator','1T Dumper','3T Dumper','6T Dumper','9T Dumper','Tracked Dumper','Roller','Whacker Plate','Compactor','Hydraulic Breaker','Telehandler','Grab Lorry','Muck Away Lorry']).filter(v=>!_DW_PLANT_HIDE.test(v));
 const DW_MATERIALS=(_RL.materials&&_RL.materials.length)?_RL.materials:['Type 1 MOT','Concrete C20','Concrete C35','Ready-mix Concrete','Sharp Sand','Building Sand','Ballast','Cement','Rebar / Mesh','110mm Drainage Pipe','160mm Drainage Pipe','Shingle / Gravel','6F2 / 6F5','Geotextile Membrane','Topsoil','Road Sweepings','Pea Shingle'];
 const DW_UNITS=['tonne','m³','m²','m','no.','bag','load','each','hrs','litre'];
-const DW_FIELDS=['f_date','f_sheet','f_day','f_project','f_client','f_site','f_by','f_byrole','f_po','f_desc','f_reason','f_notes','f_markup','f_sig1name','f_sig1date','f_sig2name','f_sig2date'];
+const DW_FIELDS=['f_date','f_sheet','f_day','f_project','f_client','f_site','f_by','f_byrole','f_po','f_desc','f_reason','f_notes','f_markup','f_sig1name','f_sig1date','f_sig2name','f_sig2date','f_nosig','f_nosigby'];
+const dwGetF=el=>el.type==='checkbox'?(el.checked?'1':''):el.value;
+const dwSetF=(el,v)=>{if(el.type==='checkbox')el.checked=!!v&&v!=='0';else el.value=v==null?'':v;};
 const dwGbp=n=>(isFinite(n)?n:0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
 /* Materials dropdown is sourced from the rate book — Materials category ONLY.
    Directors load the full rate card (list('rates')) so they get names + costs.
@@ -4350,6 +4352,61 @@ function dwBuild(){
     #dw-ov .dw-sig-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
     #dw-ov .dw-consent{font-size:.78rem;color:#5a6472;margin-top:12px}
     @media(max-width:620px){#dw-ov .dw-g3,#dw-ov .dw-g2,#dw-ov .dw-sigs{grid-template-columns:1fr}}
+    /* ---- the new (trial) sheet: pre-filled, chips, checks, drafts ---- */
+    #dw-ov .dw-newonly{display:none!important}
+    #dw-ov.dw-new .dw-newonly{display:block!important}
+    #dw-ov.dw-new .dw-newonly.dw-flex{display:flex!important}
+    #dw-ov.dw-new .dw-oldonly{display:none!important}
+    #dw-ov .dw-banner{display:none;max-width:880px;margin:10px auto 0;padding:10px 14px;border-radius:12px;background:#eef3f8;border:1px solid #b9cbe0;color:#1D2C3D;font-size:.9rem}
+    #dw-ov .dw-banner.show{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+    #dw-ov .dw-banner.warn{background:#fdf1de;border-color:#d9a650}
+    #dw-ov .dw-banner.good{background:#e6f4ea;border-color:#8cc49b}
+    #dw-ov .dw-banner .btn{margin-left:auto}
+    #dw-ov .dw-chips{flex-wrap:wrap;gap:6px;margin:0 0 10px;align-items:center}
+    #dw-ov .dw-chips:empty{display:none!important}
+    #dw-ov .dw-chips .dw-chiph{flex:1 1 100%;font-size:.74rem;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:#5a6472}
+    #dw-ov .dw-chip{border:1px solid #b9c3cf;border-radius:999px;padding:8px 12px;background:#fff;font:inherit;font-size:.88rem;font-weight:600;color:#273E57;cursor:pointer;line-height:1.1}
+    #dw-ov .dw-chip.on{background:#273E57;color:#fff;border-color:#273E57}
+    #dw-ov .dw-chip.sug{border-style:dashed;background:#faf8f4}
+    #dw-ov .dw-allh{align-items:center;gap:8px;margin:0 0 6px;font-size:.88rem;color:#5a6472}
+    #dw-ov .dw-allh input{width:76px;padding:8px}
+    #dw-ov .dw-copy{gap:8px;flex-wrap:wrap;margin:2px 0 10px}
+    #dw-ov .dw-err{color:#b3261e;font-weight:600;font-size:.9rem;margin:8px 0 0}
+    #dw-ov .dw-err:empty{display:none}
+    #dw-ov .dw-sec.has-err{border-color:#b3261e;box-shadow:0 0 0 2px rgba(179,38,30,.15)}
+    #dw-ov .dw-sec-h.dw-fold{cursor:pointer;display:flex;gap:8px;align-items:center}
+    #dw-ov .dw-sec-h .dw-sum1{flex:1;min-width:0;font-weight:400;font-size:.85rem;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    #dw-ov .dw-sec.folded .dw-sec-b{display:none}
+    #dw-ov .dw-thumb .dw-st{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.6);color:#fff;font-size:.68rem;border-radius:6px;padding:2px 6px}
+    #dw-ov .dw-thumb .dw-st.ok{background:rgba(22,101,52,.85)}
+    #dw-ov .dw-thumb .dw-st.wait{background:rgba(180,83,9,.9)}
+    #dw-ov .dw-left{margin:0 0 10px;font-size:.92rem}
+    #dw-ov .dw-sendbtn{width:100%;padding:14px;font-size:1.05rem}
+    #dw-ov .dw-nosig{margin-top:10px}
+    #dw-ov .dw-sigbox.has-err .dw-pad{border-color:#b3261e;box-shadow:0 0 0 2px rgba(179,38,30,.15)}
+    @media(max-width:620px){
+      #dw-ov.dw-new .dw-doc{padding:10px 8px 120px}
+      #dw-ov.dw-new .dw-sec{margin-bottom:10px}
+      #dw-ov.dw-new .dw-sec-b{padding:10px}
+      #dw-ov.dw-new .dw-row{gap:6px;padding-right:24px}
+      #dw-ov.dw-new .dw-cell{flex:1 1 64px;min-width:58px}
+      #dw-ov.dw-new .dw-cell.wide{flex:1 1 100%;min-width:0}
+      #dw-ov.dw-new .dw-row[data-type="labour"] .dw-cell:nth-child(1){flex:1 1 150px;order:1}
+      #dw-ov.dw-new .dw-row[data-type="labour"] .dw-cell:nth-child(3){flex:0 0 74px;min-width:0;order:2}
+      #dw-ov.dw-new .dw-row[data-type="labour"] .dw-cell:nth-child(2){flex:1 1 100%;order:3}
+      #dw-ov.dw-new .dw-row[data-type="labour"] .dw-cell:nth-child(n+4){order:4}
+      #dw-ov.dw-new .dw-row[data-type="mat"] .dw-cell:nth-child(2),#dw-ov.dw-new .dw-row[data-type="mat"] .dw-cell:nth-child(3),#dw-ov.dw-new .dw-row[data-type="plant"] .dw-cell:nth-child(2){flex:1 1 70px}
+      #dw-ov .dw-sec-h.dw-fold{flex-wrap:wrap}
+      #dw-ov .dw-sec-h .dw-sum1{flex:1 1 100%;white-space:normal}
+      #dw-ov.dw-new .dw-pad{height:130px}
+      #dw-ov .dw-bar{gap:6px;padding:8px 8px}
+      #dw-ov .dw-bar strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 0}
+      #dw-ov .dw-bar>span{display:none}
+      #dw-ov .dw-bar .btn{flex:none}
+    }
+    @media(max-width:400px){
+      #dw-ov .dw-bar .btn{padding:6px 8px;font-size:.8rem}
+    }
     @media print{body>*:not(#dw-ov){display:none!important}#dw-ov{position:static;display:block;overflow:visible;background:#fff}#dw-ov .dw-bar,#dw-ov .dw-drop,#dw-ov .dw-del,#dw-ov .dw-add,#dw-ov .dw-x,#dw-ov .dw-pad-clear{display:none!important}}
     `;document.head.appendChild(st);
   }
@@ -4366,20 +4423,23 @@ function dwBuild(){
       <button type="button" class="btn sm ghost" data-dwpdf>Export PDF</button>
       <button type="button" class="btn sm" data-dwsave>Save</button>
     </div>
+    <div class="dw-banner" data-dwbanner role="status"></div>
     <div class="dw-doc">
-      <div class="dw-sec"><div class="dw-sec-h">Project Details</div><div class="dw-sec-b">
-        <div class="dw-g3">${field('f_date','Date',{type:'date'})}${field('f_sheet','Sheet No.',{ph:'e.g. DW-001'})}${field('f_day','Day / Weekday',{opts:dayOpts})}</div>
+      <div class="dw-sec" data-dwsec="details"><div class="dw-sec-h" data-dwfold><span>Project Details</span><span class="dw-sum1" data-dwsum1></span></div><div class="dw-sec-b">
+        <div class="dw-g3">${field('f_date','Date',{type:'date'})}${field('f_sheet','Sheet No.',{ph:'e.g. DW-001'})}${field('f_day','Day / Weekday',{opts:dayOpts,cls:'dw-oldonly'})}</div>
         <div class="dw-g2">${field('f_project','Contract / Project')}${field('f_client','Client')}</div>
+        <div class="dw-err" data-dwerr="job"></div>
         ${field('f_site','Site / Location of Works',{list:'dw_dl_sites',ph:'Pick or type the site address…'})}
         <div class="dw-g3">${field('f_by','Instructed / Requested By')}${field('f_byrole','Role / Company')}${field('f_po','Site Requisition / PO No.')}</div>
       </div></div>
       <div class="dw-sec"><div class="dw-sec-h" data-dwdeschead>Description of Works</div><div class="dw-sec-b">
+        <div class="dw-copy dw-newonly dw-flex" data-dwcopy></div>
         ${field('f_desc','Description of Works',{ta:1,ph:'Describe the works carried out on site…'})}
         <div class="dw-variation-only">${field('f_reason','Reason for Variation',{ta:1,ph:'Why were these works needed?'})}</div>
       </div></div>
-      <div class="dw-sec"><div class="dw-sec-h">Labour</div><div class="dw-sec-b"><div data-rows="labour"></div><button type="button" class="btn sm ghost dw-add" data-dwadd="labour">+ Add operative</button></div></div>
-      <div class="dw-sec"><div class="dw-sec-h">Plant / Machinery</div><div class="dw-sec-b"><div data-rows="plant"></div><button type="button" class="btn sm ghost dw-add" data-dwadd="plant">+ Add plant / machine</button></div></div>
-      <div class="dw-sec"><div class="dw-sec-h">Materials</div><div class="dw-sec-b"><div data-rows="mat"></div><button type="button" class="btn sm ghost dw-add" data-dwadd="mat">+ Add material</button></div></div>
+      <div class="dw-sec" data-dwsec="labour"><div class="dw-sec-h">Labour</div><div class="dw-sec-b"><div class="dw-chips dw-newonly dw-flex" data-chips="labour"></div><div class="dw-allh dw-newonly dw-flex"><span>Same hours for everyone</span><input data-allh inputmode="decimal" placeholder="e.g. 8" aria-label="Hours for every lad"><span>h</span></div><div data-rows="labour"></div><button type="button" class="btn sm ghost dw-add" data-dwadd="labour">+ Add operative</button><div class="dw-err" data-dwerr="labour"></div></div></div>
+      <div class="dw-sec" data-dwsec="plant"><div class="dw-sec-h">Plant / Machinery</div><div class="dw-sec-b"><div class="dw-chips dw-newonly dw-flex" data-chips="plant"></div><div data-rows="plant"></div><button type="button" class="btn sm ghost dw-add" data-dwadd="plant">+ Add plant / machine</button></div></div>
+      <div class="dw-sec" data-dwsec="mat"><div class="dw-sec-h">Materials</div><div class="dw-sec-b"><div class="dw-chips dw-newonly dw-flex" data-chips="mat"></div><div data-rows="mat"></div><button type="button" class="btn sm ghost dw-add" data-dwadd="mat">+ Add material</button></div></div>
       <div class="dw-sec"><div class="dw-sec-h">Summary of Costs</div><div class="dw-sec-b">
         ${field('f_notes','Additional Notes',{ta:1,ph:'Anything else to record…'})}
         <div class="dw-hirelist" data-hirelist></div>
@@ -4414,10 +4474,13 @@ function dwBuild(){
       <div class="dw-sec"><div class="dw-sec-h">Authorisation &amp; Signatures</div><div class="dw-sec-b">
         <div class="dw-sigs">
           <div class="dw-sigbox"><h4>For D&amp;C Groundworks &amp; Civils Ltd</h4><div class="dw-pad-wrap"><canvas class="dw-pad" data-pad="sig1"></canvas><button type="button" class="dw-pad-clear" data-padclear="sig1">Clear</button></div><div class="dw-sig-meta"><div><label>Print Name</label><input data-f="f_sig1name"></div><div><label>Date</label><input type="date" data-f="f_sig1date"></div></div></div>
-          <div class="dw-sigbox"><h4>For the Client / Main Contractor</h4><div class="dw-pad-wrap"><canvas class="dw-pad" data-pad="sig2"></canvas><button type="button" class="dw-pad-clear" data-padclear="sig2">Clear</button></div><div class="dw-sig-meta"><div><label>Print Name</label><input data-f="f_sig2name"></div><div><label>Date</label><input type="date" data-f="f_sig2date"></div></div></div>
+          <div class="dw-sigbox" data-dwsec="sig"><h4>For the Client / Main Contractor</h4><div class="dw-pad-wrap"><canvas class="dw-pad" data-pad="sig2"></canvas><button type="button" class="dw-pad-clear" data-padclear="sig2">Clear</button></div><div class="dw-sig-meta"><div><label>Print Name</label><input data-f="f_sig2name"></div><div><label>Date</label><input type="date" data-f="f_sig2date"></div></div>
+            <div class="dw-nosig dw-newonly"><label class="dw-chk"><input type="checkbox" data-f="f_nosig"> Client not on site to sign</label><div class="dw-field" data-nosigby style="margin:8px 0 0"><label>Who instructed the work? (optional)</label><input data-f="f_nosigby" placeholder="e.g. Site manager — Bob"></div></div>
+            <div class="dw-err" data-dwerr="sig"></div></div>
         </div>
         <p class="dw-consent">By signing above, both parties acknowledge that the works described on this sheet have been instructed and are to be paid in addition to the original contract sum.</p>
       </div></div>
+      <div class="dw-sec dw-newonly" data-dwsec="send"><div class="dw-sec-b"><p class="dw-left" data-dwleft></p><button type="button" class="btn dw-sendbtn" data-dwsend>Send to the office</button></div></div>
     </div>`;
   document.body.appendChild(ov);
   dwCombo(ov.querySelector('[data-f="f_project"]'),()=>DW_PROJECTS);
@@ -4450,17 +4513,18 @@ function dwBuild(){
   ov._pad2=dwInitPad(ov.querySelector('[data-pad="sig2"]'));
   ov.querySelectorAll('[data-padclear]').forEach(b=>b.addEventListener('click',()=>{(b.dataset.padclear==='sig1'?ov._pad1:ov._pad2).clear();}));
   window.addEventListener('resize',()=>{if(ov.classList.contains('show')){ov._pad1.size();ov._pad2.size();}});
+  dwWireNew(ov);
   return ov;
 }
 
 function dwMakeRow(ov,type,data){
-  data=data||{};const cols=dwCfg[type];
+  data=data||{};const cols=dwCfg[type];const NEW=ov.classList.contains('dw-new');
   const r=document.createElement('div');r.className='dw-row';r.dataset.type=type;
   cols.forEach(c=>{
     const cell=document.createElement('div');cell.className='dw-cell'+(c.wide?' wide':'')+(c.m?' dw-m':'')+(c.hire?' dw-hireonly':'');
     cell.innerHTML=`<label>${c.lab}</label>`;
     let inp;
-    const selArr=c.selFn?c.selFn():c.sel;
+    const selArr=(NEW&&type==='labour'&&c.k==='name')?dwCrewNames():c.selFn?c.selFn():c.sel;
     if(c.chk){
       /* tick box (e.g. plant "Hired in?") — saved as '1' / '' */
       cell.classList.add('dw-chkcell');
@@ -4483,15 +4547,19 @@ function dwMakeRow(ov,type,data){
       if(data[c.k]!=null)inp.value=data[c.k];
     }
     inp.dataset.k=c.k;cell.appendChild(inp);r.appendChild(cell);
+    /* new sheet: Role and Unit are real tap-to-pick lists (datalists don't show in the iPhone home-screen app) */
+    if(NEW&&c.list==='dw_dl_trades')dwCombo(inp,()=>dwTradeList());
+    if(NEW&&c.list==='dw_dl_units')dwCombo(inp,()=>DW_UNITS);
   });
   const del=document.createElement('button');del.type='button';del.className='dw-del';del.textContent='×';del.title='Remove';
-  del.addEventListener('click',()=>{r.remove();dwRecalc(ov);});
+  del.addEventListener('click',()=>{r.remove();dwRecalc(ov);if(type==='labour')ov._labTouched=true;dwTouch(ov);dwPaintChips(ov);});
   r.appendChild(del);
   r.addEventListener('input',()=>{dwRecalcRow(r);dwRecalc(ov);});
   r.addEventListener('change',()=>{dwRecalcRow(r);dwRecalc(ov);});
-  if(type==='plant'){const pd=r.querySelector('[data-k="desc"]');if(pd){dwCombo(pd,dwPlantList);pd.addEventListener('change',()=>dwFillPlantRate(ov,r,pd.value));pd.addEventListener('input',()=>dwFillPlantRate(ov,r,pd.value));}}
+  if(type==='plant'){const pd=r.querySelector('[data-k="desc"]');if(pd){dwCombo(pd,dwPlantList);pd.addEventListener('change',()=>{dwFillPlantRate(ov,r,pd.value);if(NEW){const h=r.querySelector('[data-k="hours"]');if(h&&!h.value&&pd.value.trim())h.value='1';dwPaintChips(ov);}});pd.addEventListener('input',()=>dwFillPlantRate(ov,r,pd.value));}}
   if(type==='plant'){const hc=r.querySelector('[data-k="hired"]');const sync=()=>r.classList.toggle('dw-hired',!!(hc&&hc.checked));if(hc)hc.addEventListener('change',sync);sync();}
-  if(type==='mat'){const md=r.querySelector('[data-k="desc"]');if(md){dwCombo(md,dwMatList);md.addEventListener('input',()=>dwFillMatRate(ov,r,md.value));md.addEventListener('change',()=>dwFillMatRate(ov,r,md.value));}}
+  if(type==='mat'){const md=r.querySelector('[data-k="desc"]');if(md){dwCombo(md,dwMatList);md.addEventListener('input',()=>dwFillMatRate(ov,r,md.value));md.addEventListener('change',()=>{dwFillMatRate(ov,r,md.value);if(NEW){dwFillMatUnit(r,md.value);dwPaintChips(ov);}});}}
+  if(type==='labour'&&NEW)r.addEventListener('change',()=>{ov._labTouched=true;dwPaintChips(ov);});
   if(data&&Object.keys(data).length)dwRecalcRow(r);
   return r;
 }
@@ -4543,12 +4611,14 @@ function dwRecalc(ov){
     hl.innerHTML=items.length?'<b>Hired-in plant</b><ul style="margin:6px 0 0 18px;padding:0">'+items.join('')+'</ul>':'';}
 }
 
-/* attachments */
+/* attachments — the new sheet uploads each photo to Storage as it's added (paths, not
+   base64, go in the sheet); the old sheet keeps them inline. Old base64 sheets still open. */
 function dwHandleFiles(ov,files){
+  const NEW=ov.classList.contains('dw-new');
   Array.prototype.forEach.call(files,function(file){
-    if(file.type.indexOf('image/')===0){dwShrink(file,d=>dwAddThumb(ov,d));return;}
+    if(file.type.indexOf('image/')===0){dwShrink(file,d=>{const el=dwAddThumb(ov,d,'',NEW?{kind:'image',data:d,mime:'image/jpeg',pending:1}:null);if(NEW)dwUploadAtt(ov,el);dwTouch(ov);});return;}
     if(file.size>6*1024*1024){toast('“'+file.name+'” is too big to attach (max 6 MB) — email that one instead.');return;}
-    const r=new FileReader();r.onload=()=>dwAddFile(ov,file.name,r.result,file.type);r.readAsDataURL(file);
+    const r=new FileReader();r.onload=()=>{const el=dwAddFile(ov,file.name,r.result,file.type,'',NEW?{kind:'file',name:file.name,data:r.result,mime:file.type||'application/pdf',pending:1}:null);if(NEW)dwUploadAtt(ov,el);dwTouch(ov);};r.readAsDataURL(file);
   });
 }
 function dwShrink(file,cb){
@@ -4559,24 +4629,41 @@ function dwShrink(file,cb){
   };img.src=r.result;};
   r.readAsDataURL(file);
 }
-function dwAddThumb(ov,dataURL,cap){
+function dwAttStatus(el){const a=el._att||{},st=el.querySelector('.dw-st');if(!st)return;
+  const t=a.busy?'Uploading…':a.path&&a.fresh?'✓ Saved':a.pending?'Waiting for signal':'';st.textContent=t;st.className='dw-st'+(a.path?' ok':a.pending&&!a.busy?' wait':'');st.hidden=!t;}
+function dwAddThumb(ov,dataURL,cap,att){
   const t=ov.querySelector('[data-thumbs]'),d=document.createElement('div');d.className='dw-thumb';
-  d._att={kind:'image',data:dataURL,mime:'image/jpeg'};
-  const im=document.createElement('img');im.src=dataURL;
+  d._att=att||{kind:'image',data:dataURL,mime:'image/jpeg'};
+  const im=document.createElement('img');im.alt='';
+  const src=dataURL||(d._att.path&&DW_IMG[d._att.path])||'';
+  if(src)im.src=src;else if(d._att.path)dwSignPath(d._att.path).then(u=>{if(u)im.src=u;});
   const ci=document.createElement('input');ci.className='dw-cap';ci.placeholder='Caption / reference…';if(cap)ci.value=cap;
-  const x=document.createElement('button');x.type='button';x.className='dw-x';x.textContent='×';x.addEventListener('click',()=>d.remove());
-  d.appendChild(x);d.appendChild(im);d.appendChild(ci);t.appendChild(d);
+  const x=document.createElement('button');x.type='button';x.className='dw-x';x.textContent='×';x.setAttribute('aria-label','Remove photo');x.addEventListener('click',()=>{d.remove();dwTouch(ov);});
+  const st=document.createElement('span');st.className='dw-st';st.hidden=true;
+  d.appendChild(x);d.appendChild(im);d.appendChild(st);d.appendChild(ci);t.appendChild(d);dwAttStatus(d);
+  return d;
 }
-function dwAddFile(ov,name,dataURL,mime,cap){
+function dwAddFile(ov,name,dataURL,mime,cap,att){
   const t=ov.querySelector('[data-thumbs]'),d=document.createElement('div');d.className='dw-thumb';
-  d._att={kind:'file',name:name,data:dataURL||'',mime:mime||'application/pdf'};
-  const f=document.createElement(dataURL?'a':'div');f.className='dw-file';
+  d._att=att||{kind:'file',name:name,data:dataURL||'',mime:mime||'application/pdf'};
+  const path=d._att.path;
+  const f=document.createElement(dataURL||path?'a':'div');f.className='dw-file';
   if(dataURL){f.href=dataURL;f.target='_blank';f.rel='noopener';f.setAttribute('download',name);}
+  else if(path){f.href='#';f.addEventListener('click',e=>{e.preventDefault();if(typeof openSigned==='function'&&SB)openSigned(()=>SB.storage.from('office-files').createSignedUrl(path,3600));});}
   f.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm8 1.5V8h4.5L14 3.5z"/></svg>';
   const nm=document.createElement('span');nm.textContent=name;f.appendChild(nm);
   const ci=document.createElement('input');ci.className='dw-cap';ci.placeholder='Caption / reference…';if(cap)ci.value=cap;
-  const x=document.createElement('button');x.type='button';x.className='dw-x';x.textContent='×';x.addEventListener('click',()=>d.remove());
-  d.appendChild(x);d.appendChild(f);d.appendChild(ci);t.appendChild(d);
+  const x=document.createElement('button');x.type='button';x.className='dw-x';x.textContent='×';x.addEventListener('click',()=>{d.remove();dwTouch(ov);});
+  const st=document.createElement('span');st.className='dw-st';st.hidden=true;
+  d.appendChild(x);d.appendChild(f);d.appendChild(st);d.appendChild(ci);t.appendChild(d);dwAttStatus(d);
+  return d;
+}
+/* restore one saved attachment (old base64 or new Storage path) */
+function dwAddAtt(ov,a){
+  if(!a)return;
+  const att={kind:a.kind||'image',name:a.name||'',mime:a.mime||'',data:a.data||'',path:a.path||''};if(a.pending&&a.data&&!a.path)att.pending=1;if(!att.path)delete att.path;
+  const el=att.kind==='image'?dwAddThumb(ov,a.data||'',a.cap,att):dwAddFile(ov,a.name,a.data||'',a.mime,a.cap,att);
+  if(att.pending&&ov.classList.contains('dw-new'))dwUploadAtt(ov,el);
 }
 
 /* signature pad */
@@ -4610,17 +4697,21 @@ function dwSetMode(ov,mode){
   const dh=ov.querySelector('[data-dwdeschead]');if(dh)dh.textContent=mode==='variation'?'Description & Reason':'Description of Works';
 }
 function dwBlank(ov){
-  ov.querySelectorAll('[data-f]').forEach(el=>el.value='');
+  ov.querySelectorAll('[data-f]').forEach(el=>dwSetF(el,''));
   ov.querySelector('[data-thumbs]').innerHTML='';
   ov._pad1.clear();ov._pad2.clear();
   ['labour','plant','mat'].forEach(type=>{const c=ov.querySelector('[data-rows="'+type+'"]');c.innerHTML='';c.appendChild(dwMakeRow(ov,type));});
   ov.querySelector('[data-f="f_date"]').value=todayISO();
   ov.querySelector('[data-f="f_day"]').value=new Date().toLocaleDateString('en-GB',{weekday:'long'});
+  if(ov._syncNos)ov._syncNos();
   dwRecalc(ov);
 }
 function dwCollect(ov){
   const s={v:1,mode:ov.dataset.mode||'dayworks',fields:{},lines:{labour:[],plant:[],mat:[]},attachments:[]};
-  ov.querySelectorAll('[data-f]').forEach(el=>{s.fields[el.dataset.f]=el.value;});
+  ov.querySelectorAll('[data-f]').forEach(el=>{const v=dwGetF(el);if(!v&&(el.dataset.f==='f_nosig'||el.dataset.f==='f_nosigby'))return;s.fields[el.dataset.f]=v;});
+  if(ov._did)s.draftId=ov._did;
+  if(ov._autoNo)s.autoNo='1';
+  if(ov.classList.contains('dw-new')&&s.fields.f_date)s.fields.f_day=dwWeekday(s.fields.f_date);
   ['labour','plant','mat'].forEach(type=>{
     ov.querySelectorAll('[data-rows="'+type+'"] .dw-row').forEach(r=>{
       const o={};r.querySelectorAll('[data-k]').forEach(i=>{if(i.type==='checkbox'){if(i.checked)o[i.dataset.k]='1';}else if(!i.readOnly)o[i.dataset.k]=i.value;});
@@ -4628,7 +4719,7 @@ function dwCollect(ov){
       if(Object.keys(o).some(k=>o[k]&&o[k].trim()))s.lines[type].push(o);
     });
   });
-  ov.querySelectorAll('[data-thumbs] .dw-thumb').forEach(d=>{if(!d._att||!d._att.data)return;const c=d.querySelector('.dw-cap');s.attachments.push({kind:d._att.kind,name:d._att.name||'',mime:d._att.mime||'',data:d._att.data,cap:c?c.value:''});});
+  ov.querySelectorAll('[data-thumbs] .dw-thumb').forEach(d=>{const a=d._att;if(!a||(!a.data&&!a.path))return;const c=d.querySelector('.dw-cap');const o={kind:a.kind,name:a.name||'',mime:a.mime||'',cap:c?c.value:''};if(a.path)o.path=a.path;else{o.data=a.data;if(a.pending)o.pending=1;}s.attachments.push(o);});
   const p1=ov._pad1.data(),p2=ov._pad2.data();if(p1)s.sig1=p1;if(p2)s.sig2=p2;
   return s;
 }
@@ -5550,6 +5641,10 @@ var DW_PDF_CSS=[
 ".consent{font-size:11px;color:#586574;margin-top:10px}",
 ".foot{margin-top:16px;border-top:1px solid #d3c9bb;padding-top:8px;font-size:11px;color:#586574}",
 "body.nocost .cost{display:none}",
+".ph{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:4px 0}",
+".ph figure{margin:0;break-inside:avoid;page-break-inside:avoid}",
+".ph img{width:100%;height:150px;object-fit:cover;border:1px solid #d3c9bb;border-radius:4px;display:block}",
+".ph figcaption{font-size:11px;color:#586574;margin-top:2px}",
 "@page{size:A4;margin:11mm}",
 "@media print{.bar,.note{display:none}body{background:#fff}.sheet{box-shadow:none;margin:0;max-width:none;padding:0}.sheet+.sheet{page-break-before:always}}"
 ].join("");
@@ -5576,6 +5671,11 @@ function dwSheetDocHTML(rec){
   '</div></div>';
   var sigBox=function(title,img,name,date){return '<div class="sigbox"><h4>'+e(title)+'</h4><div class="pad">'+(img?'<img src="'+e(img)+'" alt="">':'')+'</div><div class="sm"><span>'+(name?e(name):'&nbsp;')+'</span><span>'+(date?e(fmtD(date,true)):'')+'</span></div></div>';};
   var dateStr=fmtD(rec.work_date||f.f_date||'',true),dayStr=f.f_day||'';
+  /* photos: old sheets carry them inline (base64), new ones as Storage paths signed beforehand */
+  var atts=(data.attachments||[]).filter(function(a){return a&&(a.data||a.path);});
+  var imgs=atts.filter(function(a){return a.kind==='image'&&(a.data||DW_IMG[a.path]);});
+  var others=atts.filter(function(a){return a.kind!=='image';});
+  var photos=(imgs.length||others.length)?('<div class="sec-h">Photos / Attachments</div>'+(imgs.length?'<div class="ph">'+imgs.map(function(a){return '<figure><img src="'+e(a.data||DW_IMG[a.path])+'" alt="">'+(a.cap?'<figcaption>'+e(a.cap)+'</figcaption>':'')+'</figure>';}).join('')+'</div>':'')+(others.length?'<div class="desc">Attached: '+others.map(function(a){return e(a.name||'file');}).join(', ')+'</div>':'')):'';
   return '<div class="sheet">'+
     '<div class="hd"><img src="https://dandcgroundworks.com/assets/logo.png" alt=""><div class="t"><h1>'+(isVar?'VARIATION SHEET':'DAY WORKS SHEET')+'</h1><div class="co">'+e(DC_CO.name)+'</div></div><div class="meta"><b>'+e(rec.sheet_no||f.f_sheet||'')+'</b>'+e(dateStr)+(dayStr?' · '+e(dayStr):'')+'</div></div>'+
     '<div class="grid">'+fld('Contract / Project',f.f_project)+fld('Client',f.f_client)+'<div class="full">'+fld('Site / Location of Works',f.f_site)+'</div>'+fld('Instructed / Requested By',f.f_by)+fld('Role / Company',f.f_byrole)+fld('Site Requisition / PO No.',f.f_po)+'</div>'+
@@ -5584,9 +5684,10 @@ function dwSheetDocHTML(rec){
     labTbl+plTbl+matTbl+
     ((lab.length||pl.length||mat.length)?tot:'')+
     (f.f_notes?'<div class="sec-h">Additional Notes</div><div class="desc">'+e(f.f_notes)+'</div>':'')+
+    photos+
     '<div class="sec-h">Authorisation &amp; Signatures</div><div class="sigs">'+
       sigBox('For D&C Groundworks & Civils Ltd',data.sig1,f.f_sig1name,f.f_sig1date)+
-      sigBox('For the Client / Main Contractor',data.sig2,f.f_sig2name,f.f_sig2date)+
+      (f.f_nosig&&!data.sig2?'<div class="sigbox"><h4>For the Client / Main Contractor</h4><div class="pad" style="align-items:center;font-weight:700;color:#B45309">Client not on site to sign</div><div class="sm"><span>'+(f.f_nosigby?'Instructed by '+e(f.f_nosigby):'&nbsp;')+'</span><span></span></div></div>':sigBox('For the Client / Main Contractor',data.sig2,f.f_sig2name,f.f_sig2date))+
     '</div><div class="consent">By signing, both parties acknowledge that the works described have been instructed and are to be paid in addition to the original contract sum.</div>'+
     '<div class="foot">'+e(DC_CO.name)+' \u00b7 '+e(DC_CO.addr)+' \u00b7 Company Reg '+e(DC_CO.reg)+' \u00b7 VAT '+e(DC_CO.vat)+'</div>'+
   '</div>';
@@ -5595,6 +5696,9 @@ function dwOpenPdfWindow(recs,jobLabel,w,opts){
   opts=opts||{};
   if(!w||w.closed){try{w=window.open('','_blank');}catch(e){w=null;}}
   if(!w){toast('Your phone blocked the PDF window — allow pop-ups for this site in Settings › Safari, or use Export to Excel');return;}
+  /* sign any Storage photo paths first (new sheets), then draw */
+  var need=[];(recs||[]).forEach(function(r){((r.data&&r.data.attachments)||[]).forEach(function(a){if(a&&a.path&&!a.data&&!DW_IMG[a.path])need.push(a.path);});});
+  if(need.length&&SB&&!opts._signed){Promise.all(need.map(dwSignPath)).then(function(){dwOpenPdfWindow(recs,jobLabel,w,Object.assign({},opts,{_signed:1}));});return;}
   try{w.document.open();}catch(e){}
   var title=(jobLabel?jobLabel+' \u2014 ':'')+'Day works'+(recs.length>1?' ('+recs.length+' days)':'');
   var body=recs.map(dwSheetDocHTML).join('');
@@ -5625,60 +5729,428 @@ function dwSheetsPdf(ids,jobLabel){
 function dwRestore(ov,s){
   s=s||{};
   dwSetMode(ov,s.mode||((s.fields&&s.fields.f_reason&&s.fields.f_reason.trim())?'variation':'dayworks'));
-  DW_FIELDS.forEach(id=>{const el=ov.querySelector('[data-f="'+id+'"]');if(el)el.value=(s.fields&&s.fields[id]!=null)?s.fields[id]:'';});
+  DW_FIELDS.forEach(id=>{const el=ov.querySelector('[data-f="'+id+'"]');if(el)dwSetF(el,(s.fields&&s.fields[id]!=null)?s.fields[id]:'');});
   ['labour','plant','mat'].forEach(type=>{
     const c=ov.querySelector('[data-rows="'+type+'"]');c.innerHTML='';
     const arr=(s.lines&&s.lines[type])||[];
     if(!arr.length)c.appendChild(dwMakeRow(ov,type));else arr.forEach(d=>c.appendChild(dwMakeRow(ov,type,d)));
   });
   ov.querySelector('[data-thumbs]').innerHTML='';
-  (s.attachments||[]).forEach(a=>a.kind==='image'?dwAddThumb(ov,a.data,a.cap):dwAddFile(ov,a.name,a.data,a.mime,a.cap));
+  (s.attachments||[]).forEach(a=>dwAddAtt(ov,a));
   ov._pad1.clear();ov._pad2.clear();
   setTimeout(()=>{ov._pad1.size();ov._pad2.size();if(s.sig1)ov._pad1.load(s.sig1);if(s.sig2)ov._pad2.load(s.sig2);},40);
+  if(ov._syncNos)ov._syncNos();
   dwRecalc(ov);
+  if(ov.classList.contains('dw-new'))setTimeout(()=>{if(ov.classList.contains('show'))dwValidate(ov,false);},300);
 }
-function dwSave(ov){
-  if(!SB){toast('Not connected — check your connection');return;}
-  const data=dwCollect(ov),f=data.fields;
+/* ===================== Day works: drafts, offline queue, trial, pre-fills =====================
+   Everyone: the open sheet autosaves to this phone (per person + sheet), closing keeps it, a
+   failed send stays queued and goes by itself when there's signal (online / app back in front).
+   Trial only (directors tick who, Team tab): pre-filled job/lads/hours, photo upload to Storage,
+   suggestion chips, copy last sheet, auto sheet numbers, checks before sending. */
+let DW_TRIAL={on:false,until:null,loaded:false};   // crew: am I on the new sheet (crew_dw_trial RPC)
+let DW_TRIAL_DOC=null;                              // directors: office_docs settings/dw_trial
+let DW_SHEETS=()=>(DWDATA.sheets||[]);              // sheet list (the crew app swaps in its own)
+let DW_PINFO={};                                    // job / project name (lower) → {site,client}
+let DW_TEAM=null;                                   // Labour names (crew_dw_team) — names + trade only
+let DW_UNITMAP={};                                  // material (lower) → unit (crew_dw_units, never a price)
+const DW_IMG={};                                    // Storage path → signed / local image URL
+const dwWeekday=wd=>wd?['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][(parse(wd).getUTCDay()+6)%7]:'';
+const dwNewId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+function dwTrialDefault(){return (PEOPLE||[]).filter(p=>p&&(p.role==='lead_crew'||p.role==='director')).map(p=>p.id);}
+function dwTrialUids(){const d=DW_TRIAL_DOC;return d&&Array.isArray(d.uids)?d.uids:dwTrialDefault();}
+function dwNew(){if(DWME.role==='director'){const d=DW_TRIAL_DOC;if(d&&d.all)return true;return dwTrialUids().includes(DWME.id);}return !!DW_TRIAL.on;}
+function dwLoadTrial(){if(!SB)return Promise.resolve();return SB.from('office_docs').select('data').eq('collection','settings').eq('doc_id','dw_trial').maybeSingle().then(r=>{DW_TRIAL_DOC=(r&&r.data&&r.data.data)||null;schedule();}).catch(()=>{});}
+function dwSaveTrial(doc){
+  if(DWME.role!=='director'||!SB)return;
+  DW_TRIAL_DOC=Object.assign({},doc,{by:DWME.name||'',at:new Date().toISOString()});schedule();
+  SB.from('office_docs').upsert({collection:'settings',doc_id:'dw_trial',data:DW_TRIAL_DOC,updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(r=>{toast(r&&r.error?'Not saved — '+(r.error.message||'try again'):'Day works trial saved');});
+}
+function dwTrialPanel(){
+  if(DWME.role!=='director')return '';
+  const doc=DW_TRIAL_DOC||{},uids=new Set(dwTrialUids()),until=doc.until||'';
+  const ppl=(PEOPLE||[]).filter(p=>p&&p.full_name).slice().sort((a,b)=>a.full_name.localeCompare(b.full_name));
+  const st=doc.all?'Everyone has the new sheet':uids.size?uids.size+' on the trial':'Nobody on the trial';
+  const rl=r=>r==='lead_crew'?'Lead hand':r==='director'?'Director':'Crew';
+  return `<section class="panel" id="dw-trial"><div class="panel-h"><h3>Day works — new sheet trial</h3><span class="sub">${esc(st)}${until&&!doc.all?' · ends '+esc(fmtD(until,true)):''}</span></div><div class="panel-b">
+    <p class="sub" style="margin:0 0 8px">Ticked people get the new quicker day works sheet: job, lads &amp; hours filled in, photos upload as they're taken, checks before sending. Everyone else keeps the current sheet.${DW_TRIAL_DOC?'':' <b>Not saved yet</b> — until you save, the lead hand and directors are on it.'}</p>
+    <div class="dwt-list">${ppl.map(p=>`<label class="hc-row"><input type="checkbox" data-dwtrial-uid="${esc(p.id)}"${doc.all||uids.has(p.id)?' checked':''}> <span>${esc(p.full_name)} <span class="sub">${rl(p.role)}</span></span></label>`).join('')||'<p class="sub">No logins loaded yet.</p>'}</div>
+    <label class="f" style="max-width:220px;margin-top:8px"><span>Trial ends</span><input type="date" data-dwtrial-until value="${esc(until||addDays(todayISO(),7))}"></label>
+    <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-dwtrial-save>Save trial</button>${doc.all?'':'<button type="button" class="btn sm ghost" data-dwtrial-all>Give everyone the new sheet</button>'}<button type="button" class="btn sm ghost" data-dwtrial-off>Switch everyone back</button></div></div></section>`;
+}
+/* Today: once the trial's end date arrives, ask to keep it or switch back */
+function dwTrialNudge(){
+  const d=DW_TRIAL_DOC;if(DWME.role!=='director'||!d||d.all||!d.until||d.until>todayISO()||!(d.uids||[]).length)return '';
+  const names=(d.uids||[]).map(id=>{const p=(PEOPLE||[]).find(x=>x.id===id);return p?p.full_name.split(' ')[0]:'';}).filter(Boolean).join(', ');
+  return `<section class="panel" id="dw-trial-nudge"><div class="panel-h"><h3>New day works sheet — trial ended</h3><span class="sub">${esc(names||'The trial')} ${names?'have':'has'} used it since ${esc(fmtD(d.from||addDays(d.until,-7)))}. Keep it?</span></div><div class="panel-b" style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-dwtrial-all>Keep it — everyone gets it</button><button type="button" class="btn sm ghost" data-dwtrial-off>Switch back to the old sheet</button><button type="button" class="btn sm ghost" data-dwtrial-ext>Another week</button></div></section>`;
+}
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest||DWME.role!=='director')return;
+  if(t.closest('[data-dwtrial-save]')){const uids=[...document.querySelectorAll('[data-dwtrial-uid]')].filter(x=>x.checked).map(x=>x.getAttribute('data-dwtrial-uid'));const u=document.querySelector('[data-dwtrial-until]');dwSaveTrial({uids,until:(u&&u.value)||addDays(todayISO(),7),from:(DW_TRIAL_DOC&&DW_TRIAL_DOC.from)||todayISO(),all:false});return;}
+  if(t.closest('[data-dwtrial-all]')){dwSaveTrial({uids:(PEOPLE||[]).map(p=>p.id),until:null,all:true,decided:'all'});return;}
+  if(t.closest('[data-dwtrial-off]')){dwSaveTrial({uids:[],until:null,all:false,decided:'off'});return;}
+  if(t.closest('[data-dwtrial-ext]')){const d=DW_TRIAL_DOC||{};dwSaveTrial(Object.assign({},d,{until:addDays(todayISO(),7)}));return;}
+});
+
+/* ---- names, trades, units, job info ---- */
+function dwCrewNames(){
+  let t=(DW_TEAM&&DW_TEAM.length)?DW_TEAM.map(x=>x.name):[];
+  if(!t.length&&DWME.role==='director'){try{t=list('employees').filter(e=>e.active!==false).map(e=>(e.name||'').trim());}catch(e){}}
+  const out=[...new Set([...t,(DWME.name||'').trim()].map(s=>String(s||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  return out.length>1?out:[...new Set([...out,...DW_FIRM_CREW])];
+}
+function dwTradeList(){return [...new Set([...DW_TRADES,...(DW_TEAM||[]).map(x=>x.trade).filter(Boolean)])];}
+function dwTradeOf(name){const n=String(name||'').trim().toLowerCase();const x=(DW_TEAM||[]).find(t=>String(t.name).toLowerCase()===n);if(x&&x.trade)return x.trade;if(DWME.role==='director'){try{const e=list('employees').find(e=>(e.name||'').trim().toLowerCase()===n);if(e&&e.role)return e.role;}catch(e){}}return '';}
+function dwLoadTeam(){if(!SB)return Promise.resolve();return SB.rpc('crew_dw_team').then(r=>{if(r&&!r.error&&Array.isArray(r.data)&&r.data.length)DW_TEAM=r.data.filter(x=>x&&x.name);}).catch(()=>{});}
+function dwLoadUnits(){if(!SB)return Promise.resolve();return SB.rpc('crew_dw_units').then(r=>{if(r&&!r.error&&Array.isArray(r.data))r.data.forEach(x=>{if(x&&x.name&&x.unit)DW_UNITMAP[String(x.name).trim().toLowerCase()]=x.unit;});}).catch(()=>{});}
+function dwFillMatUnit(r,name){const u=r.querySelector('[data-k="unit"]');if(!u||u.value)return;let unit=DW_UNITMAP[String(name||'').trim().toLowerCase()];if(!unit&&DWME.role==='director'){const m=dwMatRate(name);unit=m&&m.unit;}if(unit)u.value=unit;}
+function dwSetPInfo(rows){(rows||[]).forEach(x=>{if(!x||!x.name)return;const k=String(x.name).trim().toLowerCase();const o=DW_PINFO[k]||{};DW_PINFO[k]={site:o.site||x.site||'',client:o.client||x.client||''};});}
+function dwPinfo(job){
+  const k=String(job||'').trim().toLowerCase();if(!k)return {};
+  const o=Object.assign({},DW_PINFO[k]||{});
+  if(DWME.role==='director'){try{
+    const p=list('projects').find(p=>(p.name||'').trim().toLowerCase()===k||(p.dwJob||'').trim().toLowerCase()===k);if(p){o.site=o.site||p.site||'';o.client=o.client||p.client||'';}
+    const j=(DWDATA.jobs||[]).find(j=>(j.title||'').trim().toLowerCase()===k);if(j){o.site=o.site||j.location||'';o.client=o.client||j.client||'';}
+  }catch(e){}}
+  return o;
+}
+function dwSignPath(path){
+  if(!path)return Promise.resolve('');if(DW_IMG[path])return Promise.resolve(DW_IMG[path]);if(!SB)return Promise.resolve('');
+  return Promise.resolve().then(()=>SB.storage.from('office-files').createSignedUrl(path,3600)).then(r=>{const u=r&&r.data&&r.data.signedUrl;if(u)DW_IMG[path]=u;return u||'';}).catch(()=>'');
+}
+
+/* ---- photo upload (one by one, as they're added) ---- */
+function dwDataBlob(d){const m=/^data:([^;,]+)?(;base64)?,(.*)$/.exec(d||'');if(!m)return null;const bin=m[2]?atob(m[3]):decodeURIComponent(m[3]);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return new Blob([a],{type:m[1]||'application/octet-stream'});}
+const dwErrTxt=e=>{try{return [e&&e.code,e&&e.statusCode,e&&e.status,e&&(e.message||e.error),typeof e==='string'?e:''].filter(Boolean).join(' ');}catch(x){return '';}};
+const dwNetErr=e=>(typeof navigator!=='undefined'&&navigator.onLine===false)||/fetch|network|load failed|timed? ?out|offline|abort|ECONN|\b50[234]\b/i.test(dwErrTxt(e));
+const dwPolicyErr=e=>/row-level|policy|unauthori|permission|not allowed|\b40[013]\b|bucket not found/i.test(dwErrTxt(e));
+function dwUploadOne(a,did){
+  if(!SB)return Promise.reject({net:true});
+  const blob=dwDataBlob(a.data);if(!blob)return Promise.reject({policy:true});
+  const ext=a.kind==='image'?'jpg':(((a.name||'').split('.').pop()||'').replace(/[^a-z0-9]/gi,'').slice(0,5)||'bin');
+  const path='dayworks/'+(DWME.id||'me')+'/'+(did||'sheet')+'/'+dwNewId()+'.'+ext;
+  return Promise.resolve().then(()=>SB.storage.from('office-files').upload(path,blob,{contentType:a.mime||blob.type||'image/jpeg'}))
+    .then(r=>{if(r&&r.error)throw r.error;if(a.kind==='image')DW_IMG[path]=a.data;return path;})
+    .catch(e=>{throw (dwPolicyErr(e)&&!dwNetErr(e))?{policy:true,e}:{net:true,e};});
+}
+function dwUploadAtt(ov,el){const a=el._att;if(!a||!a.pending||a.busy)return;a.busy=1;dwAttStatus(el);
+  dwUploadOne(a,ov._did).then(p=>{a.path=p;a.fresh=1;delete a.pending;delete a.data;a.busy=0;dwAttStatus(el);dwTouch(ov,true);})
+    .catch(x=>{a.busy=0;if(x&&x.policy)delete a.pending;/* storage not set up yet: keep it in the sheet like before */dwAttStatus(el);dwTouch(ov,true);});}
+
+/* ---- drafts on this phone ---- */
+const dwDPre=()=>'dc-dw-'+(DWME.id||'anon')+'-';
+function dwDrafts(){const out=[];try{const pre=dwDPre();for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf(pre)===0){try{const d=JSON.parse(localStorage.getItem(k));if(d&&d.k)out.push(d);}catch(e){}}}}catch(e){}return out.sort((a,b)=>(b.updated||0)-(a.updated||0));}
+function dwDraftGet(k){try{return JSON.parse(localStorage.getItem(dwDPre()+k)||'null');}catch(e){return null;}}
+function dwDraftPut(d){d.updated=Date.now();
+  try{localStorage.setItem(dwDPre()+d.k,JSON.stringify(d));return true;}
+  catch(e){ /* phone storage full: keep the sheet, drop photos that haven't uploaded yet */
+    try{const lite=JSON.parse(JSON.stringify(d));if(lite.data)lite.data.attachments=(lite.data.attachments||[]).filter(a=>a.path);localStorage.setItem(dwDPre()+d.k,JSON.stringify(lite));if(!dwDraftPut.w){dwDraftPut.w=1;toast('Phone storage is full — photos that haven’t uploaded yet aren’t kept in the draft');}return true;}catch(e2){return false;}}}
+function dwDraftDel(k){try{localStorage.removeItem(dwDPre()+k);}catch(e){}}
+function dwDraftSave(ov){
+  if(!ov||!ov._did)return null;
+  const data=dwCollect(ov),f=data.fields||{},prev=dwDraftGet(ov._did)||{};
+  const d={k:ov._did,uid:DWME.id,sheetId:ov.dataset.id||'',job:(f.f_project||'').trim(),date:f.f_date||'',mode:data.mode,data,keep:ov._keep||null,isNew:ov.classList.contains('dw-new'),queued:!!prev.queued,created:prev.created||Date.now()};
+  dwDraftPut(d);return d;
+}
+function dwTouch(ov,auto){
+  if(!ov||!ov.classList.contains('show'))return;
+  if(!auto)ov._dirty=true;
+  if(ov.classList.contains('dw-new')){dwValidate(ov,false);dwSummary(ov);}
+  if(!ov._dirty)return;
+  clearTimeout(ov._dt);ov._dt=setTimeout(()=>dwDraftSave(ov),300);
+}
+function dwBanner(ov,kind,msg,btn,fn){const b=ov.querySelector('[data-dwbanner]');if(!b)return;b.className='dw-banner'+(msg?' show '+(kind||''):'');b.innerHTML='';if(!msg)return;const s=document.createElement('span');s.textContent=msg;b.appendChild(s);if(btn){const x=document.createElement('button');x.type='button';x.className='btn sm ghost';x.textContent=btn;x.addEventListener('click',fn);b.appendChild(x);}}
+function dwDraftsPanel(){
+  const ds=dwDrafts();if(!ds.length)return '';
+  const row=d=>`<li class="item"><div class="item-main"><strong>${esc(d.job||'No job picked yet')}</strong>${d.mode==='variation'?' · Variation':''}<div class="sub">${d.date?esc(dwWeekday(d.date).slice(0,3)+' '+fmtD(d.date)):''}${d.sheetId?' · changes to a sent sheet':''} ${d.queued?pill('warn','Waiting for signal'):pill('info','Draft — not sent')}</div></div><div class="item-act"><button type="button" class="btn sm" data-dwdopen="${esc(d.k)}">Open</button>${d.queued?`<button type="button" class="btn sm ghost" data-dwdsend="${esc(d.k)}">Send now</button>`:''}<button type="button" class="btn sm ghost" data-dwddel="${esc(d.k)}">Discard</button></div></li>`;
+  return `<section class="panel dw-drafts"><div class="panel-h"><h3>Not sent yet <span class="sub">${ds.length}</span></h3><span class="sub">Day works kept on this phone so nothing's lost.</span></div><ul class="items">${ds.map(row).join('')}</ul></section>`;
+}
+const dwRerender=()=>{if(window.__crewRender&&document.body.classList.contains('crew-mode'))window.__crewRender();else if(typeof schedule==='function')schedule();};
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
+  const o=t.closest('[data-dwdopen]');if(o){const d=dwDraftGet(o.getAttribute('data-dwdopen'));if(d)openDW({draft:d});return;}
+  const s=t.closest('[data-dwdsend]');if(s){s.disabled=true;s.textContent='Sending…';dwFlushQueue(true).then(n=>{if(!n){toast('Still no signal — it’ll send by itself when you have some');dwRerender();}});return;}
+  const x=t.closest('[data-dwddel]');if(x){if(x.dataset.sure!=='1'){x.dataset.sure='1';x.textContent='Tap again to discard';setTimeout(()=>{if(x.isConnected){x.dataset.sure='';x.textContent='Discard';}},4000);return;}dwDraftDel(x.getAttribute('data-dwddel'));toast('Draft discarded');dwRerender();return;}
+});
+
+/* ---- sending (and re-sending from the queue) ---- */
+function dwGrand(data){const L=data.lines||{};let s=0;(L.labour||[]).forEach(r=>{s+=num(r.hours)*num(r.rate);});(L.plant||[]).forEach(r=>{s+=num(r.hours)*num(r.rate);});(L.mat||[]).forEach(r=>{s+=num(r.qty)*num(r.cost);});return Math.round(s*(1+num((data.fields||{}).f_markup)/100)*100)/100;}
+function dwRec(d){
+  const data=JSON.parse(JSON.stringify(d.data||{})),f=data.fields||{},crew=DWME.role!=='director';
   /* crew never see or touch pricing — put the office's figures back so a crew
      save can't wipe them, and leave the grand column alone (never zero it) */
-  const crew=DWME.role!=='director';
-  if(crew&&ov._keep)dwReapplyMoney(data,ov._keep);
-  if(!crew&&data.lines&&data.lines.plant)data.lines.plant.forEach(p=>dwRememberPlant(p.desc));
+  if(crew&&d.keep)dwReapplyMoney(data,d.keep);
+  data.attachments=(data.attachments||[]).filter(a=>a&&(a.path||a.data)).map(a=>{const o=Object.assign({},a);delete o.pending;delete o.busy;return o;});
+  if(d.sheetId)delete data.draftId;
   const rec={creator_name:DWME.name,project:(f.f_project||'').trim()||null,client:(f.f_client||'').trim()||null,sheet_no:(f.f_sheet||'').trim()||null,work_date:f.f_date||null,day:(f.f_day||'').trim()||null,data,updated_at:new Date().toISOString()};
-  if(!crew)rec.grand=num(ov.querySelector('[data-s="grand"]').textContent)||0;
-  const btn=ov.querySelector('[data-dwsave]');btn.disabled=true;btn.textContent='Saving…';
-  const done=r=>{btn.disabled=false;btn.textContent='Save';if(r.error){toast('Save failed: '+(r.error.message||''));return;}if(r.data)ov.dataset.id=r.data.id;toast('Day works sheet saved');if(dwRefresh)dwRefresh();};
-  const direct=()=>ov.dataset.id?SB.from('sheets').update(rec).eq('id',ov.dataset.id).select('id').single():(rec.created_by=DWME.id,SB.from('sheets').insert(rec).select('id').single());
-  if(crew)rpcOr('crew_sheet_save',{p_id:ov.dataset.id||null,p_rec:rec},()=>direct().then(r=>({...r,_direct:true}))).then(r=>r._direct||r.error?r:{data:{id:r.data},error:null}).then(done);
-  else direct().then(done);
+  if(!crew)rec.grand=dwGrand(data);
+  return rec;
+}
+function dwDirect(rec,d){
+  if(d.sheetId)return SB.from('sheets').update(rec).eq('id',d.sheetId).select('id').single();
+  const ins=()=>{rec.created_by=DWME.id;return SB.from('sheets').insert(rec).select('id').single();};
+  if(!rec.data||!rec.data.draftId)return ins();
+  /* a retried send never makes a second copy */
+  return SB.from('sheets').select('id').eq('data->>draftId',rec.data.draftId).limit(1).then(x=>{const row=x&&!x.error&&Array.isArray(x.data)&&x.data[0];return row?SB.from('sheets').update(rec).eq('id',row.id).select('id').single():ins();});
+}
+async function dwSendDraft(d){
+  if(!SB)throw {net:true};
+  const atts=(d.data&&d.data.attachments)||[];
+  for(const a of atts){if(a&&a.pending&&a.data&&!a.path){
+    try{a.path=await dwUploadOne(a,d.k);delete a.data;delete a.pending;dwDraftPut(d);}
+    catch(x){if(x&&x.policy){delete a.pending;dwDraftPut(d);}else throw {net:true};}}}
+  const rec=dwRec(d),crew=DWME.role!=='director';
+  let r;
+  try{r=crew?await rpcOr('crew_sheet_save',{p_id:d.sheetId||null,p_rec:rec},()=>dwDirect(rec,d).then(x=>Object.assign({},x,{_direct:true}))):await dwDirect(rec,d);}
+  catch(e){throw dwNetErr(e)?{net:true,e}:{e};}
+  if(!r||r.error){const e=r&&r.error;throw dwNetErr(e)||!r?{net:true,e}:{e};}
+  return (r._direct||!crew)?(r.data&&r.data.id):r.data;
+}
+let dwFlushing=null;
+function dwFlushQueue(force){
+  if(dwFlushing)return dwFlushing;
+  if(!SB||!DWME.id)return Promise.resolve(0);
+  const q=dwDrafts().filter(d=>d.queued);if(!q.length)return Promise.resolve(0);
+  if(!force&&typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.resolve(0);
+  const ov=$('dw-ov');let sent=0;
+  dwFlushing=q.reduce((p,d)=>p.then(()=>{
+      if(ov&&ov.classList.contains('show')&&ov._did===d.k){clearTimeout(ov._dt);const cur=dwDraftSave(ov);if(cur)d=cur;}
+      return dwSendDraft(d).then(id=>{dwDraftDel(d.k);sent++;
+        if(ov&&ov._did===d.k){if(id)ov.dataset.id=id;ov._dirty=false;if(ov.classList.contains('show'))dwBanner(ov,'good','Sent to the office ✓');}
+      }).catch(x=>{if(x&&!x.net){const cur=dwDraftGet(d.k);if(cur){cur.err=dwErrTxt(x.e)||'error';dwDraftPut(cur);}}});}),Promise.resolve())
+    .then(()=>{dwFlushing=null;if(sent){toast(sent===1?'Your saved day works sheet has gone to the office':sent+' saved day works sheets have gone to the office');if(dwRefresh)dwRefresh();dwRerender();}return sent;});
+  return dwFlushing;
+}
+function dwQueueKick(){if(dwQueueKick.t)return;dwQueueKick.t=setInterval(()=>{if(!dwDrafts().some(d=>d.queued)){clearInterval(dwQueueKick.t);dwQueueKick.t=null;return;}dwFlushQueue();},45000);}
+window.addEventListener('online',()=>{dwFlushQueue();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')dwFlushQueue();});
+
+function dwSave(ov){
+  if(ov._sending)return;
+  const NEW=ov.classList.contains('dw-new'),crew=DWME.role!=='director';
+  if(NEW&&crew){const errs=dwValidate(ov,true);if(errs.length){toast('Not sent yet — '+errs[0]);return;}}
+  if(!ov._did)ov._did=dwNewId();
+  if(!crew){const data0=dwCollect(ov);if(data0.lines&&data0.lines.plant)data0.lines.plant.forEach(p=>dwRememberPlant(p.desc));}
+  clearTimeout(ov._dt);
+  const d=dwDraftSave(ov);   // safe on this phone first, whatever happens next
+  const btns=[...ov.querySelectorAll('[data-dwsave],[data-dwsend]')],lbl=btns.map(b=>b.textContent);
+  btns.forEach(b=>{b.disabled=true;b.textContent=NEW&&crew?'Sending…':'Saving…';});ov._sending=true;
+  const reset=()=>{ov._sending=false;btns.forEach((b,i)=>{b.disabled=false;b.textContent=lbl[i];});};
+  dwSendDraft(d).then(id=>{
+    reset();dwDraftDel(d.k);ov._dirty=false;if(id)ov.dataset.id=id;
+    if(NEW){dwBanner(ov,'good',crew?'Sent to the office ✓ — they’ve been told':'Saved ✓','Back to jobs',closeDW);toast(crew?'Sent to the office':'Day works sheet saved');}
+    else toast('Day works sheet saved');
+    if(dwRefresh)dwRefresh();
+  }).catch(x=>{
+    reset();
+    if(x&&x.net){d.queued=true;dwDraftPut(d);ov._dirty=true;dwBanner(ov,'warn','Saved on this phone — will send when you have signal');toast('Saved on this phone — will send when you have signal');dwQueueKick();}
+    else{const m=dwErrTxt(x&&x.e);dwBanner(ov,'warn','Not sent: '+(m||'something went wrong')+'. It’s kept on this phone — try again.');toast('Save failed: '+m);}
+  });
 }
 function rpcOr(name,args,fallback){
   return SB.rpc(name,args).then(r=>{const e=r.error;if(e&&/PGRST202|42883|schema cache|does not exist|Could not find the function/i.test((e.code||'')+' '+(e.message||'')))return fallback();return r;},()=>fallback());
+}
+
+/* ---- checks before sending (new sheet) ---- */
+function dwValidate(ov,show){
+  const q=k=>ov.querySelector('[data-f="'+k+'"]'),errs={};
+  if(!String(q('f_project').value||'').trim())errs.job='Pick the job this sheet is for.';
+  const lab=[...ov.querySelectorAll('[data-rows="labour"] .dw-row')].some(r=>{const n=r.querySelector('[data-k="name"]'),h=r.querySelector('[data-k="hours"]');return n&&String(n.value||'').trim()&&h&&num(h.value)>0;});
+  if(!lab)errs.labour='Add at least one lad with his hours.';
+  if(!ov._pad2.data()&&!q('f_nosig').checked)errs.sig='Get the client to sign — or tick “Client not on site to sign”.';
+  if(show)ov._showErr=true;
+  if(ov._showErr){
+    ['job','labour','sig'].forEach(k=>{const el=ov.querySelector('[data-dwerr="'+k+'"]');if(el)el.textContent=errs[k]||'';const sec=ov.querySelector('[data-dwsec="'+(k==='job'?'details':k)+'"]');if(sec)sec.classList.toggle('has-err',!!errs[k]);});
+    if(show){if(errs.job)dwFold(ov,false);const first=ov.querySelector('.has-err');if(first&&first.scrollIntoView)first.scrollIntoView({block:'center'});}
+  }
+  const left=ov.querySelector('[data-dwleft]');
+  if(left){const l=[errs.job?'pick the job':'',errs.labour?'a lad with hours':'',errs.sig?'client signature (or tick not on site)':''].filter(Boolean);left.textContent=l.length?'Still to do: '+l.join(' · '):'All done — ready to send.';}
+  return Object.values(errs);
+}
+function dwClearErrs(ov){ov._showErr=false;ov.querySelectorAll('[data-dwerr]').forEach(e=>e.textContent='');ov.querySelectorAll('.has-err').forEach(e=>e.classList.remove('has-err'));}
+function dwFold(ov,on){const s=ov.querySelector('[data-dwsec="details"]');if(s)s.classList.toggle('folded',!!on&&ov.classList.contains('dw-new'));dwSummary(ov);}
+function dwSummary(ov){const el=ov.querySelector('[data-dwsum1]');if(!el)return;const s=ov.querySelector('[data-dwsec="details"]');const q=k=>String(ov.querySelector('[data-f="'+k+'"]').value||'').trim();
+  el.textContent=s&&s.classList.contains('folded')?[q('f_project'),q('f_date')?dwWeekday(q('f_date')).slice(0,3)+' '+fmtD(q('f_date')):'',q('f_sheet'),q('f_site')].filter(Boolean).join(' · ')+' ✎':'';}
+
+/* ---- sheet numbers: next free on this job (the server makes sure it's unique) ---- */
+function dwNextNo(job,mode,ex){
+  const pre=mode==='variation'?'VAR-':'DW-',j=String(job||'').trim().toLowerCase(),re=new RegExp('^'+pre+'(\\d+)$','i');let n=0;
+  (DW_SHEETS()||[]).forEach(x=>{if(x&&String(x.project||'').trim().toLowerCase()===j){const m=re.exec(String(x.sheet_no||'').trim());if(m)n=Math.max(n,+m[1]);}});
+  dwDrafts().forEach(d=>{if(d.k===ex||d.sheetId||String(d.job||'').toLowerCase()!==j)return;const m=re.exec(String((d.data&&d.data.fields&&d.data.fields.f_sheet)||'').trim());if(m)n=Math.max(n,+m[1]);});
+  return pre+String(n+1).padStart(3,'0');
+}
+
+/* ---- last sheet for this job (copy + suggestions; never any money for crew) ---- */
+function dwFetchSheet(id){
+  const crew=DWME.role!=='director';
+  const p=crew?rpcOr('crew_sheet',{p_id:id},()=>SB.from('sheets').select('data').eq('id',id).single().then(r=>Object.assign({},r,{_direct:true}))).then(r=>r._direct||r.error?r:{data:r.data?{data:r.data}:null,error:null}):SB.from('sheets').select('data').eq('id',id).single();
+  return p.then(r=>{if(!r||r.error||!r.data)throw (r&&r.error)||1;let d=JSON.parse(JSON.stringify(r.data.data||{}));if(crew)d=dwStripMoney(d);return d;});
+}
+function dwLastMeta(job,ex){const j=String(job||'').trim().toLowerCase();return (DW_SHEETS()||[]).filter(x=>x&&x.id!==ex&&String(x.project||'').trim().toLowerCase()===j).sort((a,b)=>String(b.work_date||'').localeCompare(String(a.work_date||''))||String(b.sheet_no||'').localeCompare(String(a.sheet_no||'')))[0]||null;}
+function dwLastSheetData(job,ex){if(!SB||!job)return Promise.resolve(null);const m=dwLastMeta(job,ex);if(!m)return Promise.resolve(null);return dwFetchSheet(m.id).then(d=>{d._meta=m;return d;}).catch(()=>null);}
+function dwPaintCopy(ov){const box=ov.querySelector('[data-dwcopy]');if(!box)return;const L=ov._last;if(!L){box.innerHTML='';return;}const m=L._meta||{};
+  box.innerHTML=`<span class="sub" style="flex:1 1 100%">Last sheet for this job: <b>${esc(m.sheet_no||'')}</b> ${m.work_date?esc(dwWeekday(m.work_date).slice(0,3)+' '+fmtD(m.work_date)):''}</span><button type="button" class="btn sm ghost" data-dwcopy-do="details">Copy instructed by, PO &amp; description</button><button type="button" class="btn sm ghost" data-dwcopy-do="all">Copy everything</button>`;}
+function dwCopyLast(ov,all){
+  const L=ov._last;if(!L)return;const f=L.fields||{},q=k=>ov.querySelector('[data-f="'+k+'"]'),crew=DWME.role!=='director';
+  ['f_by','f_byrole','f_po','f_desc'].forEach(k=>{if(f[k])q(k).value=f[k];});
+  ['f_client','f_site'].forEach(k=>{if(f[k]&&!q(k).value)q(k).value=f[k];});
+  if(all){['labour','plant','mat'].forEach(t=>{const arr=((L.lines||{})[t]||[]).map(r=>{const o=Object.assign({},r);delete o.total;if(crew){delete o.rate;delete o.cost;}return o;});if(!arr.length)return;const c=ov.querySelector('[data-rows="'+t+'"]');c.innerHTML='';arr.forEach(r=>c.appendChild(dwMakeRow(ov,t,r)));});ov._labTouched=true;}
+  dwRecalc(ov);dwTouch(ov);dwPaintChips(ov);toast(all?'Copied the last sheet — check the hours, plant and materials':'Copied from the last sheet');
+}
+
+/* ---- labour / plant / material chips ---- */
+function dwRowsOf(ov,t){return [...ov.querySelectorAll('[data-rows="'+t+'"] .dw-row')];}
+function dwRowVal(r,k){const i=r.querySelector('[data-k="'+k+'"]');return i?String(i.value||'').trim():'';}
+function dwRowEmpty(r){return ![...r.querySelectorAll('[data-k]')].some(i=>i.type==='checkbox'?i.checked:!i.readOnly&&String(i.value||'').trim());}
+function dwAddLine(ov,t,data){const c=ov.querySelector('[data-rows="'+t+'"]');const blank=dwRowsOf(ov,t).find(dwRowEmpty);const r=dwMakeRow(ov,t,data);if(blank)c.replaceChild(r,blank);else c.appendChild(r);return r;}
+function dwSetLabour(ov,rows){const c=ov.querySelector('[data-rows="labour"]');c.innerHTML='';(rows||[]).forEach(x=>c.appendChild(dwMakeRow(ov,'labour',x)));if(!rows||!rows.length)c.appendChild(dwMakeRow(ov,'labour'));dwRecalc(ov);}
+function dwPaintChips(ov){
+  if(!ov.classList.contains('dw-new'))return;
+  const chip=(t,v,on,sug)=>`<button type="button" class="dw-chip${on?' on':''}${sug?' sug':''}" data-chip="${t}" data-v="${esc(v)}" aria-pressed="${on?'true':'false'}">${on?'✓ ':'+ '}${esc(v)}</button>`;
+  const lc=ov.querySelector('[data-chips="labour"]');
+  if(lc){const have=new Set(dwRowsOf(ov,'labour').map(r=>dwRowVal(r,'name').toLowerCase()).filter(Boolean));
+    const names=[...new Set([...(ov._lads||[]).map(x=>x.name),...dwCrewNames()])];
+    lc.innerHTML=names.length?'<span class="dw-chiph">Tap a name to add or remove</span>'+names.map(n=>chip('labour',n,have.has(n.toLowerCase()))).join(''):'';}
+  const pc=ov.querySelector('[data-chips="plant"]');
+  if(pc){const have=new Set(dwRowsOf(ov,'plant').map(r=>dwRowVal(r,'desc').toLowerCase()).filter(Boolean));
+    const site=[...new Set(ov._plantSug||[])];const last=[...new Set(((ov._last&&ov._last.lines&&ov._last.lines.plant)||[]).map(r=>String(r.desc||'').trim()).filter(v=>v&&!site.some(s=>s.toLowerCase()===v.toLowerCase())))];
+    pc.innerHTML=(site.length?'<span class="dw-chiph">On site today — tap to add</span>'+site.map(v=>chip('plant',v,have.has(v.toLowerCase()),1)).join(''):'')+(last.length?'<span class="dw-chiph">On the last sheet — tap to add</span>'+last.map(v=>chip('plant',v,have.has(v.toLowerCase()),1)).join(''):'');}
+  const mc=ov.querySelector('[data-chips="mat"]');
+  if(mc){const have=new Set(dwRowsOf(ov,'mat').map(r=>dwRowVal(r,'desc').toLowerCase()).filter(Boolean));
+    const last=[...new Set(((ov._last&&ov._last.lines&&ov._last.lines.mat)||[]).map(r=>String(r.desc||'').trim()).filter(Boolean))];
+    mc.innerHTML=last.length?'<span class="dw-chiph">On the last sheet — tap to add</span>'+last.map(v=>chip('mat',v,have.has(v.toLowerCase()),1)).join(''):'';}
+}
+function dwChip(ov,t,v){
+  const key=t==='labour'?'name':'desc',lv=String(v).toLowerCase();
+  const rows=dwRowsOf(ov,t).filter(r=>dwRowVal(r,key).toLowerCase()===lv);
+  if(rows.length){rows.forEach(r=>r.remove());if(!dwRowsOf(ov,t).length)ov.querySelector('[data-rows="'+t+'"]').appendChild(dwMakeRow(ov,t));}
+  else if(t==='labour'){
+    const known=(ov._lads||[]).find(x=>String(x.name).toLowerCase()===lv);const allh=ov.querySelector('[data-allh]');
+    const first=dwRowsOf(ov,'labour').map(r=>dwRowVal(r,'hours')).find(Boolean);
+    const h=known&&num(known.hours)?String(+known.hours):(allh&&allh.value.trim())||first||'';
+    const r=dwAddLine(ov,'labour',{name:v,role:(known&&known.trade)||dwTradeOf(v),hours:h});if(!(known&&num(known.hours))&&h&&allh&&allh.value.trim()===h)r.dataset.allh='1';
+  }else if(t==='plant'){dwAddLine(ov,'plant',{desc:v,hours:'1'});}
+  else{const lr=((ov._last&&ov._last.lines&&ov._last.lines.mat)||[]).find(r=>String(r.desc||'').trim().toLowerCase()===lv);const r=dwAddLine(ov,'mat',{desc:v,unit:(lr&&lr.unit)||''});dwFillMatUnit(r,v);const qy=r.querySelector('[data-k="qty"]');if(qy)setTimeout(()=>{try{qy.focus();}catch(e){}},30);}
+  if(t==='labour')ov._labTouched=true;
+  dwRecalc(ov);dwPaintChips(ov);dwTouch(ov);
+}
+
+/* ---- pre-fill a brand new sheet ---- */
+async function dwPrefillNew(ov,opts){
+  const q=k=>ov.querySelector('[data-f="'+k+'"]');
+  ov._autoNo=true;
+  q('f_sig1name').value=DWME.name||'';q('f_sig1date').value=todayISO();
+  let job=String(opts.project||'').trim(),site=String(opts.site||'').trim(),client=String(opts.client||'').trim();
+  const me=String(DWME.name||'').trim();
+  dwSetLabour(ov,me?[{name:me,role:dwTradeOf(me)}]:[]);
+  const fill=()=>{const info=dwPinfo(job);
+    if(job&&!q('f_project').value)q('f_project').value=job;
+    if(!q('f_client').value)q('f_client').value=client||info.client||'';
+    if(!q('f_site').value)q('f_site').value=site||info.site||'';
+    q('f_sheet').value=ov._autoSheet=dwNextNo(q('f_project').value,ov.dataset.mode,ov._did);
+    dwFold(ov,!!q('f_project').value);dwPaintChips(ov);dwValidate(ov,false);dwJobPrefill(ov);};
+  if(!job&&DWME.role!=='director'&&SB){
+    fill();   // paint now, then look up where he's booked today
+    const t=todayISO(),did=ov._did;
+    try{const r=await SB.rpc('crew_my_days',{p_from:t,p_to:t});const b=((r&&!r.error&&r.data)||[]).find(x=>x&&x.job&&(!x.kind||x.kind==='job'||x.kind==='moved'));
+      if(b&&ov._did===did&&!q('f_project').value){job=b.job;site=site||b.site||'';fill();}}catch(e){}
+    return;
+  }
+  fill();
+}
+/* who was on this job that day + their hours, plant on site, the last sheet */
+function dwJobPrefill(ov){
+  if(!ov.classList.contains('dw-new'))return;
+  const job=String(ov.querySelector('[data-f="f_project"]').value||'').trim(),day=ov.querySelector('[data-f="f_date"]').value||todayISO();
+  const key=job.toLowerCase()+'|'+day;if(!job||ov._prefKey===key)return;ov._prefKey=key;
+  const rpcRows=(n,a)=>SB?Promise.resolve().then(()=>SB.rpc(n,a)).then(r=>r&&!r.error&&Array.isArray(r.data)?r.data:null).catch(()=>null):Promise.resolve(null);
+  Promise.all([rpcRows('crew_job_lads',{p_pid:job,p_day:day}),rpcRows('crew_job_plant',{p_pid:job,p_day:day}),dwLastSheetData(job,ov.dataset.id)]).then(([lads,plant,last])=>{
+    if(ov._prefKey!==key||!ov.classList.contains('show'))return;
+    ov._lads=(lads||[]).filter(x=>x&&x.name);ov._plantSug=(plant||[]).map(x=>x&&(x.name||x)).filter(v=>typeof v==='string'&&v);ov._last=last;
+    if(lads&&lads.length&&!ov._labTouched&&!ov.dataset.id){
+      const me=String(DWME.name||'').trim().toLowerCase();
+      const rows=ov._lads.map(x=>({name:x.name,role:x.trade||dwTradeOf(x.name),hours:x.hours!=null&&num(x.hours)?String(+x.hours):''}));
+      if(me&&!rows.some(r=>r.name.toLowerCase()===me))rows.unshift({name:DWME.name,role:dwTradeOf(DWME.name),hours:''});
+      rows.sort((a,b)=>(b.name.toLowerCase()===me)-(a.name.toLowerCase()===me));
+      dwSetLabour(ov,rows);
+    }
+    dwPaintChips(ov);dwPaintCopy(ov);dwValidate(ov,false);
+  });
+}
+function dwWireNew(ov){
+  const onEdit=()=>{if(ov.classList.contains('show'))dwTouch(ov);};
+  ov.addEventListener('input',onEdit);ov.addEventListener('change',onEdit);
+  ['sig1','sig2'].forEach(k=>{const cv=ov.querySelector('[data-pad="'+k+'"]');const end=()=>setTimeout(()=>{
+      if(k==='sig2'&&ov.classList.contains('dw-new')){const d=ov.querySelector('[data-f="f_sig2date"]');if(d&&!d.value&&ov._pad2.data())d.value=todayISO();}
+      dwTouch(ov);},0);
+    cv.addEventListener('mouseup',end);cv.addEventListener('touchend',end);});
+  ov.querySelectorAll('[data-padclear]').forEach(b=>b.addEventListener('click',()=>setTimeout(()=>dwTouch(ov),0)));
+  ov.querySelector('[data-dwsend]').addEventListener('click',()=>dwSave(ov));
+  ov.querySelector('[data-dwfold]').addEventListener('click',()=>{if(!ov.classList.contains('dw-new'))return;const s=ov.querySelector('[data-dwsec="details"]');dwFold(ov,!s.classList.contains('folded'));});
+  ov.querySelector('[data-allh]').addEventListener('input',e=>{const v=String(e.target.value||'').replace(',','.').trim();
+    dwRowsOf(ov,'labour').forEach(r=>{const h=r.querySelector('[data-k="hours"]');if(!h||!dwRowVal(r,'name'))return;if(!h.value||r.dataset.allh==='1'){h.value=v;r.dataset.allh=v?'1':'';}});dwRecalc(ov);});
+  ov.addEventListener('click',e=>{const c=e.target.closest('[data-chip]');if(c){dwChip(ov,c.getAttribute('data-chip'),c.getAttribute('data-v'));return;}
+    const cp=e.target.closest('[data-dwcopy-do]');if(cp){dwCopyLast(ov,cp.getAttribute('data-dwcopy-do')==='all');}});
+  const nos=ov.querySelector('[data-f="f_nosig"]');ov._syncNos=()=>{const w=ov.querySelector('[data-nosigby]');if(w)w.hidden=!nos.checked;};nos.addEventListener('change',ov._syncNos);
+  ['f_project','f_date'].forEach(k=>ov.querySelector('[data-f="'+k+'"]').addEventListener('change',()=>{if(!ov.classList.contains('dw-new'))return;
+    const sh=ov.querySelector('[data-f="f_sheet"]');if(!ov.dataset.id&&ov._autoNo&&sh.value===ov._autoSheet)sh.value=ov._autoSheet=dwNextNo(ov.querySelector('[data-f="f_project"]').value,ov.dataset.mode,ov._did);
+    if(k==='f_project'){const info=dwPinfo(ov.querySelector('[data-f="f_project"]').value);['f_client','f_site'].forEach(f=>{const el=ov.querySelector('[data-f="'+f+'"]');const v=f==='f_client'?info.client:info.site;if(el&&!el.value&&v)el.value=v;});}
+    dwJobPrefill(ov);dwSummary(ov);}));
+}
+
+/* ---- open / close ---- */
+function dwFromDraft(ov,d){
+  ov._did=d.k;ov.dataset.id=d.sheetId||'';ov._keep=d.keep||null;ov._dirty=true;ov._labTouched=true;ov._autoNo=!!(d.data&&d.data.autoNo);
+  dwRestore(ov,d.data||{});
+  ov._autoSheet=ov.querySelector('[data-f="f_sheet"]').value;
+  ov.querySelector('[data-dwtitle]').textContent=(d.mode==='variation'?'Variation':'Day works')+' — draft';
+  const when=new Date(d.updated||Date.now());const hm=when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  const again=()=>{ov._dirty=false;dwDraftDel(d.k);const f=(d.data&&d.data.fields)||{};if(d.sheetId)openDW({id:d.sheetId});else openDW({mode:d.mode,project:d.job,client:f.f_client,site:f.f_site});toast('Draft discarded');};
+  if(d.queued)dwBanner(ov,'warn','Saved on this phone — will send when you have signal','Discard',again);
+  else dwBanner(ov,'','Carrying on from your draft (saved '+(when.toDateString()===new Date().toDateString()?hm:fmtD(d.date||todayISO()))+')',d.sheetId?'Discard my changes':'Start again',again);
+  if(ov.classList.contains('dw-new')){dwFold(ov,false);dwJobPrefill(ov);dwPaintChips(ov);dwValidate(ov,false);}
 }
 function openDW(opts){
   opts=opts||{};
   const ov=dwBuild();
   dwRefreshMatList();
-  ov.dataset.id='';
-  ov._keep=null;
-  dwSetMode(ov,opts.mode||'dayworks');
+  const draft=opts.draft||null;
+  const NEW=draft?!!draft.isNew:dwNew();
+  ov.classList.toggle('dw-new',NEW);
+  ov.dataset.id='';ov._keep=null;ov._dirty=false;ov._labTouched=false;ov._autoNo=false;ov._autoSheet='';ov._lads=null;ov._plantSug=[];ov._last=null;ov._prefKey='';
+  ov._did=dwNewId();clearTimeout(ov._dt);
+  dwBanner(ov,'');dwClearErrs(ov);
+  ov.querySelector('[data-dwclose]').textContent=NEW?'‹ Back':'‹ Back to Site Office';
+  ov.querySelector('[data-dwsave]').textContent=NEW&&DWME.role!=='director'?'Send':'Save';
+  ov.querySelector('[data-dwfold]').classList.toggle('dw-fold',NEW);
+  dwSetMode(ov,(draft&&draft.mode)||opts.mode||'dayworks');
   dwBlank(ov);
+  ['labour','plant','mat'].forEach(t=>{const c=ov.querySelector('[data-chips="'+t+'"]');if(c)c.innerHTML='';});
+  const cpy=ov.querySelector('[data-dwcopy]');if(cpy)cpy.innerHTML='';
+  const ah=ov.querySelector('[data-allh]');if(ah)ah.value='';
+  dwFold(ov,false);
   const title=ov.querySelector('[data-dwtitle]');
+  const show=()=>{ov.classList.add('show');document.documentElement.style.overflow='hidden';ov.scrollTop=0;setTimeout(()=>{ov._pad1.size();ov._pad2.size();},40);window.scrollTo(0,0);};
+  if(draft){show();dwFromDraft(ov,draft);return;}
   if(opts.id){
+    const dd=dwDrafts().find(x=>x.sheetId===opts.id);
+    if(dd){show();dwFromDraft(ov,dd);return;}
     title.textContent='Day works sheet';
-    ov.classList.add('show');document.documentElement.style.overflow='hidden';setTimeout(()=>{ov._pad1.size();ov._pad2.size();},40);
+    show();
     const crewOpen=DWME.role!=='director';
-    (crewOpen?rpcOr('crew_sheet',{p_id:opts.id},()=>SB.from('sheets').select('data').eq('id',opts.id).single().then(r=>({...r,_direct:true}))).then(r=>r._direct||r.error?r:{data:r.data?{data:r.data}:null,error:null}):SB.from('sheets').select('data').eq('id',opts.id).single()).then(r=>{if(r.error||!r.data){toast('Could not open sheet');return;}ov.dataset.id=opts.id;let d=r.data.data||{};if(DWME.role!=='director'){ov._keep=dwKeepMoney(d);d=dwStripMoney(d);}dwRestore(ov,d);});
-  }else{
-    title.textContent=opts.mode==='variation'?'New variation':'New day works sheet';
-    if(opts.project){const pe=ov.querySelector('[data-f="f_project"]');if(pe)pe.value=opts.project;}
-    if(opts.client){const ce=ov.querySelector('[data-f="f_client"]');if(ce)ce.value=opts.client;}
-    ov.classList.add('show');document.documentElement.style.overflow='hidden';setTimeout(()=>{ov._pad1.size();ov._pad2.size();},40);
+    (crewOpen?rpcOr('crew_sheet',{p_id:opts.id},()=>SB.from('sheets').select('data').eq('id',opts.id).single().then(r=>({...r,_direct:true}))).then(r=>r._direct||r.error?r:{data:r.data?{data:r.data}:null,error:null}):SB.from('sheets').select('data').eq('id',opts.id).single()).then(r=>{if(r.error||!r.data){toast('Could not open sheet');return;}ov.dataset.id=opts.id;let d=r.data.data||{};if(DWME.role!=='director'){ov._keep=dwKeepMoney(d);d=dwStripMoney(d);}dwRestore(ov,d);ov._labTouched=true;ov._autoSheet='';if(ov.classList.contains('dw-new')){dwJobPrefill(ov);dwPaintChips(ov);dwValidate(ov,false);}});
+    return;
   }
-  window.scrollTo(0,0);
+  const mode=opts.mode||'dayworks',job=String(opts.project||'').trim().toLowerCase();
+  const dd=dwDrafts().find(x=>!x.sheetId&&x.mode===mode&&x.date===todayISO()&&String(x.job||'').toLowerCase()===job);
+  if(dd){show();dwFromDraft(ov,dd);return;}
+  title.textContent=mode==='variation'?'New variation':'New day works sheet';
+  if(opts.project){const pe=ov.querySelector('[data-f="f_project"]');if(pe)pe.value=opts.project;}
+  if(opts.client){const ce=ov.querySelector('[data-f="f_client"]');if(ce)ce.value=opts.client;}
+  if(NEW){if(opts.site){const se=ov.querySelector('[data-f="f_site"]');if(se)se.value=opts.site;}dwPrefillNew(ov,opts);}
+  show();
 }
-function closeDW(){const ov=$('dw-ov');if(!ov)return;ov.classList.remove('show');document.documentElement.style.overflow='';if(dwRefresh)dwRefresh();}
+function closeDW(){const ov=$('dw-ov');if(!ov)return;
+  if(ov._dirty&&ov._did&&ov.classList.contains('show')){clearTimeout(ov._dt);const d=dwDraftSave(ov);if(d)toast(d.queued?'Kept on this phone — it will send when you have signal':'Kept as a draft on this phone — it’s under “Not sent yet”');}
+  ov.classList.remove('show');document.querySelectorAll('.dw-cpop').forEach(p=>{p.hidden=true;});document.documentElement.style.overflow='';if(dwRefresh)dwRefresh();else dwRerender();}
 function meetDoneModal(){
   const m=ui.meetDone;if(!m)return '';
   const r=m.kind==='p'?S.projects[m.id]:S.quotes[m.id];if(!r)return '';
@@ -6194,7 +6666,7 @@ render();
 
   /* --- auth flow --- */
   const loadPeople=()=>sb.from('profiles').select('id,full_name,role').then(r=>{if(!r.error){PEOPLE=r.data||[];schedule();}});
-  const connect=profile=>{hideGate();setWho(profile);loadPeople();dwLoadHidden();if(profile&&profile.role==='director'){xeroLoad();setTimeout(()=>xeroSyncNow(true),1500);}
+  const connect=profile=>{hideGate();setWho(profile);loadPeople();dwLoadHidden();dwLoadTrial();setTimeout(()=>dwFlushQueue(),2500);if(profile&&profile.role==='director'){xeroLoad();setTimeout(()=>xeroSyncNow(true),1500);}
     dwLoad=()=>Promise.all([
       sb.from('jobs').select('id,title,client,location').order('created_at',{ascending:false}),
       sb.from('sheets').select('id,project,client,sheet_no,work_date,day,grand,creator_name,mode:data->>mode').order('work_date',{ascending:false})
@@ -6226,6 +6698,10 @@ render();
     const locOptions=cur=>{const names=[...new Set([...cS.projects.filter(p=>p&&p.status==='Live').map(p=>(p.site||'').trim()||p.name),...cS.jobs.map(j=>j&&((j.location||'').trim()||j.title))].filter(Boolean))];if(cur&&cur!=='Yard'&&cur!=='Driving'&&names.indexOf(cur)<0)names.unshift(cur);return '<option value="">— pick where —</option><option value="Yard"'+(cur==='Yard'?' selected':'')+'>Yard</option><option value="Driving"'+(cur==='Driving'?' selected':'')+'>Driving</option>'+names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}</option>`).join('');};
     const tabsEl=$('tabs'),viewEl=$('view');
     let saveT=null,saving=false;
+    /* day works: this lad's sheet list feeds sheet numbers / "copy last sheet"; is he on the new-sheet trial? */
+    DW_SHEETS=()=>cS.sheets||[];
+    sb.rpc('crew_dw_trial').then(r=>{if(r&&!r.error&&r.data&&typeof r.data==='object'){DW_TRIAL={on:!!r.data.on,until:r.data.until||null,loaded:true};cRe();}}).catch(()=>{});
+    dwLoadTeam();dwLoadUnits();
 
     /* where the office had him booked, Mon–Fri of week w up to today (crew_my_days,
        his own rows only — office-crew-notices.sql). null = not available. */
@@ -6401,11 +6877,12 @@ render();
       const j=cS.jobs;
       const byTitle={};cS.sheets.forEach(x=>{const k=x.project||'—';(byTitle[k]=byTitle[k]||[]).push(x);});
       const drawings=files=>files&&files.length?`<div class="panel-b sub" style="padding-top:0"><b>Drawings:</b> ${files.map(f=>`<a class="link" href="/_jobfile/${encodeURIComponent(f.path)}">${esc(f.name)}</a>`).join(' · ')}</div>`:'';
-      const section=(title,sub,jobid,rows,files)=>{const jb=`${jobid?`data-cjobid="${esc(jobid)}" `:''}data-cjob="${esc(title)}"`;return `<section class="panel dwjob"><div class="dwjob-h"><div class="dwjob-t"><h3>${esc(title)}</h3></div>${sub?`<div class="dwjob-c">${esc(sub)}</div>`:''}<div class="dwjob-main"><button type="button" class="btn" data-cnew="dayworks" ${jb}>+ Day works</button><button type="button" class="btn ghost" data-cnew="variation" ${jb}>+ Variation</button></div></div>${rows.length?`<ul class="items">${rows.map(sheetRow).join('')}</ul>`:`<div class="panel-b sub">No sheets yet.</div>`}${drawings(files)}</section>`;};
+      const jinfo={};j.forEach(x=>{jinfo[x.title]=x;});
+      const section=(title,sub,jobid,rows,files)=>{const ji=jinfo[title]||{};const jb=`${jobid?`data-cjobid="${esc(jobid)}" `:''}data-cjob="${esc(title)}" data-cclient="${esc(ji.client||'')}" data-csite="${esc(ji.location||'')}"`;return `<section class="panel dwjob"><div class="dwjob-h"><div class="dwjob-t"><h3>${esc(title)}</h3></div>${sub?`<div class="dwjob-c">${esc(sub)}</div>`:''}<div class="dwjob-main"><button type="button" class="btn" data-cnew="dayworks" ${jb}>+ Day works</button><button type="button" class="btn ghost" data-cnew="variation" ${jb}>+ Variation</button></div></div>${rows.length?`<ul class="items">${rows.map(sheetRow).join('')}</ul>`:`<div class="panel-b sub">No sheets yet.</div>`}${drawings(files)}</section>`;};
       const seen={};
       let out=j.map(x=>{seen[x.title]=1;return section(x.title,[x.client,x.location].filter(Boolean).join(' · '),x.id,(byTitle[x.title]||[]),cS.files[x.id]||[]);}).join('');
       Object.keys(byTitle).forEach(t=>{if(t!=='—'&&!seen[t])out+=section(t,'','',byTitle[t],[]);});
-      const head=`<div class="head"><div><h2>Jobs</h2><p class="sub">Pick a job, then add your day works or variation under it — that way it's always filed to the right job.</p></div></div>`;
+      const head=`<div class="head"><div><h2>Jobs</h2><p class="sub">Pick a job, then add your day works or variation under it — that way it's always filed to the right job.</p></div>${DW_TRIAL.on?'<div class="item-act"><button type="button" class="btn" data-cnew="dayworks">+ Day works for today’s job</button></div>':''}</div>`+dwDraftsPanel();
       if(!j.length&&!Object.keys(byTitle).some(t=>t!=='—'))return head+empty('No jobs yet','Jobs added by the office appear here — then you can log a day works sheet under each one.');
       return head+out;
     }
@@ -6463,7 +6940,7 @@ render();
     tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;HR.open=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();});
     viewEl.addEventListener('click',e=>{
       const wk=e.target.closest('[data-cwk]');if(wk){const d=+wk.getAttribute('data-cwk');flushSave().then(()=>{cui.week=d?mondayOf(addDays(cui.week,d)):mondayOf(todayISO());return loadWeek(cui.week);}).then(render);return;}
-      const nw=e.target.closest('[data-cnew]');if(nw){const m=nw.getAttribute('data-cnew');const jt=nw.getAttribute('data-cjob');openDW({mode:m,project:jt||''});return;}
+      const nw=e.target.closest('[data-cnew]');if(nw){const m=nw.getAttribute('data-cnew');const jt=nw.getAttribute('data-cjob');openDW({mode:m,project:jt||'',client:nw.getAttribute('data-cclient')||'',site:nw.getAttribute('data-csite')||''});return;}
       const op=e.target.closest('[data-copen]');if(op){openDW({id:op.getAttribute('data-copen')});return;}
       const tg=e.target.closest('[data-ctabgo]');if(tg){cui.tab=tg.getAttribute('data-ctabgo');renderTabs();render();window.scrollTo(0,0);return;}
       if(e.target.closest('[data-csubmit]')){submitHours();return;}
@@ -6489,7 +6966,7 @@ render();
     {const _fg=fgRefresh;fgRefresh=()=>Promise.all([_fg(),loadNotices(),loadMyWeek()]).then(render).catch(()=>{});}
     if(!PUSH.state){PUSH.state='checking';cPushInit();}
     loadNotices().then(cRe);loadMyWeek().then(cRe);
-    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()]).finally(_wn).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
+    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()]).finally(_wn).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));dwSetPInfo([...cS.jobs.map(j=>j&&{name:j.title,site:j.location,client:j.client}),...cS.projects.map(p=>p&&{name:p.name,site:p.site})]);render();dwFlushQueue();}).catch(render);
   }
   /* open a job drawing (crew) via a signed URL from the job-files bucket */
   document.addEventListener('click',e=>{
