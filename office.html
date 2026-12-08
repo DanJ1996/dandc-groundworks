@@ -3559,9 +3559,21 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
      who:'crew'      — only the lads (field app) see it
      who:'director'  — only directors (this Site Office) see it
      who:'all'       — everyone sees it (a change that touches both apps)
+     who:'driver'    — only lads who are the driver on a hire booking right now
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:4,d:'8 Dec 2026',items:[
+    {who:'driver',t:'New 🚚 Deliveries tab — when you\u2019re down to drop off or collect hire plant, it shows here with the day, the time, the address (tap it for directions), the machines and the customer\u2019s number.'},
+    {who:'driver',t:'Tap “Start delivery checklist” on site: tick delivered, tick full of fuel, and take a photo of all 4 sides of every machine (front, back, left, right).'},
+    {who:'driver',t:'Then get the customer to sign on the screen and print their name. If nobody\u2019s there, tick “Customer not on site to sign”.'},
+    {who:'driver',t:'Tap “Send … to the office” and you\u2019re done — the office gets it straight away with your photos. Collections work the same way, plus whether it came back full of fuel.'},
+    {who:'driver',t:'Photos and ticks are saved as you go, so if you lose signal you won\u2019t lose your work — just send it when you\u2019re back in signal.'},
+    {who:'director',t:'Hire: pick who delivers (you, Chris or Dave), add delivery and collection times, and a separate collection date (hire to Sunday, collect Monday).'},
+    {who:'director',t:'Hire: the driver does a checklist on site — delivered, fuel, photos of all 4 sides, customer signature — and you get a phone alert when it\u2019s sent. It shows on the booking.'},
+    {who:'director',t:'Hire → My deliveries: do the same checklist yourself when you\u2019re the driver.'},
+    {who:'director',t:'Extend hire to a new date (price suggested for you) or set it rolling until further notice.'}
+  ]},
   {v:3,d:'19 Nov 2026',items:[
     {who:'all',t:'Company dates can now be marked “Paid day off”, so everyone can see which days off are paid.'},
     {who:'crew',t:'New Dates tab — the works do, when we break up and when we\u2019re back, straight from the office. The next one also shows at the top of the app.'},
@@ -3581,14 +3593,16 @@ const WHATSNEW=[
 ];
 const APP_VER=WHATSNEW.reduce((m,x)=>Math.max(m,x.v),0);
 let _wnShown=false;
-function showWhatsNew(role){
+function showWhatsNew(role,opts){
+  /* the lads' app calls this itself once it knows whether they're a driver */
+  if(role!=='director'&&!opts)return;
   if(_wnShown)return;_wnShown=true;
-  const aud=role==='director'?'director':'crew';   // anyone not a director = crew/lead
+  const aud=role==='director'?'director':'crew';const driver=!!(opts&&opts.driver);   // anyone not a director = crew/lead
   let seen=0;try{seen=parseInt(localStorage.getItem('dc-whatsnew')||'0',10)||0;}catch(e){}
   // Keep only the releases newer than last seen, and within each only the bullets for this person.
   const rel=WHATSNEW.filter(x=>x.v>seen).map(x=>({d:x.d,items:x.items
       .map(i=>typeof i==='string'?{who:'all',t:i}:i)
-      .filter(i=>i.who==='all'||i.who===aud)})).filter(x=>x.items.length);
+      .filter(i=>i.who==='all'||i.who===aud||(i.who==='driver'&&driver))})).filter(x=>x.items.length);
   if(!rel.length)return;   // nothing new for this person — leave their seen marker as-is
   const wrap=document.createElement('div');wrap.className='wn-wrap';
   wrap.innerHTML='<div class="wn-card" role="dialog" aria-label="What’s new">'
@@ -5866,7 +5880,8 @@ render();
     fgRefresh=()=>{const tasks=[loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()];if(!saving)tasks.unshift(loadWeek(cui.week));return Promise.all(tasks).then(render).catch(()=>{});};
     renderTabs();viewEl.innerHTML='<div class="head"><h2>Loading…</h2></div>';
     loadMaterials();loadPlant();
-    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()]).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
+    const _wn=()=>showWhatsNew(profile&&profile.role,{driver:cS.hire.length>0});
+    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()]).finally(_wn).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
   }
   /* open a job drawing (crew) via a signed URL from the job-files bucket */
   document.addEventListener('click',e=>{
