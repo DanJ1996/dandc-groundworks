@@ -67,7 +67,9 @@ begin
     url     := v_url,
     headers := jsonb_build_object('Content-Type','application/json','x-hook-secret',v_secret),
     body    := jsonb_build_object('title',p_title,'body',p_body,'tag',p_tag,
-                                  'actor',p_actor,'targets',to_jsonb(p_targets),'url',p_url)
+                                  'actor',p_actor,'targets',to_jsonb(p_targets),'url',p_url,
+                                  -- nil "only" = an older sender that ignores targets reaches nobody, never the directors
+                                  'only','00000000-0000-0000-0000-000000000000')
   );
 exception when others then
   raise warning 'push_send_to failed: %', sqlerrm;
@@ -229,7 +231,7 @@ begin
           from public.office_docs pr
          where pr.collection = 'projects'
            and coalesce(pr.data->>'binned','') in ('','false','0')
-           and pr.data->>'status' in ('Live','Ready to start')
+           and coalesce(pr.data->>'status','') <> 'Complete'   -- same jobs the schedule shows
            and pr.data->>'startDate' <= t
            and (case when coalesce(pr.data->>'endDate','') >= pr.data->>'startDate'
                      then pr.data->>'endDate' else pr.data->>'startDate' end) >= t
@@ -241,6 +243,7 @@ begin
                                          then pr.data->'visits' else '[]'::jsonb end) v
          where pr.collection = 'projects'
            and coalesce(pr.data->>'binned','') in ('','false','0')
+           and coalesce(pr.data->>'status','') <> 'Complete'
            and v->>'from' <= t
            and (case when coalesce(v->>'to','') >= v->>'from' then v->>'to' else v->>'from' end) >= t
         union all
@@ -293,7 +296,7 @@ begin
                 left join public.office_docs i on i.collection = 'hire_items' and i.doc_id = l->>'item') as kit
         from public.office_docs b
        where b.collection = 'hire_bookings'
-         and coalesce(b.data->>'driver','') ~* '^[0-9a-f-]{36}$'
+         and coalesce(b.data->>'driver','') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
          and coalesce(b.data->>'status','') <> 'returned'
     ),
     runs as (

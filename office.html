@@ -6178,7 +6178,10 @@ render();
         .sort((x,y)=>String(x.date).localeCompare(String(y.date))||String(x.time||'').localeCompare(String(y.time||'')));
       const m={};((a&&a.data)||[]).forEach(x=>{const k=String(x.doc_id||'');if(k.startsWith(uid+'__'))m[k.slice(uid.length+2)]=x.data||{};});cS.acks=m;
     }).catch(()=>{});
-    const ackNotice=(id,got)=>{const prev=cS.acks[id]||{};const data={uid,name:(profile&&profile.full_name)||'',notice:id,seen:prev.seen||Date.now(),got:got?(prev.got||Date.now()):(prev.got||0)};cS.acks[id]=data;
+    // Writes for one notice go one after another, so a quick "Got it" can't be overwritten by the earlier "seen".
+    const ackQ={};
+    const ackNotice=(id,got)=>{const run=()=>ackSend(id,got);ackQ[id]=(ackQ[id]||Promise.resolve()).then(run,run);return ackQ[id];};
+    const ackSend=(id,got)=>{const prev=cS.acks[id]||{};const data={uid,name:(profile&&profile.full_name)||'',notice:id,seen:prev.seen||Date.now(),got:got?(prev.got||Date.now()):(prev.got||0)};cS.acks[id]=data;
       return sb.from('office_docs').upsert({collection:'crew_notice_acks',doc_id:uid+'__'+id,data,updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(r=>{if(r&&r.error&&got)toast('Not saved — check your connection');}).catch(()=>{});};
     const cnSeenSent=new Set();
     const cRe=()=>{if(viewEl.innerHTML.indexOf('<h2>Loading…</h2>')<0)render();};   /* never paint over the first load */
@@ -6201,7 +6204,7 @@ render();
       PUSH.state='busy';render();
       try{
         const sub=(await PUSH.reg.pushManager.getSubscription())||await PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey()});
-        const ok=await pushSave(sub);PUSH.state='on';render();
+        const ok=await pushSave(sub);PUSH.state=ok?'on':'off';render();
         toast(ok?'Alerts on — you’ll get reminders from the office and where you’re working tomorrow':'Alerts on here, but the office still needs to finish setting them up');
       }catch(e){PUSH.state='off';render();toast('Could not turn alerts on: '+((e&&e.message)||'unknown error'));}
     };
