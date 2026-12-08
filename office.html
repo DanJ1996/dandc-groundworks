@@ -157,6 +157,9 @@ tr.inactive td{opacity:.55}
 .hj-time{font-weight:700}
 .item:has(>.chase-box){flex-wrap:wrap}.chase-box{flex:1 0 100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}.chase-msg{margin:0 0 8px;white-space:pre-wrap;font-size:14px}
 @media (max-width:700px){.ov-num .stat{padding:10px 12px}.ov-num .stat .v{font-size:1.3rem}.ov-num .stat .sub{font-size:.8rem;line-height:1.3}.ov-num .stat .k{font-size:.68rem}}
+.btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.btn.wa.ghost{background:transparent;color:#1f8f4e;border-color:#1f8f4e}.wa-link{color:#1f8f4e;font-weight:600;white-space:nowrap}.em-link{font-weight:600;white-space:nowrap}.hb-msg{margin-top:6px}
+:root[data-theme="dark"] .btn.wa.ghost,:root[data-theme="dark"] .wa-link{color:#5fd391;border-color:#5fd391}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn.wa.ghost,:root:not([data-theme="light"]) .wa-link{color:#5fd391;border-color:#5fd391}}
 .card-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.card-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}.card-chip .btn{padding:2px 8px;min-height:0}
 .jp-bar{position:relative;height:12px;border-radius:6px;background:var(--line);margin-top:10px;overflow:visible}.jp-fill{display:block;height:100%;border-radius:6px;background:#2e9e5b}.jp-fill.warn{background:#c9892b}.jp-fill.bad{background:#c0392b}.jp-mark{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:2px}.jp-line{margin-top:2px}
 @media (min-width:760px){.hb{max-width:640px}.hb-x input:first-child{max-width:360px}.hr-wrap{max-width:680px}.hp-grid{grid-template-columns:repeat(4,1fr)!important}}
@@ -1080,6 +1083,14 @@ const evCat=e=>{const t=e.title||'';for(const c of EVCATS)if(c.re.test(t))return
 // Shared step bar (same look as the enquiry cards). cur = index of the current step; all = everything done.
 const stepBarHTML=(steps,cur,all)=>`<ol class="enq-steps">${steps.map((t,k)=>`<li class="${all||k<cur?'done':k===cur?'cur':''}">${esc(t)}</li>`).join('')}</ol>`;
 const telHref=p=>'tel:'+String(p||'').replace(/[^+0-9]/g,'');
+/* WhatsApp click-to-chat: opens WhatsApp (Business) on that number with the message typed in, ready to send.
+   UK numbers: 07… → 447…, +44/0044 kept. Returns '' if there's no usable number. */
+const waNum=p=>{let d=String(p||'').trim();const plus=d.startsWith('+');d=d.replace(/\D/g,'');if(!d)return '';if(d.startsWith('00'))d=d.slice(2);else if(!plus&&d.startsWith('0'))d='44'+d.slice(1);return d.length>=10?d:'';};
+const waHref=(p,text)=>{const n=waNum(p);return n?'https://wa.me/'+n+(text?'?text='+encodeURIComponent(text):''):'';};
+const waBtn=(p,text,o={})=>{const h=waHref(p,text);return h?`<a class="btn sm wa${o.ghost?' ghost':''}" href="${esc(h)}" target="_blank" rel="noopener">${o.label||'WhatsApp'}</a>`:'';};
+/* Email: opens your email app with the message written, addressed to the customer. */
+const mailHref=(to,subj,text)=>/@/.test(String(to||''))?'mailto:'+encodeURIComponent(String(to).trim()).replace(/%40/g,'@')+'?subject='+encodeURIComponent(subj||'')+'&body='+encodeURIComponent(text||''):'';
+const mailBtn=(to,subj,text,o={})=>{const h=mailHref(to,subj,text);return h?`<a class="btn sm${o.ghost===false?'':' ghost'}" href="${esc(h)}">${o.label||'Email'}</a>`:'';};
 /* What's on for one day — derived live from approved holidays, booked site visits and
    project start dates, so approving a holiday puts the lad straight into that day. */
 function schedFor(day){
@@ -1637,7 +1648,13 @@ views.quotes=()=>{
       <div class="sub">Notes save when you tap away. Tap <b>Price it</b> when you're done — the photos and notes go with it.</div></div>`:(ph.length?thumbs:'');
     /* ---- one card per enquiry: where it's up to, and ONE obvious next step ---- */
     const phone=q.phone?`<a href="${esc(telHref(q.phone))}">${esc(q.phone)}</a>`:'';
-    const meta=[q.site?esc(q.site)+mapLink(q.site):'',phone,q.email?esc(q.email):''].filter(Boolean).join(' · ');
+    const _first=String(q.client||'').trim().split(/\s+/)[0]||'';
+    const _waTxt=q.visitDate&&!q.visitDone?`Hi${_first?' '+_first:''}, just confirming our site visit${q.site?' at '+q.site:''} on ${fmtD(q.visitDate,1)}${q.visitTime?' at '+q.visitTime:''}. Any problems let me know. Thanks, Dan — D&C Groundworks`
+      :`Hi${_first?' '+_first:''}, thanks for your enquiry${q.job?' about '+q.job:''}. When would suit for us to come and have a look${q.site?' at '+q.site:''}? Thanks, Dan — D&C Groundworks`;
+    const _msgOn=isOpenQ(q)&&q.status!=='Quoted';
+    const waQ=_msgOn&&waNum(q.phone)?` <a class="wa-link" href="${esc(waHref(q.phone,_waTxt))}" target="_blank" rel="noopener">WhatsApp</a>`:'';
+    const emQ=_msgOn&&mailHref(q.email)?` <a class="em-link" href="${esc(mailHref(q.email,(q.visitDate&&!q.visitDone?'Site visit — ':'Your enquiry — ')+(q.job||'D&C Groundworks'),_waTxt))}">Email</a>`:'';
+    const meta=[q.site?esc(q.site)+mapLink(q.site):'',phone?phone+waQ:'',q.email?esc(q.email)+emQ:''].filter(Boolean).join(' · ');
     const vDone=!!q.visitDone, vBooked=!!q.visitDate&&!vDone;
     const stage=q.status==='Won'?5:q.status==='Lost'?6:q.status==='Quoted'?4:v?3:(vDone||q.status==='Pricing')?2:1;
     const steps=['Enquiry','Site visit','Price','Sent',q.status==='Lost'?'Lost':'Won'];
@@ -1657,7 +1674,7 @@ views.quotes=()=>{
       nextT=`${sentTxt}${v?' — <b>'+money(v)+'</b>':''}${chTxt}. ${cd?pill('warn','Chase due'):'Waiting to hear back.'}`;
       const msg=encodeURIComponent(chaseMsg(q));
       const chaseLinks=(q.phone?`<a class="btn${cd?'':' ghost'}" href="sms:${esc(String(q.phone).replace(/[^\d+]/g,''))}?&body=${msg}">Text a chase</a>`:'')+(q.email?`<a class="btn ghost" href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Your quote — '+(q.job||'D&C Groundworks'))}&body=${msg}">Email a chase</a>`:'');
-      nextB=`${B('qWon','Won')}${B('qLost','Lost',{ghost:1})}${chaseLinks}${B('qChased',q.chasedAt?'Chased again':'Mark chased',{ghost:1})}${B('priceQuote','Open pricing',{ghost:1})}`;
+      nextB=`${B('qWon','Won')}${B('qLost','Lost',{ghost:1})}${q.phone?waBtn(q.phone,chaseMsg(q),{label:'WhatsApp a chase'}):''}${chaseLinks}${B('qChased',q.chasedAt?'Chased again':'Mark chased',{ghost:1})}${B('priceQuote','Open pricing',{ghost:1})}`;
     }
     else if(stage===5){nextT='Won — it’s a job now.';nextB=B('priceQuote','Open the job');}
     else {nextT='Lost.';nextB='';}
@@ -1941,14 +1958,14 @@ const invFields=(f,i,edit)=>{
 function chaseContact(name){const k=String(name||'').trim().toLowerCase();if(!k)return {};const hit=x=>{const c=String(x||'').trim().toLowerCase();return c&&(c===k||c.includes(k)||k.includes(c));};
   const o={};list('quotes').filter(q=>hit(q.client)).forEach(q=>{o.phone=o.phone||q.phone;o.email=o.email||q.email;});
   list('projects').filter(p=>hit(p.client)).forEach(p=>{o.phone=o.phone||p.phone;o.email=o.email||p.email;});
-  hireBookings().filter(b=>hit(b.customer)).forEach(b=>{o.phone=o.phone||b.phone;});return o;}
+  hireBookings().filter(b=>hit(b.customer)).forEach(b=>{o.phone=o.phone||b.phone;o.email=o.email||b.email;});return o;}
 const chaseLog=key=>(S.inv_chases||{})[key]||{};
 function chaseInvBox(key,{number,client,amount,due}){
   const c=chaseContact(client),first=String(client||'').trim().split(/\s+/)[0]||'';
   const od=due?dayDiff(todayISO(),due):0;
   const msg=`Hi${first?' '+first:''}, a quick reminder that invoice ${number||''} for ${money(amount)} was due on ${due?fmtD(due,1):'—'}${od>0?' ('+od+' day'+(od===1?'':'s')+' ago)':''}. Could you let me know when payment will be made? If it's already been paid, thank you and please ignore this. Dan — D&C Groundworks`;
   const m=encodeURIComponent(msg), L=chaseLog(key);
-  return `<div class="chase-box"><div class="sub" style="margin-bottom:6px">Pre-written chase — edit it in your messages app before sending.</div><p class="chase-msg">${esc(msg)}</p><div class="go">${c.phone?`<a class="btn sm" href="sms:${esc(String(c.phone).replace(/[^\d+]/g,''))}?&body=${m}">Text ${esc(c.phone)}</a>`:''}${c.email?`<a class="btn sm${c.phone?' ghost':''}" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Invoice '+(number||'')+' — payment reminder')}&body=${m}">Email</a>`:''}<button type="button" class="btn sm ghost" data-act="chaseCopy" data-msg="${esc(msg)}">Copy text</button><button type="button" class="btn sm ghost" data-act="chaseLog" data-key="${esc(key)}">Log as chased</button></div>${!c.phone&&!c.email?'<div class="sub" style="margin-top:6px">No phone or email on file for this client — copy the text and send it yourself.</div>':''}${(L.at||[]).length?`<div class="sub" style="margin-top:6px">Chased ${L.at.map(d=>fmtD(d)).join(', ')}</div>`:''}</div>`;
+  return `<div class="chase-box"><div class="sub" style="margin-bottom:6px">Pre-written chase — edit it in your messages app before sending.</div><p class="chase-msg">${esc(msg)}</p><div class="go">${c.phone?`<a class="btn sm" href="sms:${esc(String(c.phone).replace(/[^\d+]/g,''))}?&body=${m}">Text ${esc(c.phone)}</a>`:''}${c.email?`<a class="btn sm${c.phone?' ghost':''}" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Invoice '+(number||'')+' — payment reminder')}&body=${m}">Email</a>`:''}${c.phone?waBtn(c.phone,msg,{ghost:1}):''}<button type="button" class="btn sm ghost" data-act="chaseCopy" data-msg="${esc(msg)}">Copy text</button><button type="button" class="btn sm ghost" data-act="chaseLog" data-key="${esc(key)}">Log as chased</button></div>${!c.phone&&!c.email?'<div class="sub" style="margin-top:6px">No phone or email on file for this client — copy the text and send it yourself.</div>':''}${(L.at||[]).length?`<div class="sub" style="margin-top:6px">Chased ${L.at.map(d=>fmtD(d)).join(', ')}</div>`:''}</div>`;
 }
 views.invoices=()=>{
   const today=todayISO(), month=today.slice(0,7);
@@ -2317,6 +2334,10 @@ function hireBill(b,items){
   const sub=r2(lines.reduce((s,l)=>s+l.amt,0)),vat=r2(sub*0.2);
   return {lines,days,sub,vat,total:r2(sub+vat),deposit:num(b.deposit)};
 }
+function hireWaMsg(b,items){const first=String(b.customer||'').trim().split(/\s+/)[0]||'';const hi='Hi'+(first?' '+first:'')+', ';const nm=hireLineNames(b,items).join(', ')||'the plant';const st=hireBookState(b);const sign=' Thanks, Dan — D&C Groundworks';
+  if(st==='returned'){const B=hireBill(b,items);return hi+'thanks for hiring with us. The final total for the '+nm+' is '+money(B.total)+' inc VAT (ref '+hireRef(b)+'). Invoice to follow.'+(B.deposit?' Your '+money(B.deposit)+' deposit will be returned.':'')+sign;}
+  if(st==='out'||st==='due'){const cd=hireCollDay(b);return hi+(b.rolling?'just checking in on the '+nm+' — let us know when you\'re finished with it and we\'ll collect.':'just to confirm we\'ll be collecting the '+nm+' on '+fmtD(cd,1)+(b.toTime?' around '+b.toTime:'')+'. Please make sure it\'s accessible.')+sign;}
+  return hi+'confirming your hire of the '+nm+' from '+fmtD(b.from,1)+(b.fromTime?', delivery around '+b.fromTime:'')+(b.site?' to '+b.site:'')+(b.rolling?', on rolling hire until you call it off':b.to?', off-hire '+fmtD(b.to,1):'')+'.'+(num(b.price)?' Agreed price '+money(num(b.price))+' ex VAT.':'')+sign;}
 const hireRef=b=>'HIRE-'+String(b.from||'').replace(/-/g,'').slice(2)+'-'+String(b.id).slice(-4).toUpperCase();
 const hireBillPill=b=>b.status!=='returned'?'':b.bill==='paid'?pill('good','Paid'):b.bill==='invoiced'?pill('info','Invoiced'):pill('warn','To invoice');
 /* hours meter: reading at delivery and at collection, per machine */
@@ -2410,9 +2431,9 @@ function hireEarnTab(items){
     <p class="sub" style="margin:8px 0 0">% = share of days it was out on hire. A machine that's rarely out is costing you yard space and finance — worth pricing sharper or selling.</p>`:empty('No kit yet','Add your machines on Rates.')}
   </div></section>`;}
 /* saved customers: everyone you've hired to before */
-function hireCustomers(){const m={};hireBookings().slice().sort((a,b)=>String(a.from||'').localeCompare(String(b.from||''))).forEach(b=>{const n=(b.customer||'').trim();if(!n)return;const k=n.toLowerCase();const c=m[k]||(m[k]={name:n,phone:'',site:'',n:0,spend:0,last:''});c.n++;c.spend+=num(b.price);if(b.phone)c.phone=b.phone;if(b.site)c.site=b.site;c.last=b.from||c.last;});return Object.values(m).sort((a,b)=>b.last.localeCompare(a.last));}
+function hireCustomers(){const m={};hireBookings().slice().sort((a,b)=>String(a.from||'').localeCompare(String(b.from||''))).forEach(b=>{const n=(b.customer||'').trim();if(!n)return;const k=n.toLowerCase();const c=m[k]||(m[k]={name:n,phone:'',email:'',site:'',n:0,spend:0,last:''});c.n++;c.spend+=num(b.price);if(b.phone)c.phone=b.phone;if(b.email)c.email=b.email;if(b.site)c.site=b.site;c.last=b.from||c.last;});return Object.values(m).sort((a,b)=>b.last.localeCompare(a.last));}
 document.addEventListener('change',e=>{const t=e.target;if(!t||t.id!=='hireBook-customer')return;const c=hireCustomers().find(x=>x.name.toLowerCase()===t.value.trim().toLowerCase());if(!c)return;
-  const ph=document.getElementById('hireBook-phone'),si=document.getElementById('hireBook-site');if(ph&&!ph.value)ph.value=c.phone;if(si&&!si.value)si.value=c.site;
+  const ph=document.getElementById('hireBook-phone'),si=document.getElementById('hireBook-site');if(ph&&!ph.value)ph.value=c.phone;if(si&&!si.value)si.value=c.site;const em=document.getElementById('hireBook-email');if(em&&!em.value&&c.email)em.value=c.email;
   const n=document.getElementById('hb-cust-note');if(n)n.textContent=`Returning customer — ${c.n} hire${c.n>1?'s':''} before, last ${fmtD(c.last,true)}${c.spend?' · '+money0(c.spend)+' spent':''}. Phone and address filled in.`;});
 function hireChecksHtml(b,items){
   const st=hireBookState(b),out=[];
@@ -2554,7 +2575,7 @@ function hireBookingsTab(items){
   const addForm=`<section class="panel"><div class="panel-h"><h3>New booking</h3></div><form class="panel-b form" data-form="hireBook">
     ${hireKitPicker(items,null,'')}
     ${fld('hireBook','customer','Customer','',{cls:'wide',attrs:'autocomplete="off" list="hb-custs"'})}<datalist id="hb-custs">${hireCustomers().map(c=>`<option value="${esc(c.name)}"></option>`).join('')}</datalist><p class="sub" id="hb-cust-note" style="margin:-4px 0 0;grid-column:1/-1"></p>
-    ${fld('hireBook','phone','Phone','',{type:'tel',cls:'wide'})}
+    ${fld('hireBook','phone','Phone','',{type:'tel',cls:'wide'})}${fld('hireBook','email','Email (optional)','',{type:'email',cls:'wide'})}
     ${fld('hireBook','from','On-hire date','',{type:'date'})}
     ${fld('hireBook','fromTime','Delivery time','',{type:'time'})}
     ${fld('hireBook','to','Off-hire date (last day charged)','',{type:'date',cls:'wide'})}
@@ -2588,7 +2609,7 @@ function hireBookingRow(b,items,all){
     const tinp=(k,lab)=>`<label class="f"><span>${lab}</span><input type="time" value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}"></label>`;
     return `<li class="item" id="hb-${esc(b.id)}"><form class="form" style="width:100%">
       ${hireKitPicker(items,new Set(hireLineItems(b)),b.id)}
-      ${inp('customer','Customer','autocomplete="off"','wide')}${inp('phone','Phone','type="tel"','wide')}${dinp('from','On-hire')}${tinp('fromTime','Delivery time')}${dinp('to','Off-hire (last day charged)')}${dinp('collectDate','Collection date')}${tinp('toTime','Collection time')}
+      ${inp('customer','Customer','autocomplete="off"','wide')}${inp('phone','Phone','type="tel"','wide')}${inp('email','Email','type="email" autocomplete="off"','wide')}${dinp('from','On-hire')}${tinp('fromTime','Delivery time')}${dinp('to','Off-hire (last day charged)')}${dinp('collectDate','Collection date')}${tinp('toTime','Collection time')}
       ${inp('site','Delivery address','','wide')}
       <label class="f"><span>Agreed price £</span><input value="${esc(nf(b.price))}" data-chg="hireBook" data-id="${b.id}" data-k="price" inputmode="decimal" aria-label="Agreed price"></label>
       ${inp('deposit','Deposit £','inputmode="decimal"')}
@@ -2603,7 +2624,7 @@ function hireBookingRow(b,items,all){
     :`<button type="button" class="btn sm" data-act="hireOut" data-id="${b.id}">On hire</button>`)
     +(st!=='returned'?`<button type="button" class="btn sm ghost" data-act="hireExtOpen" data-id="${b.id}">${b.rolling?'Off-hire / dates':'Extend hire'}</button>`:'')
     +`<button type="button" class="btn sm ghost" data-act="hireEdit" data-id="${b.id}">Edit</button>${del('hire_bookings/'+b.id,'Delete')}`;
-  return `<li class="item" id="hb-${esc(b.id)}"><div class="item-main"><strong>${esc(nm)} ${pills}${hireBillPill(b)}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}${b.driver?`<div class="sub">Driver: ${esc(hireDriverName(b.driver)||'—')}</div>`:''}${hireChecksHtml(b,items)}${hireBillHtml(b,items)}${hireExtLog(b)}${ui.hireExt===b.id?hireExtForm(b):''}</div><div class="item-act">${acts}</div></li>`;
+  return `<li class="item" id="hb-${esc(b.id)}"><div class="item-main"><strong>${esc(nm)} ${pills}${hireBillPill(b)}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone||b.email?`<div class="sub">${b.phone?`<a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a>`:''}${b.email?(b.phone?' · ':'')+esc(b.email):''}</div><div class="go hb-msg">${waBtn(b.phone,hireWaMsg(b,items),{ghost:1,label:'WhatsApp '+(st==='returned'?'final total':st==='out'||st==='due'?'collection':'booking')})}${mailBtn(b.email,(st==='returned'?'Hire final total — ':'Your hire — ')+hireRef(b),hireWaMsg(b,items),{label:'Email '+(st==='returned'?'final total':st==='out'||st==='due'?'collection':'booking')})}</div>`:''}${b.driver?`<div class="sub">Driver: ${esc(hireDriverName(b.driver)||'—')}</div>`:''}${hireChecksHtml(b,items)}${hireBillHtml(b,items)}${hireExtLog(b)}${ui.hireExt===b.id?hireExtForm(b):''}</div><div class="item-act">${acts}</div></li>`;
 }
 function hireScheduleTab(items){
   const all=hireBookings();
@@ -3230,7 +3251,7 @@ const forms={
     ext.push({kind:'date',at:td,by,from:b.rolling?'':(b.to||b.from),to:f.to});
     write('hire_bookings',b.id,'update',{rolling:false,to:f.to,collectDate:f.collectDate&&f.collectDate!==f.to?f.collectDate:'',toTime:f.toTime||'',price,priceDays:hireDays(b.from,f.to),ext});
     ui.hireExt=null;const cm=hireExtClash(b,f.to,f.collectDate,'date');toast((b.rolling?'Off-hire set: ':'Hire extended to ')+fmtD(f.to,true)+(cm?' — heads up, double-booked. '+cm:''));return true;},
-  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});const cm=hireClashMsg(hireClashFor(ids,f.from,[f.collectDate,to,f.from].filter(Boolean).sort().pop()),ids);write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,fromTime:f.fromTime||'',to,collectDate:(f.collectDate&&f.collectDate!==to)?f.collectDate:'',toTime:f.toTime||'',priceDays:days,site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),driver:f.driver||'',status:'booked',created:todayISO()});if(f.driver)hireSave({driver:f.driver});toast('Booking added'+(q.total?' · suggested '+money(q.total):'')+(cm?' — heads up, double-booked. '+cm:''));return true;},
+  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});const cm=hireClashMsg(hireClashFor(ids,f.from,[f.collectDate,to,f.from].filter(Boolean).sort().pop()),ids);write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),email:(f.email||'').trim(),from:f.from,fromTime:f.fromTime||'',to,collectDate:(f.collectDate&&f.collectDate!==to)?f.collectDate:'',toTime:f.toTime||'',priceDays:days,site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),driver:f.driver||'',status:'booked',created:todayISO()});if(f.driver)hireSave({driver:f.driver});toast('Booking added'+(q.total?' · suggested '+money(q.total):'')+(cm?' — heads up, double-booked. '+cm:''));return true;},
   rate(f){write('rates',uid(),'set',{cat:f.cat.trim()||'Other',code:f.code.trim(),desc:f.desc.trim(),unit:f.unit.trim()||'item',rate:num(f.rate)});ui.drafts.rate={cat:f.cat,unit:f.unit};ui.focusNext='rate-code';return false;},
   project(f){const name=(f.name||'').trim();if(!name){toast('Give the job a name');return false;}const id=uid();write('projects',id,'set',{name,client:f.client.trim(),site:f.site.trim(),po:(f.po||'').trim(),status:f.status,lines:[],markup:0,docs:[],notes:'',created:todayISO()});ui.project=id;window.scrollTo(0,0);return true;},
   addline(f){
