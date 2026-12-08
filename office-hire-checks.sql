@@ -8,7 +8,8 @@
 -- (delivered / collected, fuel, a photo of all 4 sides of each machine).
 -- When he sends it, the booking flips to "on hire" / "returned", the
 -- check + photos show on the booking in the directors' Hire tab, and
--- directors get a phone alert (if alerts are set up).
+-- directors get a phone alert (if alerts are set up) — whoever did the
+-- check, Dave or a director. Bookings can carry a delivery / collection time.
 --
 -- Crew never see prices: they only get the fields listed below, and
 -- only for bookings where they are the driver.
@@ -24,6 +25,8 @@ language sql stable security definer set search_path = public as $$
     'date',     case when b.data->>'status' = 'out'
                      then coalesce(nullif(b.data->>'to',''), b.data->>'from')
                      else b.data->>'from' end,
+    'time',     case when b.data->>'status' = 'out'
+                     then coalesce(b.data->>'toTime','') else coalesce(b.data->>'fromTime','') end,
     'customer', b.data->>'customer',
     'phone',    b.data->>'phone',
     'site',     b.data->>'site',
@@ -54,7 +57,6 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_b    jsonb;
   v_name text;
-  v_kit  text;
 begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
   if p_kind not in ('delivery','collection') then raise exception 'unknown check'; end if;
@@ -79,16 +81,8 @@ begin
          updated_at = now()
    where collection = 'hire_bookings' and doc_id = p_id;
 
-  -- phone alert to the directors (only if office-push.sql / office-crew-alerts.sql are set up)
-  if to_regprocedure('public.push_send(text,text,text,uuid,text)') is not null then
-    select string_agg(coalesce(nullif(i.data->>'name',''), l->>'itemName'), ', ') into v_kit
-      from jsonb_array_elements(coalesce(v_b->'lines','[]'::jsonb)) l
-      left join public.office_docs i on i.collection = 'hire_items' and i.doc_id = l->>'item';
-    perform public.push_send(
-      case when p_kind = 'delivery' then 'Plant delivered' else 'Plant collected' end,
-      coalesce(nullif(v_kit,''),'Hire') || ' · ' || coalesce(v_b->>'customer','') || ' · by ' || coalesce(v_name,'crew'),
-      'hire-' || p_id || '-' || p_kind, null, 'office.html#hire');
-  end if;
+  -- the phone alert is sent by the trigger in section 4 (so it fires for
+  -- directors' own checks too)
 end $$;
 revoke all on function public.crew_hire_check(text, text, jsonb) from public;
 grant execute on function public.crew_hire_check(text, text, jsonb) to authenticated;
@@ -103,3 +97,46 @@ create policy hire_photos_crew_write on storage.objects for insert to authentica
 drop policy if exists hire_photos_crew_read on storage.objects;
 create policy hire_photos_crew_read on storage.objects for select to authenticated
   using (bucket_id = 'office-files' and name like 'hire-checks/' || auth.uid()::text || '/%');
+
+-- 4) Phone alert to the directors the moment a delivery or collection
+--    check is sent — by Dave from his app OR by a director from the office.
+--    Whoever sent it isn't pinged themselves. Needs office-push.sql and
+--    office-crew-alerts.sql (skips quietly if alerts aren't set up).
+create or replace function public.push_on_hire_check()
+returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  n      jsonb := new.data;
+  v_b    jsonb;
+  v_kit  text;
+  v_body text;
+begin
+  if new.collection <> 'hire_checks' then return new; end if;
+  if tg_op = 'UPDATE' and (old.data->>'at') is not distinct from (n->>'at') then return new; end if;
+  if to_regprocedure('public.push_send(text,text,text,uuid,text)') is null then return new; end if;
+  select data into v_b from public.office_docs where collection = 'hire_bookings' and doc_id = n->>'booking';
+  select string_agg(coalesce(nullif(i.data->>'name',''), l->>'itemName'), ', ') into v_kit
+    from jsonb_array_elements(coalesce(v_b->'lines','[]'::jsonb)) l
+    left join public.office_docs i on i.collection = 'hire_items' and i.doc_id = l->>'item';
+  v_body := coalesce(nullif(v_kit,''),'Hire') || ' · ' || coalesce(v_b->>'customer','')
+    || E'\n' || 'by ' || coalesce(nullif(n->>'by',''),'crew')
+    || case when n->>'fuel' = 'full' then ' · full of fuel' when n->>'fuel' = 'not_full' then ' · ⚠ NOT full of fuel' else '' end
+    || ' · ' || coalesce(jsonb_array_length(n->'photos'),0) || ' photos'
+    || case when coalesce(n->>'signer','') <> '' then ' · signed by ' || (n->>'signer')
+            when (n->>'nosig') = 'true' then ' · customer not on site' else '' end
+    || case when coalesce(n->>'note','') <> '' then E'\n“' || left(n->>'note',120) || '”' else '' end;
+  perform public.push_send(
+    case when n->>'kind' = 'collection' then '✅ Plant collected' else '🚚 Plant delivered' end,
+    v_body, 'hire-' || new.doc_id, null, 'office.html#hire');
+  return new;
+exception when others then
+  raise warning 'push_on_hire_check failed: %', sqlerrm;
+  return new;
+end $$;
+
+drop trigger if exists push_on_hire_check on public.office_docs;
+create trigger push_on_hire_check
+  after insert or update on public.office_docs
+  for each row when (new.collection = 'hire_checks')
+  execute function public.push_on_hire_check();
+
