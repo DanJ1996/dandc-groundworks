@@ -3,6 +3,11 @@
 // to the schedule; this sends a phone notification to every director who has
 // alerts turned on (except whoever made the change).
 //
+// Optional "targets" (list of user ids): send to exactly those people instead,
+// whatever their role — used for the lads' reminders and "where am I tomorrow"
+// alerts (office-crew-notices.sql). Without it, behaviour is unchanged:
+// directors only.
+//
 // Secrets to set (Edge Functions → Secrets):
 //   VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, HOOK_SECRET
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
@@ -23,13 +28,21 @@ Deno.serve(async (req) => {
   if (!env("HOOK_SECRET") || req.headers.get("x-hook-secret") !== env("HOOK_SECRET")) {
     return new Response("forbidden", { status: 403 });
   }
-  const { title, body, tag, url, actor, only } = await req.json();
+  const { title, body, tag, url, actor, only, targets } = await req.json();
   const sb = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
 
-  const { data: dirs } = await sb.from("profiles").select("id").eq("role", "director");
-  let ids = (dirs ?? []).map((d: { id: string }) => d.id);
-  if (only) ids = ids.filter((id: string) => id === only);
-  else if (actor) ids = ids.filter((id: string) => id !== actor);
+  let ids: string[];
+  if (Array.isArray(targets)) {
+    // Named people (any role) — e.g. a lad's reminder. Still skip whoever made the change.
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    ids = [...new Set(targets.filter((t: unknown): t is string => typeof t === "string" && uuid.test(t)))];
+    if (actor) ids = ids.filter((id: string) => id !== actor);
+  } else {
+    const { data: dirs } = await sb.from("profiles").select("id").eq("role", "director");
+    ids = (dirs ?? []).map((d: { id: string }) => d.id);
+    if (only) ids = ids.filter((id: string) => id === only);
+    else if (actor) ids = ids.filter((id: string) => id !== actor);
+  }
   if (!ids.length) return Response.json({ sent: 0 });
 
   const { data: subs } = await sb.from("push_subs").select("endpoint,sub").in("user_id", ids);

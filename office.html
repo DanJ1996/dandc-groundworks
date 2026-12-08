@@ -291,6 +291,12 @@ body.cam-open{overflow:hidden}
 .cd-form{border-bottom:1px solid var(--line)}
 .pill.cd{background:color-mix(in srgb,var(--c) 18%,transparent);color:var(--ink)}
 .cd-next{border-left:4px solid var(--c);padding:12px 16px}
+.cn-alerts{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.cn-strip .cn-alerts{justify-content:space-between}
+.cn-crew .cd-title{font-size:1rem}
+.cn-seen{color:var(--ink)}
+.cn-past{padding:0 16px 12px}
+.cn-hint{grid-column:1/-1;margin:0}
 .stat[data-act]{cursor:pointer;transition:background .15s}
 .stat[data-act]:hover,.stat[data-act]:focus-visible{background:var(--sunk)}
 .stat[data-act]:active{opacity:.8}
@@ -1971,6 +1977,43 @@ views.reminders=()=>{
   return `<div class="head"><div><h2>Reminders</h2><p class="sub">Your running list — type and it saves instantly. You both see each other's. Put a date and time on one and it pings your phone when it's due — turn on phone alerts once on each phone.</p></div>${nBtn}</div><div class="rem-cols">${mine}${theirs}</div>`;
 };
 
+/* Crew reminders — a director sets a dated reminder for one lad (e.g. Luca's dumper
+   test) or the whole crew; it shows at the top of the lad's app and pings his phone
+   (when it's set, and the evening before / morning of — office-crew-notices.sql).
+   office_docs 'crew_notices', doc_id '<lad uid>__<id>' or 'all__<id>':
+   {text,date,time,notify,to,toName,by,created}. Each lad's "seen" / "Got it" is his
+   own row in 'crew_notice_acks', doc_id '<lad uid>__<notice doc_id>': {uid,name,notice,seen,got}. */
+['crew_notices','crew_notice_acks'].forEach(c=>{if(COLS.indexOf(c)<0){COLS.push(c);S[c]={};}});
+const CN_NOTIFY=[['day_before','Evening before (6pm)'],['morning','Morning of (7am)'],['both','Evening before + morning of'],['none','No extra alert']];
+const cnCrew=()=>(PEOPLE||[]).filter(p=>p&&p.role!=='director'&&(p.full_name||'').trim()).sort((a,b)=>a.full_name.localeCompare(b.full_name));
+const cnWho=n=>{const t=String(n.id||'').split('__')[0];if(t==='all')return 'Whole crew';const p=(PEOPLE||[]).find(x=>x.id===t);return (p&&p.full_name)||n.toName||'Crew';};
+const cnWhen=(d,today)=>{const n=dayDiff(d,today);return n===0?'Today':n===1?'Tomorrow':n>1?'In '+n+' days':n===-1?'Yesterday':(-n)+' days ago';};
+const cnCard=(n,today,kind,extra,acts)=>{const f=parse(n.date),soon=n.date>=today&&dayDiff(n.date,today)<=1;
+  return `<li class="cdcard cn-card${n.date<today?' past':''}" style="--c:var(${soon?'--warn':String(n.id).startsWith('all__')?'--info':'--accent'})"><div class="cd-date"><span class="cd-dow">${DOW[(f.getUTCDay()+6)%7]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="cd-body"><div class="cd-top"><span class="cd-kind">${esc(kind)}</span><span class="cd-when">${esc(cnWhen(n.date,today))}</span></div><div class="cd-title">${esc(n.text||'Reminder')}</div><div class="cd-meta">${esc(cdFull(n.date))}${n.time?' · '+esc(n.time):''}</div>${extra||''}${acts?`<div class="cd-acts">${acts}</div>`:''}</div></li>`;};
+// Which lads have phone alerts on (ids only) — refreshed at most once a minute while the tab is open.
+const cnLoadSubs=()=>{if(!SB||DWME.role!=='director'||(ui.cnSubsAt&&Date.now()-ui.cnSubsAt<60000))return;ui.cnSubsAt=Date.now();
+  SB.rpc('crew_push_users').then(r=>{if(r.error)return;ui.cnSubs=(r.data||[]).map(x=>typeof x==='string'?x:(x&&(x.crew_push_users||x.user_id))||'');schedule();},()=>{});};
+function crewNoticesPanel(){
+  cnLoadSubs();
+  const today=todayISO(),crew=cnCrew(),subs=ui.cnSubs?new Set(ui.cnSubs):null;
+  const all=list('crew_notices').filter(n=>n.date).sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.time||'').localeCompare(String(b.time||'')));
+  const up=all.filter(n=>n.date>=today),past=all.filter(n=>n.date<today).reverse();
+  const ackOf=(p,n)=>S.crew_notice_acks[p.id+'__'+n.id]||null;
+  const seenLine=n=>{
+    const t=String(n.id).split('__')[0],who=t==='all'?crew:crew.filter(p=>p.id===t);if(!who.length)return '';
+    const got=who.filter(p=>{const a=ackOf(p,n);return a&&a.got;}),seen=who.filter(p=>{const a=ackOf(p,n);return a&&!a.got;}),not=who.filter(p=>!ackOf(p,n));
+    const nm=l=>l.map(p=>esc(p.full_name.split(' ')[0])).join(', ');
+    const parts=[got.length?'✓ Got it: '+nm(got):'',seen.length?'Seen: '+nm(seen):'',not.length?'Not opened yet: '+nm(not):''].filter(Boolean);
+    const off=subs?who.filter(p=>!subs.has(p.id)):[];
+    const alertTxt=!subs||n.notify==='none'?'':t==='all'?(off.length?(who.length-off.length)+' of '+who.length+' have phone alerts on':'All have phone alerts on'):(off.length?'Phone alerts not on yet — he\'ll see it when he opens the app':'');
+    const how=(CN_NOTIFY.find(x=>x[0]===(n.notify||'day_before'))||CN_NOTIFY[0])[1];
+    return `<div class="cd-note cn-seen">${parts.join(' · ')}</div><div class="cd-note">Alert: ${esc(how)}${n.by?' · set by '+esc(n.by):''}${alertTxt?' · '+esc(alertTxt):''}</div>`;
+  };
+  const row=n=>cnCard(n,today,cnWho(n),seenLine(n),del('crew_notices/'+n.id));
+  const form=`<form class="panel-b form cd-form" data-form="cnotice">${sel('cnotice','who','Who for','all',[['all','Whole crew']].concat(crew.map(p=>[p.id,p.full_name])))}${fld('cnotice','text','What','',{attrs:'required placeholder="Dumper test — bring your licence"',cls:'full'})}${fld('cnotice','date','Date','',{type:'date',attrs:'required min="'+today+'"'})}${fld('cnotice','time','Time (optional)','',{type:'time'})}${sel('cnotice','notify','Phone alert','day_before',CN_NOTIFY,{cls:'wide'})}<div class="go"><button class="btn">Set reminder</button><button type="button" class="btn ghost" data-act="cnOpen">Cancel</button></div><p class="sub cn-hint">They get a ping straight away, then the alert you pick. It also shows at the top of their app until the day.</p></form>`;
+  return `<section class="panel" id="cn-panel"><div class="panel-h"><h3>Crew reminders${up.length?' <span class="sub">'+up.length+' coming up</span>':''}</h3><span class="sub">Tests, inductions, toolbox talks — for one lad or the whole crew.</span>${ui.cnOpen?'':'<button type="button" class="btn sm" data-act="cnOpen">+ New reminder</button>'}</div>${ui.cnOpen?form:''}${up.length?`<ul class="cdlist">${up.map(row).join('')}</ul>`:(ui.cnOpen?'':empty('No reminders set','Set one and the lad sees it at the top of his app — with a ping on his phone.'))}${past.length?`<div class="cn-past"><button type="button" class="btn sm ghost" data-act="cnPast">${ui.cnPast?'Hide past':'Past reminders ('+past.length+')'}</button></div>${ui.cnPast?`<ul class="cdlist">${past.slice(0,20).map(row).join('')}</ul>`:''}`:''}</section>`;
+}
+
 /* Crew tab — holiday requests the lads send in. Directors approve or decline;
    the lad sees the decision in their app. Rows live in office_docs 'holidays'
    keyed <uid>__<id>, loaded live like everything else. */
@@ -1999,8 +2042,10 @@ views.crew=()=>{
   const cdShowForm=ui.cdAdd||!cdUp.length;
   const cdForm=`<form class="panel-b form cd-form" data-form="cdate">${fld('cdate','title','What','',{attrs:'required placeholder="Christmas do · Break up for Christmas"',cls:'wide'})}${sel('cdate','kind','Type','do',CD_KINDS.map(k=>[k[0],k[1]]))}${fld('cdate','from','Date','',{type:'date',attrs:'required'})}${fld('cdate','to','To (if more than one day)','',{type:'date'})}${fld('cdate','time','Time (optional)','',{type:'time'})}${fld('cdate','place','Where (optional)','',{attrs:'data-addr placeholder="Venue or address"'})}${fld('cdate','note','Note for the lads (optional)','',{cls:'wide',attrs:'placeholder="Partners welcome · last day on site is the 19th"'})}<div class="go"><button class="btn">Add &amp; share</button>${cdUp.length?'<button type="button" class="btn ghost" data-act="cdAddToggle">Cancel</button>':''}</div></form>`;
   const cdSec=`<section class="panel"><div class="panel-h"><h3>Company dates${cdUp.length?' <span class="sub">'+cdUp.length+' coming up</span>':''}</h3><span class="sub">Every lad sees these in their app's Dates tab.</span>${cdShowForm?'':'<button type="button" class="btn sm" data-act="cdAddToggle">+ Add a date</button>'}</div>${cdShowForm?cdForm:''}${cdUp.length?`<ul class="cdlist">${cdUp.map(cdItem).join('')}</ul>`:''}${cdPast.length?`<div class="cd-past-h">Been and gone</div><ul class="cdlist">${cdPast.map(cdItem).join('')}</ul>`:''}</section>`;
-  return `<div class="head"><div><h2>Holidays</h2><p class="sub">Holiday requests from the lads — approve or decline and they'll see it straight away.</p></div></div>`
+  return `<div class="head"><div><h2>Holidays</h2><p class="sub">Holiday requests from the lads — approve or decline and they'll see it straight away.</p></div><div class="item-act"><button type="button" class="btn" data-act="cnOpen" data-v="1">📣 Crew reminder</button></div></div>`
+    +(ui.cnOpen||list('crew_notices').some(n=>n.date>=today)?crewNoticesPanel():'')
     +sec('Awaiting your decision',pending,'No requests waiting')
+    +(ui.cnOpen||list('crew_notices').some(n=>n.date>=today)?'':crewNoticesPanel())
     +(ui.bookOpen?book:`<div style="margin:0 0 14px"><button type="button" class="btn" data-act="bookOpen">+ Book time off</button></div>`)
     +cdSec
     +(decided.length?sec('Decided',decided,'')+(decidedAll.length>10?`<div style="margin:-6px 0 14px"><button type="button" class="btn sm ghost" data-act="holAll">${ui.holAll?'Show fewer':'Show all '+decidedAll.length}</button></div>`:''):'');
@@ -2479,6 +2524,8 @@ const actions={
   labWk(d){ui.labWk=d.v;render();},
   bookOpen(){ui.bookOpen=!ui.bookOpen;render();},
   holAll(){ui.holAll=!ui.holAll;render();},
+  cnOpen(d){ui.cnOpen=d.v==='1'?true:!ui.cnOpen;if(ui.cnOpen){ui.focusNext='cnotice-text';setTimeout(()=>{const el=document.getElementById('cn-panel');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},60);}},
+  cnPast(){ui.cnPast=!ui.cnPast;},
   fold(d){ui.fold=ui.fold||{};ui.fold[d.v]=!ui.fold[d.v];render();},
   remAll(d){ui.remAll=ui.remAll||{};ui.remAll[d.v]=!ui.remAll[d.v];render();},
   // Paste an email into the box on Log-an-enquiry → read who it's from, what they
@@ -2937,6 +2984,13 @@ const forms={
     const tm=(f.time||'').trim();
     write('company_dates',id,'update',{title:t,kind:f.kind||'other',from:f.from,to:(f.to&&f.to>=f.from)?f.to:f.from,time:tm==='00:00'?'':tm,place:(f.place||'').trim(),note:(f.note||'').trim()});
     ui.edit=null;toast('Updated — the lads see the change');return true;
+  },
+  cnotice(f){
+    const text=(f.text||'').trim();if(!text||!f.date){toast('Add what it is and the date');return false;}
+    const who=f.who||'all',per=who==='all'?null:(PEOPLE||[]).find(p=>p.id===who);if(who!=='all'&&!per){toast('Pick who it is for');return false;}
+    const id=(per?per.id:'all')+'__'+uid();
+    write('crew_notices',id,'set',{text,date:f.date,time:(f.time||'').trim(),notify:f.notify||'day_before',to:per?per.id:'all',toName:per?per.full_name:'Whole crew',by:(DWME.name||'').trim().split(' ')[0]||'the office',created:Date.now()});
+    ui.cnOpen=false;toast('Reminder set'+(per?' for '+per.full_name.split(' ')[0]:' for the whole crew')+' — '+fmtD(f.date));return true;
   },
   timeoff(f){
     if(!f.from){toast('Pick a date');return false;}
@@ -5848,7 +5902,7 @@ render();
     if(lead){const w=$('who');if(w)w.textContent=(w.textContent||'')+' · Lead';}
     const CTABS=(lead?[['reminders','Reminders']]:[]).concat([['jobs','Jobs'],['holiday','Holiday'],['hours','My hours'],['dates','Dates']]);
     const cui={tab:CTABS[0][0],week:mondayOf(todayISO())};
-    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[],hire:[]};
+    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[],hire:[],notices:[],acks:{}};
     const docId=w=>uid+'__'+w;
     const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     /* a lad can be on 1–3 jobs the same day, so hours are a flat list of
@@ -5876,6 +5930,63 @@ render();
     const loadHolidays=()=>sb.from('office_docs').select('doc_id,data').eq('collection','holidays').then(r=>{cS.holidays=(r.data||[]).map(x=>({id:x.doc_id,...(x.data||{})})).filter(h=>h.uid===uid).sort((a,b)=>String(b.created||0).localeCompare(String(a.created||0)));}).catch(()=>{cS.holidays=[];});
     /* company dates (works do, break up, back to work) — shared with every lad, read-only */
     const loadDates=()=>sb.from('office_docs').select('doc_id,data').eq('collection','company_dates').then(r=>{cS.dates=(r.data||[]).map(x=>({id:x.doc_id,...(x.data||{})})).filter(c=>c.from).sort((a,b)=>String(a.from).localeCompare(String(b.from)));}).catch(()=>{cS.dates=[];});
+    /* reminders from the office — this lad's own + whole-crew ones (RLS enforces it too).
+       His "seen" / "Got it" is his own row in crew_notice_acks. See office-crew-notices.sql. */
+    const loadNotices=()=>Promise.all([
+      sb.from('office_docs').select('doc_id,data').eq('collection','crew_notices'),
+      sb.from('office_docs').select('doc_id,data').eq('collection','crew_notice_acks')
+    ]).then(([n,a])=>{
+      cS.notices=((n&&n.data)||[]).map(x=>({id:x.doc_id,...(x.data||{})})).filter(x=>x.date&&(String(x.id).startsWith(uid+'__')||String(x.id).startsWith('all__')))
+        .sort((x,y)=>String(x.date).localeCompare(String(y.date))||String(x.time||'').localeCompare(String(y.time||'')));
+      const m={};((a&&a.data)||[]).forEach(x=>{const k=String(x.doc_id||'');if(k.startsWith(uid+'__'))m[k.slice(uid.length+2)]=x.data||{};});cS.acks=m;
+    }).catch(()=>{});
+    const ackNotice=(id,got)=>{const prev=cS.acks[id]||{};const data={uid,name:(profile&&profile.full_name)||'',notice:id,seen:prev.seen||Date.now(),got:got?(prev.got||Date.now()):(prev.got||0)};cS.acks[id]=data;
+      return sb.from('office_docs').upsert({collection:'crew_notice_acks',doc_id:uid+'__'+id,data,updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(r=>{if(r&&r.error&&got)toast('Not saved — check your connection');}).catch(()=>{});};
+    const cnSeenSent=new Set();
+    const cRe=()=>{if(viewEl.innerHTML.indexOf('<h2>Loading…</h2>')<0)render();};   /* never paint over the first load */
+    /* phone alerts for the lads — same service worker + push_subs as the office */
+    const cPushInit=async()=>{
+      try{
+        if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)){PUSH.state=pushIOS&&!pushStandalone()?'ios-install':'unsupported';cRe();return;}
+        PUSH.reg=await navigator.serviceWorker.register('office-sw.js',{scope:'office.html'});
+        const sub=await PUSH.reg.pushManager.getSubscription();
+        PUSH.state=Notification.permission==='denied'?'denied':sub?'on':'off';
+        if(sub)pushSave(sub);
+      }catch(e){PUSH.state='unsupported';}
+      cRe();
+    };
+    const cPushOn=async()=>{
+      if(PUSH.state==='ios-install'){toast('On iPhone: tap Share → Add to Home Screen, open the app from your home screen, then turn alerts on there.');return;}
+      if(!PUSH.reg){toast('This phone’s browser can’t do alerts');return;}
+      const perm=await Notification.requestPermission();
+      if(perm!=='granted'){PUSH.state=perm==='denied'?'denied':'off';render();toast('Alerts weren’t allowed. You can switch them on in your phone settings.');return;}
+      PUSH.state='busy';render();
+      try{
+        const sub=(await PUSH.reg.pushManager.getSubscription())||await PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey()});
+        const ok=await pushSave(sub);PUSH.state='on';render();
+        toast(ok?'Alerts on — you’ll get reminders from the office and where you’re working tomorrow':'Alerts on here, but the office still needs to finish setting them up');
+      }catch(e){PUSH.state='off';render();toast('Could not turn alerts on: '+((e&&e.message)||'unknown error'));}
+    };
+    const cPushOff=async()=>{try{const sub=PUSH.reg&&await PUSH.reg.pushManager.getSubscription();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe();}}catch(e){}PUSH.state='off';render();toast('Alerts off on this phone');};
+    const cPushCtl=()=>{const s=PUSH.state;
+      if(s==='on')return `${pill('good','🔔 Alerts on')}<button type="button" class="btn ghost sm" data-cpush="test">Send test</button><button type="button" class="btn ghost sm" data-cpush="off">Turn off</button>`;
+      if(s==='off')return `<button type="button" class="btn sm" data-cpush="on">🔔 Turn on alerts</button>`;
+      if(s==='busy')return pill('info','Turning on…');
+      if(s==='ios-install')return `<button type="button" class="btn ghost sm" data-cpush="on">🔔 Alerts: add to Home Screen first</button>`;
+      if(s==='denied')return `<span class="sub">Alerts are blocked — allow notifications for this app in your phone settings.</span>`;
+      return '';};
+    /* top of every tab: what the office wants you to remember, with "Got it" */
+    function noticesPanel(){
+      const today=todayISO(),up=cS.notices.filter(n=>n.date>=today),ctl=cPushCtl();
+      if(!up.length){
+        if(cui.tab!==CTABS[0][0]||!ctl||PUSH.state==='on')return '';
+        return `<section class="panel cn-strip"><div class="panel-b cn-alerts"><span class="sub">Get a ping for reminders from the office and where you’re working tomorrow.</span>${ctl}</div></section>`;
+      }
+      up.forEach(n=>{if(!cS.acks[n.id]&&!cnSeenSent.has(n.id)){cnSeenSent.add(n.id);ackNotice(n.id,false);}});
+      const card=n=>{const a=cS.acks[n.id],all=String(n.id).startsWith('all__');
+        return cnCard(n,today,(all?'Whole crew · ':'')+'From '+(n.by||'the office'),'',a&&a.got?pill('good','✓ Got it'):`<button type="button" class="btn sm" data-cngot="${esc(n.id)}">Got it</button>`);};
+      return `<section class="panel cn-crew"><div class="panel-h"><h3>From the office <span class="sub">${up.length}</span></h3>${ctl?`<div class="cn-alerts">${ctl}</div>`:''}</div><ul class="cdlist">${up.map(card).join('')}</ul></section>`;
+    }
     /* lead only — private reminders, nobody else's shown */
     const loadReminders=()=>!lead?Promise.resolve():sb.from('office_docs').select('doc_id,data').eq('collection','lead_reminders').then(r=>{cS.reminders=(r.data||[]).map(x=>({id:x.doc_id,...(x.data||{})})).filter(x=>x.uid===uid);}).catch(()=>{cS.reminders=[];});
     /* crew get ONLY material NAMES for the day-works dropdown via a locked-down
@@ -5993,7 +6104,7 @@ render();
     function setLeadRem(id,done){const r=cS.reminders.find(x=>x.id===id);if(!r)return;sb.from('office_docs').upsert({collection:'lead_reminders',doc_id:id,data:{uid,text:r.text,done:done,created:r.created||Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(()=>loadReminders().then(render));}
     function delLeadRem(id){sb.from('office_docs').delete().eq('collection','lead_reminders').eq('doc_id',id).then(()=>loadReminders().then(render));}
     window.__crewRender=()=>render();
-    function render(){if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}viewEl.innerHTML=nextDateStrip()+(cui.tab==='hire'?hrView(window.__hrCrewEnv,'Deliveries'):cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());if(cui.tab==='hire')hrMount(viewEl);}
+    function render(){if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}viewEl.innerHTML=noticesPanel()+nextDateStrip()+(cui.tab==='hire'?hrView(window.__hrCrewEnv,'Deliveries'):cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());if(cui.tab==='hire')hrMount(viewEl);}
     const CICON={jobs:'⚒︎',holiday:'🏖',hours:'⏱',dates:'📅',reminders:'⏰',hire:'🚚'};
     function renderTabs(){tabsEl.innerHTML=CTABS.map(([k,l])=>`<button type="button" class="tab" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}">${l}</button>`).join('');
       let bn=document.getElementById('cbnav');if(!bn){bn=document.createElement('nav');bn.id='cbnav';document.body.appendChild(bn);bn.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;HR.open=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();window.scrollTo(0,0);});}
@@ -6016,11 +6127,18 @@ render();
     viewEl.addEventListener('input',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='h'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.h=Math.max(0,Math.min(24,num(String(t.value).replace(',','.'))));updateTotals();queueSave();}}});
     viewEl.addEventListener('change',e=>{const t=e.target;      if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
 
+    viewEl.addEventListener('click',e=>{
+      const g=e.target.closest('[data-cngot]');if(g){ackNotice(g.getAttribute('data-cngot'),true);render();toast('Thanks — the office can see you’ve got it');return;}
+      const pb=e.target.closest('[data-cpush]');if(pb){const v=pb.getAttribute('data-cpush');if(v==='on')cPushOn();else if(v==='off')cPushOff();else sb.rpc('crew_push_test').then(r=>toast(r&&r.error?'Test failed — the office still needs to finish setting alerts up':'Test sent — it should pop up in a few seconds'),()=>toast('Test failed'));}
+    });
     dwRefresh=()=>loadSheets().then(render);
     fgRefresh=()=>{const tasks=[loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()];if(!saving)tasks.unshift(loadWeek(cui.week));return Promise.all(tasks).then(render).catch(()=>{});};
     renderTabs();viewEl.innerHTML='<div class="head"><h2>Loading…</h2></div>';
     loadMaterials();loadPlant();
     const _wn=()=>showWhatsNew(profile&&profile.role,{driver:cS.hire.length>0});
+    {const _fg=fgRefresh;fgRefresh=()=>Promise.all([_fg(),loadNotices()]).then(render).catch(()=>{});}
+    if(!PUSH.state){PUSH.state='checking';cPushInit();}
+    loadNotices().then(cRe);
     Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()]).finally(_wn).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
   }
   /* open a job drawing (crew) via a signed URL from the job-files bucket */
