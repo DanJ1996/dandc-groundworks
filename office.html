@@ -4476,6 +4476,9 @@ function dwBuild(){
     #dw-ov .dw-bar>span[style]{display:none}
     /* ---- the new (trial) sheet: pre-filled, chips, checks, drafts ---- */
     #dw-ov .dw-newonly{display:none!important}
+    #dw-ov .dw-todayjobs{flex-wrap:wrap;gap:8px;align-items:center;margin:-2px 0 12px;font-size:.85rem;color:#5a6472}
+    #dw-ov .dw-todayjobs:empty{display:none!important}
+    #dw-ov .dw-todayjobs button{border:1px solid var(--band,#273E57);background:#eef2f6;color:#273E57;border-radius:999px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     #dw-ov.dw-new .dw-newonly{display:block!important}
     #dw-ov.dw-new .dw-newonly.dw-flex{display:flex!important}
     #dw-ov.dw-new .dw-oldonly{display:none!important}
@@ -4551,6 +4554,7 @@ function dwBuild(){
       <div class="dw-sec" data-dwsec="details"><div class="dw-sec-h" data-dwfold><span>Project Details</span><span class="dw-sum1" data-dwsum1></span></div><div class="dw-sec-b">
         <div class="dw-g3">${field('f_date','Date',{type:'date'})}${field('f_sheet','Sheet No.',{ph:'e.g. DW-001'})}${field('f_day','Day / Weekday',{opts:dayOpts,cls:'dw-oldonly'})}</div>
         <div class="dw-g2">${field('f_project','Contract / Project')}${field('f_client','Client')}</div>
+        <div class="dw-todayjobs dw-newonly dw-flex" data-dwtoday></div>
         <div class="dw-err" data-dwerr="job"></div>
         ${field('f_site','Site / Location of Works',{list:'dw_dl_sites',ph:'Pick or type the site address…'})}
         <div class="dw-g3">${field('f_by','Instructed / Requested By')}${field('f_byrole','Role / Company')}${field('f_po','Site Requisition / PO No.')}</div>
@@ -6178,13 +6182,24 @@ async function dwPrefillNew(ov,opts){
   q('f_sig1name').value=DWME.name||'';q('f_sig1date').value=todayISO();
   let job=String(opts.project||'').trim(),site=String(opts.site||'').trim(),client=String(opts.client||'').trim();
   const me=String(DWME.name||'').trim();
-  dwSetLabour(ov,me?[{name:me,role:dwTradeOf(me)}]:[]);
+  dwSetLabour(ov,me&&DWME.role!=='director'?[{name:me,role:dwTradeOf(me)}]:[]);   // the office isn't on the labour list unless booked
   const fill=()=>{const info=dwPinfo(job);
     if(job&&!q('f_project').value)q('f_project').value=job;
     if(!q('f_client').value)q('f_client').value=client||info.client||'';
     if(!q('f_site').value)q('f_site').value=site||info.site||'';
     q('f_sheet').value=ov._autoSheet=dwNextNo(q('f_project').value,ov.dataset.mode,ov._did);
     dwFold(ov,!!q('f_project').value);dwPaintChips(ov);dwValidate(ov,false);dwJobPrefill(ov);};
+  /* director: the job you're booked on today, or the only job on today; otherwise
+     today's jobs as one-tap buttons so everything else fills in from the pick */
+  if(!job&&DWME.role==='director'){try{
+    const t=String((q('f_date')&&q('f_date').value)||todayISO());
+    const nm=p=>String(p.dwJob||p.name||'').trim();
+    const live=list('projects').filter(p=>p.status!=='Complete'&&!p.binned&&nm(p)&&jobSpans(p).some(j=>onDay(j,t)));
+    const mine=(typeof ladDay==='function'&&DWME.id)?ladDay(DWME.id,t).jobs.filter(p=>nm(p)):[];
+    const pick=mine.length===1?mine[0]:live.length===1?live[0]:null;
+    if(pick)job=nm(pick);
+    else dwTodayJobs(ov,[...new Set([...mine,...live].map(nm))]);
+  }catch(e){}}
   if(!job&&DWME.role!=='director'&&SB){
     fill();   // paint now, then look up where he's booked today
     const t=todayISO(),did=ov._did;
@@ -6194,6 +6209,20 @@ async function dwPrefillNew(ov,opts){
   }
   fill();
 }
+function dwLocalLads(job,day){try{
+  const k=String(job||'').trim().toLowerCase();
+  const p=list('projects').find(p=>(p.dwJob||'').trim().toLowerCase()===k||(p.name||'').trim().toLowerCase()===k);if(!p)return null;
+  const emp=n=>Object.values(S.employees||{}).find(e=>e&&(e.name||'').trim().toLowerCase()===String(n||'').trim().toLowerCase());
+  return ladsOnJobDay(p,p.id,day).map(u=>{const n=ladName(u);const e=emp(n);return n?{name:n,trade:(e&&e.role)||'',hours:null,booked:true}:null;}).filter(Boolean);
+}catch(e){return null;}}
+function dwTodayJobs(ov,names){
+  const box=ov.querySelector('[data-dwtoday]');if(!box)return;box.innerHTML='';
+  const pe=ov.querySelector('[data-f="f_project"]');if(!names.length||!pe||pe.value)return;
+  const lab=document.createElement('span');lab.textContent='On today:';box.appendChild(lab);
+  names.slice(0,8).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;
+    b.addEventListener('click',()=>{pe.value=n;box.innerHTML='';pe.dispatchEvent(new Event('change',{bubbles:true}));dwTouch(ov);});box.appendChild(b);});
+  pe.addEventListener('change',()=>{if(pe.value)box.innerHTML='';},{once:true});
+}
 /* who was on this job that day + their hours, plant on site, the last sheet */
 function dwJobPrefill(ov){
   if(!ov.classList.contains('dw-new'))return;
@@ -6202,11 +6231,12 @@ function dwJobPrefill(ov){
   const rpcRows=(n,a)=>SB?Promise.resolve().then(()=>SB.rpc(n,a)).then(r=>r&&!r.error&&Array.isArray(r.data)?r.data:null).catch(()=>null):Promise.resolve(null);
   Promise.all([rpcRows('crew_job_lads',{p_pid:job,p_day:day}),rpcRows('crew_job_plant',{p_pid:job,p_day:day}),dwLastSheetData(job,ov.dataset.id)]).then(([lads,plant,last])=>{
     if(ov._prefKey!==key||!ov.classList.contains('show'))return;
+    if((!lads||!lads.length)&&DWME.role==='director')lads=dwLocalLads(job,day)||lads;   // SQL not run yet: work it out from the schedule here
     ov._lads=(lads||[]).filter(x=>x&&x.name);ov._plantSug=[...new Set((plant||[]).map(x=>x&&(x.name||x)).filter(v=>typeof v==='string'&&v).map(v=>dwRBName('plant',v)))];ov._last=last;
     if(lads&&lads.length&&!ov._labTouched&&!ov.dataset.id){
       const me=String(DWME.name||'').trim().toLowerCase();
       const rows=ov._lads.map(x=>({name:x.name,role:(x.trade&&dwRoleFor(x.trade))||dwTradeOf(x.name),hours:x.hours!=null&&num(x.hours)?String(+x.hours):''}));
-      if(me&&!rows.some(r=>r.name.toLowerCase()===me))rows.unshift({name:DWME.name,role:dwTradeOf(DWME.name),hours:''});
+      if(me&&DWME.role!=='director'&&!rows.some(r=>r.name.toLowerCase()===me))rows.unshift({name:DWME.name,role:dwTradeOf(DWME.name),hours:''});
       rows.sort((a,b)=>(b.name.toLowerCase()===me)-(a.name.toLowerCase()===me));
       dwSetLabour(ov,rows);
     }
