@@ -139,6 +139,18 @@ tr.inactive td{opacity:.55}
 @media(min-width:761px){#fab{display:none}}
 .tab.tab-add{margin-left:auto;color:var(--on-band);font-weight:600}
 .hire-kit{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.hj-top{display:flex;gap:6px;align-items:center;margin-bottom:6px}.hj-kit{display:block;font-size:1.05rem;margin-bottom:4px}
+.hj-addr{display:block;margin:4px 0;font-weight:600;color:var(--ink,inherit)}.hj-go{margin-top:10px;width:100%}
+.hc-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--line);font-size:1.05rem;cursor:pointer}.hc-row:first-of-type{border-top:0}
+.hc-row input[type=checkbox],.hc-row input[type=radio]{width:24px;height:24px;flex:0 0 auto;margin:0}
+.hc-fuel{flex-wrap:wrap}.hc-fuel>span{flex:1 1 100%}.hc-fuel label{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.hp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hp-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:4/3;border:2px dashed var(--line);border-radius:10px;overflow:hidden;position:relative;cursor:pointer;background:var(--sunk)}
+.hp-tile.ok{border-style:solid;border-color:#2e7d32}.hp-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hp-ic{font-size:1.8rem}.hp-l{position:relative;z-index:1;font-weight:700;font-size:.9rem;background:rgba(255,255,255,.88);border-radius:6px;padding:2px 8px}
+.hp-tile.ok .hp-l{position:absolute;left:6px;bottom:6px;color:#1f5f24}
+.hc-wait{margin-top:4px;color:#8a6100}.hc-done{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef6ee}.hc-tick{color:#2e7d32;font-weight:800}.bad-t{color:#b3402f}
+.hc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:6px}.hc-ph{display:block;text-align:left;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.75rem;cursor:pointer}.hc-load{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:6px;background:var(--sunk);color:var(--muted)}.hc-ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--sunk)}
 .hire-kitl{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer}
 .hire-kitl input{width:18px;height:18px;flex:0 0 auto}
 /* Desktop (≥761px, where the top .tabs bar shows) gets every section as its own tab and no
@@ -630,7 +642,7 @@ const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
 const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
-const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings'];
+const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings','hire_checks'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
 let db=null, assets=null, mode='connecting';
@@ -1996,6 +2008,27 @@ const hireCfg=()=>{const h=(S.biz_costs&&S.biz_costs.hire)||{};return {delivery:
 const hireSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.hire)||{};write('biz_costs','hire','set',{...cur,...patch});};
 const hireItems=()=>list('hire_items').sort((a,b)=>(num(a.order)-num(b.order))||byName(a,b));
 const hireBookings=()=>list('hire_bookings');
+/* ---- delivery & collection checks (done by the driver on the lads' app) ---- */
+const hirePeople=()=>(PEOPLE||[]).filter(p=>p&&p.full_name&&p.role!=='director').sort((a,b)=>a.full_name.localeCompare(b.full_name));
+function hireDefDriver(){const c=hireCfg().raw.driver;if(c)return c;const d=hirePeople().find(p=>/^dav(e|id)\b/i.test(p.full_name.trim()));return d?d.id:'';}
+const hireDriverName=id=>{const p=(PEOPLE||[]).find(x=>x.id===id);return p?p.full_name:'';};
+function hireDriverSel(cur,attrs){const ppl=hirePeople();const opts=`<option value="">— nobody yet —</option>`+ppl.map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.full_name)}</option>`).join('')+(cur&&!ppl.some(x=>x.id===cur)?`<option value="${esc(cur)}" selected>${esc(hireDriverName(cur)||'Someone')}</option>`:'');return `<label class="f"><span>Who delivers &amp; collects</span><select ${attrs}>${opts}</select></label>`;}
+const hireCheck=(bid,kind)=>(S.hire_checks||{})[bid+'__'+kind]||null;
+const HIREIMG={};
+function hireChecksHtml(b,items){
+  const st=hireBookState(b),out=[];
+  if(st!=='returned'&&!b.driver)out.push(`<div class="note warn" style="margin:6px 0 0">Pick <b>who delivers</b> (Edit) — the delivery won't show on anyone's app until you do.</div>`);
+  ['delivery','collection'].forEach(kind=>{const c=hireCheck(b.id,kind);const lbl=kind==='delivery'?'Delivered':'Collected';
+    if(!c){const due=kind==='delivery'?!(st==='out'||st==='returned'):st==='out'||st==='due';if(due&&b.driver)out.push(`<div class="sub hc-wait">${kind==='delivery'?'Delivery':'Collection'} check: waiting for ${esc(hireDriverName(b.driver).split(' ')[0]||'the driver')}</div>`);return;}
+    const ph=(c.photos||[]).filter(x=>x&&x.path);const when=c.at?new Date(c.at):null;
+    const t=when?when.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' '+when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
+    const fuel=c.fuel==='full'?'Full of fuel':c.fuel==='not_full'?'<b class="bad-t">Not full of fuel</b>':'';
+    const key=b.id+'__'+kind,open=ui.hirePh===key;
+    out.push(`<div class="hc-done"><div><span class="hc-tick">✓</span> <b>${lbl}</b> · ${esc(t)} · ${esc(c.by||'')}${fuel?' · '+fuel:''}${c.note?`<div class="sub">“${esc(c.note)}”</div>`:''}</div>${ph.length?`<button type="button" class="btn sm ghost" data-act="hirePh" data-v="${esc(key)}">${open?'Hide':'Photos'} (${ph.length})</button>`:''}</div>`
+      +(open?`<div class="hc-grid">${ph.map(x=>`<button type="button" class="hc-ph" data-act="hirePhOpen" data-v="${esc(x.path)}">${HIREIMG[x.path]?`<img alt="" src="${esc(HIREIMG[x.path])}">`:'<span class="hc-load">Loading…</span>'}<span>${esc((x.machine?x.machine+' · ':'')+(x.side||''))}</span></button>`).join('')}</div>`:''));});
+  return out.join('');
+}
+
 const hireHasWk=()=>hireItems().some(i=>num(i.wk)>0);
 function hireDays(from,to){if(!from)return 0;const a=parse(from),b=parse(to||from);const d=Math.round((b-a)/86400000)+1;return d>0?d:1;}
 function hireBandLbl(days){if(days<=1)return '1 day';if(days===2)return '2 days';if(days<=5)return '3–5 days';const w=Math.ceil(days/7);return w+' week'+(w>1?'s':'');}
@@ -2030,6 +2063,7 @@ function hireBookingsTab(items){
     ${fld('hireBook','to','Off-hire date','',{type:'date'})}
     ${fld('hireBook','site','Delivery address','',{cls:'wide'})}
     ${fld('hireBook','deposit','Deposit £','',{attrs:'inputmode="decimal"'})}
+    ${hireDriverSel(hireDefDriver(),'id="hireBook-driver" name="driver"')}
     <label class="f wide chk"><input type="checkbox" id="hireBook-deliver" name="deliver" checked> <span>Include delivery &amp; collection (£${num(hireCfg().delivery)*2})</span></label>
     ${fld('hireBook','notes','Notes','',{cls:'wide'})}
     <div class="go"><button class="btn">Add booking</button></div></form></section>`;
@@ -2054,6 +2088,7 @@ function hireBookingRow(b,items,all){
       ${inp('site','Delivery address','','wide')}
       <label class="f"><span>Agreed price £</span><input value="${esc(nf(b.price))}" data-chg="hireBook" data-id="${b.id}" data-k="price" inputmode="decimal" aria-label="Agreed price"></label>
       ${inp('deposit','Deposit £','inputmode="decimal"')}
+      ${hireDriverSel(b.driver||'',`data-chg="hireBook" data-id="${b.id}" data-k="driver"`)}
       ${inp('notes','Notes','','wide')}
       <div class="go"><button type="button" class="btn sm" data-act="hireEditDone">Done</button></div></form></li>`;
   }
@@ -2063,7 +2098,7 @@ function hireBookingRow(b,items,all){
     :st==='out'||st==='due'?`<button type="button" class="btn sm" data-act="hireReturn" data-id="${b.id}">Returned</button>`
     :`<button type="button" class="btn sm" data-act="hireOut" data-id="${b.id}">On hire</button>`)
     +`<button type="button" class="btn sm ghost" data-act="hireEdit" data-id="${b.id}">Edit</button>${del('hire_bookings/'+b.id,'Delete')}`;
-  return `<li class="item"><div class="item-main"><strong>${esc(nm)} ${pills}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}</div><div class="item-act">${acts}</div></li>`;
+  return `<li class="item"><div class="item-main"><strong>${esc(nm)} ${pills}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}${b.driver?`<div class="sub">Driver: ${esc(hireDriverName(b.driver)||'—')}</div>`:''}${hireChecksHtml(b,items)}</div><div class="item-act">${acts}</div></li>`;
 }
 function hireScheduleTab(items){
   const all=hireBookings();
@@ -2169,6 +2204,8 @@ const actions={
   hireReopen(d){write('hire_bookings',d.id,'update',{status:'booked',offHire:''});},
   hireEdit(d){ui.hireEdit=d.id;render();},
   hireEditDone(){ui.hireEdit=null;render();},
+  hirePh(d){if(ui.hirePh===d.v){ui.hirePh=null;render();return;}ui.hirePh=d.v;render();const c=(S.hire_checks||{})[d.v];const need=((c&&c.photos)||[]).map(x=>x&&x.path).filter(p=>p&&!HIREIMG[p]);if(!need.length||typeof signDocUrl!=='function')return;Promise.all(need.map(p=>signDocUrl(p).then(r=>{if(r&&r.data&&r.data.signedUrl)HIREIMG[p]=r.data.signedUrl;}).catch(()=>{}))).then(()=>render());},
+  hirePhOpen(d){const u=HIREIMG[d.v];if(u)window.open(u,'_blank');},
   openJobLab(d){ui.tab='projects';ui.project=d.id;ui.labWk=null;ui.scrollToLab=true;window.scrollTo(0,0);render();},
   labAll(){ui.labAll=!ui.labAll;render();},
   labWk(d){ui.labWk=d.v;render();},
@@ -2644,7 +2681,7 @@ const forms={
   job(f){const title=(f.title||'').trim();if(!title)return false;SB.from('jobs').insert({title,client:canonClient(f.client),location:(f.location||'').trim(),created_by:DWME.id,creator_name:DWME.name}).then(r=>{if(r.error){toast('Could not add job: '+(r.error.message||''));return;}toast('Job added');if(dwLoad)dwLoad();});ui.focusNext='job-title';return true;},
   employee(f){write('employees',uid(),'set',{name:f.name.trim(),role:f.role.trim(),rate:num(f.rate),active:true});ui.focusNext='employee-name';return true;},
   hireItem(f){const name=(f.name||'').trim();if(!name){toast('Give the kit a name');return false;}const order=hireItems().reduce((m,i)=>Math.max(m,num(i.order)),0)+1;write('hire_items',uid(),'set',{name,d1:nf(f.d1),d2:nf(f.d2),d35:nf(f.d35),wk:nf(f.wk),order,created:todayISO()});ui.focusNext='hireItem-name';return true;},
-  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,to,site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),status:'booked',created:todayISO()});toast('Booking added'+(q.total?' · suggested '+money(q.total):''));return true;},
+  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,to,site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),driver:f.driver||'',status:'booked',created:todayISO()});if(f.driver)hireSave({driver:f.driver});toast('Booking added'+(q.total?' · suggested '+money(q.total):''));return true;},
   rate(f){write('rates',uid(),'set',{cat:f.cat.trim()||'Other',code:f.code.trim(),desc:f.desc.trim(),unit:f.unit.trim()||'item',rate:num(f.rate)});ui.drafts.rate={cat:f.cat,unit:f.unit};ui.focusNext='rate-code';return false;},
   project(f){const name=(f.name||'').trim();if(!name){toast('Give the job a name');return false;}const id=uid();write('projects',id,'set',{name,client:f.client.trim(),site:f.site.trim(),po:(f.po||'').trim(),status:f.status,lines:[],markup:0,docs:[],notes:'',created:todayISO()});ui.project=id;window.scrollTo(0,0);return true;},
   addline(f){
@@ -5095,8 +5132,8 @@ function syncClientList(){let dl=document.getElementById('dl-clients');if(!dl){d
 // While a file picker is open, don't rebuild the page: on iPhone a live update can
 // replace the file box mid-pick and the chosen file is then silently lost.
 const PICK={t:0,again:false};
-document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[type=file]')){PICK.t=Date.now();setTimeout(()=>{if(PICK.t&&Date.now()-PICK.t>=89000){PICK.t=0;if(PICK.again){PICK.again=false;schedule();}}},90000);}},true);
-const pickDone=()=>{if(!PICK.t)return;PICK.t=0;if(PICK.again){PICK.again=false;setTimeout(schedule,50);}};
+document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matches('input[type=file]')){PICK.t=Date.now();setTimeout(()=>{if(PICK.t&&Date.now()-PICK.t>=89000)pickDone();},90000);}},true);
+const pickDone=()=>{if(!PICK.t)return;PICK.t=0;if(PICK.again){PICK.again=false;setTimeout(()=>{if(document.body.classList.contains('crew-mode')&&window.__crewRender)window.__crewRender();else schedule();},50);}};
 document.addEventListener('change',e=>{if(e.target&&e.target.type==='file')setTimeout(pickDone,0);},true);
 document.addEventListener('cancel',e=>{if(e.target&&e.target.type==='file')pickDone();},true);
 function render(){
@@ -5511,7 +5548,7 @@ render();
     if(lead){const w=$('who');if(w)w.textContent=(w.textContent||'')+' · Lead';}
     const CTABS=(lead?[['reminders','Reminders']]:[]).concat([['jobs','Jobs'],['holiday','Holiday'],['hours','My hours'],['dates','Dates']]);
     const cui={tab:CTABS[0][0],week:mondayOf(todayISO())};
-    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[]};
+    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[],hire:[],hdraft:{},himg:{}};
     const docId=w=>uid+'__'+w;
     const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     /* a lad can be on 1–3 jobs the same day, so hours are a flat list of
@@ -5547,6 +5584,59 @@ render();
     const loadPlant=()=>sb.rpc('crew_plant').then(r=>{const n=[...new Set((r.data||[]).map(m=>String((m&&(m.desc||m.name))||m||'').trim()).filter(Boolean))];if(n.length)DW_CREW_PLANT=n;}).catch(()=>{});
     const loadMaterials=()=>sb.rpc('crew_materials').then(r=>{const n=[...new Set((r.data||[]).map(m=>String((m&&(m.desc||m.name))||m||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));if(n.length)DW_CREW_MATS=n;}).catch(()=>{});
 
+    /* hire deliveries & collections — ONLY the bookings this lad is the driver for,
+       through a locked-down function (no prices). See office-hire-checks.sql. */
+    const loadHire=()=>sb.rpc('crew_hire_jobs').then(r=>{if(r.error)throw r.error;cS.hire=(r.data||[]).map(x=>x&&(x.crew_hire_jobs||x)).filter(x=>x&&x.id);
+      if(cS.hire.length&&!CTABS.some(t=>t[0]==='hire')){CTABS.unshift(['hire','Deliveries']);if(cui.tab===CTABS[1][0]&&!cui.touched)cui.tab='hire';renderTabs();}}).catch(()=>{cS.hire=[];});
+    const HSIDES=['Front','Back','Left side','Right side'];
+    const hKey=j=>j.id+'__'+j.kind;
+    const hDraft=k=>{if(!cS.hdraft[k]){let d=null;try{d=JSON.parse(localStorage.getItem('dc-hd-'+k)||'null');}catch(e){}cS.hdraft[k]=d||{done:false,fuel:'',note:'',photos:{}};}return cS.hdraft[k];};
+    const hKeepLite=k=>{const d=cS.hdraft[k];if(!d)return;const keep={...d,photos:{}};Object.keys(d.photos||{}).forEach(x=>{if(d.photos[x]&&d.photos[x].path)keep.photos[x]={path:d.photos[x].path};});try{localStorage.setItem('dc-hd-'+k,JSON.stringify(keep));}catch(e){}};
+    const hMaps=a=>(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'https://maps.apple.com/?q=':'https://www.google.com/maps/search/?api=1&query=')+encodeURIComponent(a||'');
+    const hDay=d=>{if(!d)return '';const t=todayISO();if(d===t)return 'Today';if(d===addDays(t,1))return 'Tomorrow';if(d<t)return 'Overdue · '+fmtD(d,true);return fmtD(d,true);};
+    function hireView(){
+      if(cui.hireOpen){const j=cS.hire.find(x=>hKey(x)===cui.hireOpen);if(j)return hireCheckView(j);cui.hireOpen=null;}
+      const rows=cS.hire.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+      const card=j=>{const del=j.kind==='delivery';const ms=(j.machines||[]).join(', ')||'Equipment';const late=j.date&&j.date<todayISO();
+        return `<li class="item hj"><div class="item-main"><div class="hj-top"><span class="pill ${del?'good':'warn'}">${del?'Deliver':'Collect'}</span> <span class="pill ${late?'bad':'warn'}">${esc(hDay(j.date)||'No date')}</span></div>
+          <strong class="hj-kit">${esc(ms)}</strong>
+          ${j.site?`<a class="hj-addr" href="${esc(hMaps(j.site))}" target="_blank" rel="noopener">📍 ${esc(j.site)}</a>`:'<div class="sub">No address yet — ask the office</div>'}
+          <div class="sub">${esc(j.customer||'')}${j.phone?` · <a href="tel:${esc(String(j.phone).replace(/[^+\d]/g,''))}">${esc(j.phone)}</a>`:''}</div>
+          <button type="button" class="btn hj-go" data-hgo="${esc(hKey(j))}">${del?'Start delivery checklist':'Start collection checklist'}</button></div></li>`;};
+      return `<div class="head"><div><h2>Deliveries</h2><p class="sub">Plant to drop off and collect. Tap the address for directions, then do the checklist on site.</p></div></div><section class="panel">${rows.length?`<ul class="items">${rows.map(card).join('')}</ul>`:empty('Nothing to move','When the office books plant out with you as the driver, it shows here.')}</section>`;
+    }
+    function hReady(j){const d=hDraft(hKey(j));const ms=(j.machines&&j.machines.length?j.machines:['Machine']);const need=ms.length*HSIDES.length;const got=ms.reduce((n,m,mi)=>n+HSIDES.filter((x,si)=>d.photos[mi+'|'+si]&&d.photos[mi+'|'+si].path).length,0);return {d,need,got,ok:d.done&&!!d.fuel&&got===need};}
+    function hireCheckView(j){
+      const del=j.kind==='delivery',k=hKey(j),R=hReady(j),d=R.d;const ms=(j.machines&&j.machines.length?j.machines:['Machine']);
+      const tile=(mi,si)=>{const ph=d.photos[mi+'|'+si];const src=ph&&(ph.local||cS.himg[ph.path]);const busy=ph&&ph.busy;
+        return `<label class="hp-tile${ph&&ph.path?' ok':''}">${src?`<img alt="" src="${esc(src)}">`:`<span class="hp-ic">📷</span>`}<span class="hp-l">${busy?'Uploading…':ph&&ph.path?'✓ '+HSIDES[si]:HSIDES[si]}</span><input type="file" accept="image/*" capture="environment" data-hphoto="${esc(k)}" data-m="${mi}" data-s="${si}" hidden></label>`;};
+      const fuelQ=del?`<label class="hc-row"><input type="checkbox" data-hfuel="${esc(k)}" value="full"${d.fuel==='full'?' checked':''}> <span>Full of fuel</span></label>`
+        :`<div class="hc-row hc-fuel"><span>Fuel on return</span><label><input type="radio" name="hfuel" data-hfuel="${esc(k)}" value="full"${d.fuel==='full'?' checked':''}> Full</label><label><input type="radio" name="hfuel" data-hfuel="${esc(k)}" value="not_full"${d.fuel==='not_full'?' checked':''}> Not full</label></div>`;
+      return `<div class="head"><div><button type="button" class="btn ghost sm" data-hback>‹ Back</button><h2 style="margin-top:8px">${del?'Delivery':'Collection'} checklist</h2><p class="sub">${esc((j.machines||[]).join(', '))} · ${esc(j.customer||'')}</p></div></div>
+      <section class="panel"><div class="panel-b">
+        ${j.site?`<a class="hj-addr" href="${esc(hMaps(j.site))}" target="_blank" rel="noopener">📍 ${esc(j.site)}</a>`:''}
+        <label class="hc-row"><input type="checkbox" data-hdone="${esc(k)}"${d.done?' checked':''}> <span>${del?'Delivered to site':'Collected from site'}</span></label>
+        ${fuelQ}
+      </div></section>
+      ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div></section>`).join('')}
+      <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks, hours reading)</span><textarea rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label>
+        <p class="sub" style="margin:8px 0">${R.got} of ${R.need} photos${!d.done?' · tick '+(del?'delivered':'collected'):''}${!d.fuel?' · answer the fuel':''}</p>
+        <button type="button" class="btn" style="width:100%" data-hsend="${esc(k)}"${R.ok?'':' disabled'}>${del?'Send delivery to the office':'Send collection to the office'}</button></div></section>`;
+    }
+    async function hShrink(file){try{const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',0.8));}catch(e){return file;}}
+    async function hPhoto(k,mi,si,file){const d=cS.hdraft[k]||hDraft(k);const key=mi+'|'+si;const local=URL.createObjectURL(file);d.photos[key]={busy:true,local};render();
+      const [bid,kind]=k.split('__');const path=`hire-checks/${uid}/${bid}/${kind}/${mi}-${si}-${Date.now()}.jpg`;
+      const blob=await hShrink(file);const r=await sb.storage.from('office-files').upload(path,blob,{contentType:'image/jpeg'});
+      if(r.error){delete d.photos[key];toast('Photo not uploaded — check your signal and try again');render();return;}
+      d.photos[key]={path,local};const keep={...d,photos:{}};Object.keys(d.photos).forEach(x=>{if(d.photos[x].path)keep.photos[x]={path:d.photos[x].path};});cS.hdraft[k]=d;try{localStorage.setItem('dc-hd-'+k,JSON.stringify(keep));}catch(e){}render();}
+    function hSend(k){const j=cS.hire.find(x=>hKey(x)===k);if(!j)return;const R=hReady(j);if(!R.ok){toast('Finish the checklist first');return;}const d=R.d;const ms=(j.machines&&j.machines.length?j.machines:['Machine']);
+      const photos=[];ms.forEach((m,mi)=>HSIDES.forEach((x,si)=>{const ph=d.photos[mi+'|'+si];if(ph&&ph.path)photos.push({machine:m,side:x,path:ph.path});}));
+      const b=viewEl.querySelector('[data-hsend]');if(b){b.disabled=true;b.textContent='Sending…';}
+      sb.rpc('crew_hire_check',{p_id:j.id,p_kind:j.kind,p_data:{done:true,fuel:d.fuel,note:(d.note||'').trim(),photos}}).then(r=>{
+        if(r.error){toast('Not sent — check your signal and try again');render();return;}
+        try{localStorage.removeItem('dc-hd-'+k);}catch(e){}delete cS.hdraft[k];cui.hireOpen=null;toast(j.kind==='delivery'?'Delivery logged — the office has it':'Collection logged — the office has it');loadHire().then(render);});}
+    async function hOpen(k){cui.hireOpen=k;render();window.scrollTo(0,0);const d=hDraft(k);const need=Object.values(d.photos).map(x=>x&&x.path).filter(p=>p&&!cS.himg[p]);
+      if(need.length){await Promise.all(need.map(p=>sb.storage.from('office-files').createSignedUrl(p,3600).then(r=>{if(r.data&&r.data.signedUrl)cS.himg[p]=r.data.signedUrl;}).catch(()=>{})));render();}}
     const setHint=msg=>{const h=$('c-hint');if(h)h.textContent=msg!=null?msg:(saving?'Saving…':'Saved automatically');};
     let saveWk=null;
     function saveHours(submit){
@@ -5645,18 +5735,22 @@ render();
     function addLeadRem(){const i=$('lrem-text');const t=((i&&i.value)||'').trim();if(!t)return;sb.from('office_docs').upsert({collection:'lead_reminders',doc_id:uid+'__'+newId(),data:{uid,text:t,done:false,created:Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(r=>{if(r.error){toast('Not saved — check your connection');return;}loadReminders().then(render);});}
     function setLeadRem(id,done){const r=cS.reminders.find(x=>x.id===id);if(!r)return;sb.from('office_docs').upsert({collection:'lead_reminders',doc_id:id,data:{uid,text:r.text,done:done,created:r.created||Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(()=>loadReminders().then(render));}
     function delLeadRem(id){sb.from('office_docs').delete().eq('collection','lead_reminders').eq('doc_id',id).then(()=>loadReminders().then(render));}
-    function render(){viewEl.innerHTML=nextDateStrip()+(cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());}
-    const CICON={jobs:'⚒︎',holiday:'🏖',hours:'⏱',dates:'📅',reminders:'⏰'};
+    window.__crewRender=()=>render();
+    function render(){if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}viewEl.innerHTML=nextDateStrip()+(cui.tab==='hire'?hireView():cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());}
+    const CICON={jobs:'⚒︎',holiday:'🏖',hours:'⏱',dates:'📅',reminders:'⏰',hire:'🚚'};
     function renderTabs(){tabsEl.innerHTML=CTABS.map(([k,l])=>`<button type="button" class="tab" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}">${l}</button>`).join('');
-      let bn=document.getElementById('cbnav');if(!bn){bn=document.createElement('nav');bn.id='cbnav';document.body.appendChild(bn);bn.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.tab=b.getAttribute('data-ctab');renderTabs();render();window.scrollTo(0,0);});}
+      let bn=document.getElementById('cbnav');if(!bn){bn=document.createElement('nav');bn.id='cbnav';document.body.appendChild(bn);bn.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;cui.hireOpen=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();window.scrollTo(0,0);});}
       bn.innerHTML=CTABS.map(([k,l])=>`<button type="button" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}"><span class="bn-ic">${CICON[k]||'•'}</span><span>${l}</span></button>`).join('');}
 
-    tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.tab=b.getAttribute('data-ctab');renderTabs();render();});
+    tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;cui.hireOpen=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();});
     viewEl.addEventListener('click',e=>{
       const wk=e.target.closest('[data-cwk]');if(wk){const d=+wk.getAttribute('data-cwk');flushSave().then(()=>{cui.week=d?mondayOf(addDays(cui.week,d)):mondayOf(todayISO());return loadWeek(cui.week);}).then(render);return;}
       const nw=e.target.closest('[data-cnew]');if(nw){const m=nw.getAttribute('data-cnew');const jt=nw.getAttribute('data-cjob');openDW({mode:m,project:jt||''});return;}
       const op=e.target.closest('[data-copen]');if(op){openDW({id:op.getAttribute('data-copen')});return;}
       const tg=e.target.closest('[data-ctabgo]');if(tg){cui.tab=tg.getAttribute('data-ctabgo');renderTabs();render();window.scrollTo(0,0);return;}
+      const hg=e.target.closest('[data-hgo]');if(hg){hOpen(hg.getAttribute('data-hgo'));return;}
+      if(e.target.closest('[data-hback]')){cui.hireOpen=null;render();window.scrollTo(0,0);return;}
+      const hs=e.target.closest('[data-hsend]');if(hs){hSend(hs.getAttribute('data-hsend'));return;}
       if(e.target.closest('[data-csubmit]')){submitHours();return;}
       if(e.target.closest('[data-hsubmit]')){saveHoliday();return;}
       const hd=e.target.closest('[data-hdel]');if(hd){cancelHoliday(hd.getAttribute('data-hdel'));return;}
@@ -5666,13 +5760,18 @@ render();
       const cd=e.target.closest('[data-cdel]');if(cd){cS.entries=cS.entries.filter(x=>x.id!==cd.getAttribute('data-cdel'));queueSave();render();return;}
     });
     viewEl.addEventListener('input',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='h'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.h=Math.max(0,Math.min(24,num(String(t.value).replace(',','.'))));updateTotals();queueSave();}}});
-    viewEl.addEventListener('change',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
+    viewEl.addEventListener('change',e=>{const t=e.target;
+      if(t.hasAttribute('data-hphoto')){const f=t.files&&t.files[0];t.value='';if(f)hPhoto(t.getAttribute('data-hphoto'),+t.getAttribute('data-m'),+t.getAttribute('data-s'),f);return;}
+      if(t.hasAttribute('data-hdone')){const k=t.getAttribute('data-hdone');hDraft(k).done=t.checked;hKeepLite(k);render();return;}
+      if(t.hasAttribute('data-hfuel')){const k=t.getAttribute('data-hfuel');hDraft(k).fuel=t.type==='checkbox'?(t.checked?'full':''):t.value;hKeepLite(k);render();return;}
+      if(t.hasAttribute('data-hnote')){const k=t.getAttribute('data-hnote');hDraft(k).note=t.value;hKeepLite(k);return;}
+      if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
 
     dwRefresh=()=>loadSheets().then(render);
-    fgRefresh=()=>{const tasks=[loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates()];if(!saving)tasks.unshift(loadWeek(cui.week));return Promise.all(tasks).then(render).catch(()=>{});};
+    fgRefresh=()=>{const tasks=[loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()];if(!saving)tasks.unshift(loadWeek(cui.week));return Promise.all(tasks).then(render).catch(()=>{});};
     renderTabs();viewEl.innerHTML='<div class="head"><h2>Loading…</h2></div>';
     loadMaterials();loadPlant();
-    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates()]).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
+    Promise.all([loadWeek(cui.week),loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()]).then(()=>{const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...cS.jobs.map(j=>j.location),...cS.projects.filter(_dwGoing).map(p=>p.site)]);dwSetProjects(cS.projects.filter(_dwGoing).map(p=>p.name));dwSetClients(cS.jobs.map(j=>j&&j.client));render();}).catch(render);
   }
   /* open a job drawing (crew) via a signed URL from the job-files bucket */
   document.addEventListener('click',e=>{
