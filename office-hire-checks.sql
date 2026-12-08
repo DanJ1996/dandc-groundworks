@@ -45,7 +45,9 @@ language sql stable security definer set search_path = public as $$
   where b.collection = 'hire_bookings'
     and auth.uid() is not null
     and b.data->>'driver' = auth.uid()::text
-    and coalesce(b.data->>'status','') <> 'returned';
+    and coalesce(b.data->>'status','') <> 'returned'
+    -- rolling hire (until further notice): no collection to do until an off-hire date is set
+    and not (b.data->>'status' = 'out' and coalesce(b.data->>'rolling','') = 'true');
 $$;
 revoke all on function public.crew_hire_jobs() from public;
 grant execute on function public.crew_hire_jobs() to authenticated;
