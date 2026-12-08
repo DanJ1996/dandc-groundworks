@@ -138,11 +138,14 @@ tr.inactive td{opacity:.55}
 .sh-item .count{background:var(--bad);color:#fff}
 @media(min-width:761px){#fab{display:none}}
 .tab.tab-add{margin-left:auto;color:var(--on-band);font-weight:600}
+.hire-kit{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.hire-kitl{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer}
+.hire-kitl input{width:18px;height:18px;flex:0 0 auto}
 /* Desktop (≥761px, where the top .tabs bar shows) gets every section as its own tab and no
    "More" button. The phone (≤760px) hides .tabs entirely and uses the bottom bar + More sheet,
    so this is desktop-only and the phone is untouched. */
-.tab-extra{display:none}
-@media(min-width:761px){.tab-extra{display:flex}.tab-more{display:none}}
+.tab-extra{display:none}.tab-ovf{display:none}
+@media(min-width:761px){.tab-extra{display:flex}}
 .sh-search{width:100%;text-align:left;font:500 .95rem var(--body);padding:12px 14px;margin-bottom:10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--muted);cursor:pointer}
 .sh-add{width:100%;display:flex;gap:14px;align-items:center;text-align:left;padding:12px 6px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--ink);font:inherit;cursor:pointer}
 .sh-add:last-child{border-bottom:0}.sh-add b{display:block;font-size:1.02rem}
@@ -626,7 +629,7 @@ const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''));
 const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
-const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['rates','Rate book'],['hire','Hire'],['team','Team'],['crew','Holidays'],['bin','Bin']];
+const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
 const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
@@ -1192,11 +1195,18 @@ views.schedule=()=>{
   // Anything typed straight onto the schedule — meetings, deliveries, plant hire. Draggable like jobs.
   const evs=list('events').filter(e=>e.from&&evEnd(e)>=wk&&e.from<=wkEnd).sort((a,b)=>String(a.from).localeCompare(String(b.from))||String(a.title||'').localeCompare(String(b.title||'')));
   const evRows=evs.map((e,idx)=>{const g=gangOf(e.gang);return spanRow(idx===0?'Diary':'',e.from,evEnd(e),g?g.c:evCat(e).c,{text:evLabel(e),jid:e.id,kind:'event',rowcls:'jobrow evrow'});}).join('');
+  // Plant hire — deliveries (on-hire day) and collections (off-hire day) on the main schedule,
+  // a row below the gang lanes so whoever's free can run the drop-off / collection.
+  const hireItemsL=hireItems();
+  const hbWk=hireBookings().filter(b=>b.status!=='returned'&&b.from&&(b.to||b.from)>=wk&&b.from<=wkEnd);
+  const hireCells=days.map(d=>{const out=[];hbWk.forEach(b=>{const nm=hireLineNames(b,hireItemsL).join(', ')||'Plant';if(b.from===d.day)out.push({t:'⬇ Deliver',nm,b});if(b.to&&b.to===d.day)out.push({t:'⬆ Collect',nm,b});});return out;});
+  const hasHire=hireCells.some(a=>a.length);
+  const hireRow=hasHire?`<tr class="hirerow"><th class="tcol">Plant hire</th>${days.map((d,i)=>`<td class="jcell vcell ${d.we?'we':''}${d.isT?' today':''}" data-sday="${d.day}">${hireCells[i].map(x=>`<div class="tev" style="--c:#7c3aed"><strong>${x.t} ${esc(x.nm)}</strong>${x.b.customer?`<span class="tsub">${esc(x.b.customer)}</span>`:''}${x.b.site?`<span class="tsub">${esc(x.b.site)}${mapLink(x.b.site)}</span>`:''}${x.b.phone?`<span class="tsub"><a href="${esc(telHref(x.b.phone))}">${esc(x.b.phone)}</a></span>`:''}</div>`).join('')}</td>`).join('')}</tr>`:'';
   const usedGangs=[...new Set(jobs.map(j=>j.p.gang).concat(evs.map(e=>e.gang)).filter(k=>gangOf(k)))];
   const gangKeys=usedGangs.map(k=>{const g=gangOf(k);return `<span class="skey"><i style="--c:var(${g.c})"></i>${esc(g.name)}</span>`;}).join('')+(!jobs.length||jobs.some(j=>!gangOf(j.p.gang))?`<span class="skey"><i style="--c:var(--nogang)"></i>No gang yet</span>`:'');
   const evCats=evs.filter(e=>!gangOf(e.gang)).map(evCat);
   const evKeys=[...new Map(evCats.map(c=>[c.c,c])).values()].map(c=>`<span class="skey"><i style="--c:var(${c.c})"></i>${esc(c.label)}</span>`).join('');
-  const legend=`<div class="slegend">${gangKeys}<span class="skey"><i style="--c:var(--info)"></i>Site visit</span><span class="skey"><i style="--c:var(--warn)"></i>Quote due</span>${evKeys}<span class="skey"><i style="--c:var(--muted)"></i>Off</span><span class="skey"><i style="--c:var(--note)"></i>Note</span></div>`;
+  const legend=`<div class="slegend">${gangKeys}<span class="skey"><i style="--c:var(--info)"></i>Site visit</span><span class="skey"><i style="--c:var(--warn)"></i>Quote due</span>${evKeys}<span class="skey"><i style="--c:var(--muted)"></i>Off</span><span class="skey"><i style="--c:var(--note)"></i>Note</span>${hasHire?'<span class="skey"><i style="--c:#7c3aed"></i>Plant hire</span>':''}</div>`;
   const pend=list('holidays').filter(h=>h.status==='pending').length;
   const sd=ui.schedDay;
   // When a day is tapped, new schedule items default to THAT day; otherwise today (or week start).
@@ -1285,7 +1295,7 @@ views.schedule=()=>{
   const addRow=`<tr class="addrow"><th class="tcol">Add</th>${days.map((d,i)=>`<td class="${d.we?'we':''}${d.isT?' today':''}"><button type="button" class="addjob" data-act="slotAdd" data-day="${d.day}" aria-label="Add to ${DOW[d.i]} ${fmtD(d.day)} — put an existing job on this day or start a new one">+ Add</button></td>`).join('')}</tr>`;
   const viewSw=`<div class="seg" role="group" aria-label="Schedule layout"><button type="button" class="btn sm${ui.schedView==='days'?'':' ghost'}" data-act="schedView" data-v="days">Days</button><button type="button" class="btn sm${ui.schedView==='grid'?'':' ghost'}" data-act="schedView" data-v="grid">Grid</button></div>`;
   if(ui.schedView==='days')return head+`<section class="panel"><div class="panel-h"><h3>The week</h3>${viewSw}</div><ul class="sdlist">${dayCards}</ul><div class="panel-b sub">Tap a day to see it in full, add to it or move things. To drag jobs across days, switch to Grid.</div></section>`+dayPanel+addEv+(pend?`<section class="panel"><div class="panel-b">${pill('warn',pend+' holiday request'+(pend>1?'s':'')+' waiting')} ${goBtn('crew','Review in Holidays')}</div></section>`:'');
-  return head+`<section class="panel"><div class="panel-h"><h3>The week</h3>${viewSw}${legend}</div><div class="scroll-x" id="sx-sched"><table class="grid sched gantt"><thead><tr>${th}</tr></thead><tbody>${jobRows}${evRows}${cdRows}${holRows}${dueRow}${visitRow}${notesRow}${addRow}</tbody></table></div><div id="jbin" class="jbin" data-jbin aria-hidden="true"><span class="jbin-ic">🗑</span><span>Drop here to move the job to the Bin</span></div><div class="panel-b sub">Tap any day to see everything on it in full. Swipe to scroll the week. Drag a job bar to move it to another day (on a phone, press and hold it first); drag its right-hand grip to set how many days it runs; drop it on the Bin to remove it; tap a job for a quick preview (open it or move it from there).</div></section>`+dayPanel+addEv+(pend?`<section class="panel"><div class="panel-b">${pill('warn',pend+' holiday request'+(pend>1?'s':'')+' waiting')} ${goBtn('crew','Review in Holidays')}</div></section>`:'');
+  return head+`<section class="panel"><div class="panel-h"><h3>The week</h3>${viewSw}${legend}</div><div class="scroll-x" id="sx-sched"><table class="grid sched gantt"><thead><tr>${th}</tr></thead><tbody>${jobRows}${hireRow}${evRows}${cdRows}${holRows}${dueRow}${visitRow}${notesRow}${addRow}</tbody></table></div><div id="jbin" class="jbin" data-jbin aria-hidden="true"><span class="jbin-ic">🗑</span><span>Drop here to move the job to the Bin</span></div><div class="panel-b sub">Tap any day to see everything on it in full. Swipe to scroll the week. Drag a job bar to move it to another day (on a phone, press and hold it first); drag its right-hand grip to set how many days it runs; drop it on the Bin to remove it; tap a job for a quick preview (open it or move it from there).</div></section>`+dayPanel+addEv+(pend?`<section class="panel"><div class="panel-b">${pill('warn',pend+' holiday request'+(pend>1?'s':'')+' waiting')} ${goBtn('crew','Review in Holidays')}</div></section>`:'');
 };
 
 views.bin=()=>{
@@ -1990,9 +2000,14 @@ const hireHasWk=()=>hireItems().some(i=>num(i.wk)>0);
 function hireDays(from,to){if(!from)return 0;const a=parse(from),b=parse(to||from);const d=Math.round((b-a)/86400000)+1;return d>0?d:1;}
 function hireBandLbl(days){if(days<=1)return '1 day';if(days===2)return '2 days';if(days<=5)return '3–5 days';const w=Math.ceil(days/7);return w+' week'+(w>1?'s':'');}
 function hireBandRate(it,days){it=it||{};if(days<=1)return num(it.d1);if(days===2)return num(it.d2);if(days<=5)return num(it.d35);const wk=num(it.wk);if(wk)return Math.ceil(days/7)*wk;return num(it.d35);}
-// true when two live (not returned) bookings for the same item overlap on the calendar
-function hireClash(b,all){if(b.status==='returned'||!b.item||!b.from)return null;const f=b.from,t=b.to||b.from;
-  return all.find(x=>x.id!==b.id&&x.item===b.item&&x.status!=='returned'&&x.from&&((x.to||x.from)>=f&&x.from<=t))||null;}
+// a booking can carry several machines (lines); keep back-compat with old single-item bookings
+function hireLines(b){if(Array.isArray(b.lines)&&b.lines.length)return b.lines;if(b.item)return [{item:b.item,itemName:b.itemName||''}];return [];}
+function hireLineItems(b){return hireLines(b).map(l=>l.item).filter(Boolean);}
+function hireLineNames(b,items){const src=items||hireItems();return hireLines(b).map(l=>{const it=src.find(x=>x.id===l.item);return (it&&it.name)||l.itemName||'';}).filter(Boolean);}
+function hireQuote(ids,days,cfg,deliver){const base=ids.reduce((s,id)=>{const it=S.hire_items[id];return s+(it?hireBandRate(it,days):0);},0);const dc=deliver?num(cfg.delivery)*2:0;return {base,dc,total:base+dc};}
+// true when two live (not returned) bookings share any machine and overlap on the calendar
+function hireClash(b,all){if(b.status==='returned'||!b.from)return null;const mine=new Set(hireLineItems(b));if(!mine.size)return null;const f=b.from,t=b.to||b.from;
+  return all.find(x=>x.id!==b.id&&x.status!=='returned'&&x.from&&((x.to||x.from)>=f&&x.from<=t)&&hireLineItems(x).some(i=>mine.has(i)))||null;}
 function hireBookState(b){if(b.status==='returned')return 'returned';const td=todayISO();if(b.status==='out')return 'out';if(b.from&&b.from<=td&&(b.to||b.from)>=td)return 'due';if(b.from&&b.from>td)return 'soon';return 'open';}
 views.hire=()=>{
   const tab=ui.hireTab||'bookings';
@@ -2002,10 +2017,13 @@ views.hire=()=>{
   return head+(tab==='rates'?hireRatesTab(items):tab==='schedule'?hireScheduleTab(items):hireBookingsTab(items));
 };
 function hireItemOpts(items,cur){return `<option value="">— pick the kit —</option>`+items.map(it=>`<option value="${esc(it.id)}"${cur===it.id?' selected':''}>${esc(it.name||'(no name)')}</option>`).join('');}
+function hireKitPicker(items,picked,id){const sel=picked||new Set();
+  return items.length?`<div class="f wide"><span>Equipment <span class="sub">tick all that apply</span></span><div class="hire-kit">${items.map(it=>`<label class="hire-kitl"><input type="checkbox" ${id?`data-chg="hireBookKit" data-id="${id}" data-k="${esc(it.id)}"`:`name="item" value="${esc(it.id)}"`}${sel.has(it.id)?' checked':''}> <span>${esc(it.name||'(no name)')}</span></label>`).join('')}</div></div>`
+    :`<p class="note warn">Add your kit on the <b>Rates</b> tab first, then you can book it out.</p>`;}
 function hireBookingsTab(items){
   const all=hireBookings();
   const addForm=`<section class="panel"><div class="panel-h"><h3>New booking</h3></div><form class="panel-b form" data-form="hireBook">
-    <label class="f wide"><span>Equipment</span><select id="hireBook-item" name="item" ${items.length?'':'disabled'}>${hireItemOpts(items,'')}</select></label>
+    ${hireKitPicker(items,null,'')}
     ${fld('hireBook','customer','Customer','',{cls:'wide',attrs:'autocomplete="off"'})}
     ${fld('hireBook','phone','Phone','',{type:'tel'})}
     ${fld('hireBook','from','On-hire date','',{type:'date'})}
@@ -2014,16 +2032,15 @@ function hireBookingsTab(items){
     ${fld('hireBook','deposit','Deposit £','',{attrs:'inputmode="decimal"'})}
     <label class="f wide chk"><input type="checkbox" id="hireBook-deliver" name="deliver" checked> <span>Include delivery &amp; collection (£${num(hireCfg().delivery)*2})</span></label>
     ${fld('hireBook','notes','Notes','',{cls:'wide'})}
-    <div class="go"><button class="btn"${items.length?'':' disabled'}>Add booking</button></div>
-    ${items.length?'':'<p class="note warn" style="margin:8px 0 0">Add your kit on the <b>Rates</b> tab first, then you can book it out.</p>'}</form></section>`;
+    <div class="go"><button class="btn">Add booking</button></div></form></section>`;
   const order={due:0,out:1,soon:2,open:3,returned:4};
   const rows=all.slice().sort((a,b)=>{const sa=order[hireBookState(a)]??3,sb=order[hireBookState(b)]??3;return (sa-sb)||String(a.from||'').localeCompare(String(b.from||''));}).map(b=>hireBookingRow(b,items,all)).join('');
-  const listPanel=`<section class="panel"><div class="panel-h"><h3>Bookings <span class="sub">${all.length}</span></h3></div>${all.length?`<ul class="items">${rows}</ul>`:empty('No bookings yet','Add your first booking above. Pick the kit, the customer and the dates — the price is suggested from your rate schedule.')}</section>`;
+  const listPanel=`<section class="panel"><div class="panel-h"><h3>Bookings <span class="sub">${all.length}</span></h3></div>${all.length?`<ul class="items">${rows}</ul>`:empty('No bookings yet','Add your first booking above. Tick the kit, the customer and the dates — the price is suggested from your rate schedule.')}</section>`;
   return fold('hireNewBook','+ New booking',addForm,!all.length)+listPanel;
 }
 function hireBookingRow(b,items,all){
-  const st=hireBookState(b),it=items.find(x=>x.id===b.item);
-  const nm=(it&&it.name)||b.itemName||'Equipment';
+  const st=hireBookState(b);
+  const nm=hireLineNames(b,items).join(', ')||'Equipment';
   const days=hireDays(b.from,b.to);
   const pills={due:pill('warn','On hire'),out:pill('warn','On hire'),soon:pill('good','Booked'),open:pill('good','Booked'),returned:pill('','Returned')}[st]||'';
   const clash=hireClash(b,all);
@@ -2032,7 +2049,7 @@ function hireBookingRow(b,items,all){
     const inp=(k,lab,extra='',cls='')=>`<label class="f ${cls}"><span>${lab}</span><input value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}" ${extra}></label>`;
     const dinp=(k,lab)=>`<label class="f"><span>${lab}</span><input type="date" value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}"></label>`;
     return `<li class="item"><form class="form" style="width:100%">
-      <label class="f wide"><span>Equipment</span><select data-chg="hireBook" data-id="${b.id}" data-k="item" aria-label="Equipment">${hireItemOpts(items,b.item)}</select></label>
+      ${hireKitPicker(items,new Set(hireLineItems(b)),b.id)}
       ${inp('customer','Customer','autocomplete="off"','wide')}${inp('phone','Phone','type="tel"')}${dinp('from','On-hire')}${dinp('to','Off-hire')}
       ${inp('site','Delivery address','','wide')}
       <label class="f"><span>Agreed price £</span><input value="${esc(nf(b.price))}" data-chg="hireBook" data-id="${b.id}" data-k="price" inputmode="decimal" aria-label="Agreed price"></label>
@@ -2046,21 +2063,29 @@ function hireBookingRow(b,items,all){
     :st==='out'||st==='due'?`<button type="button" class="btn sm" data-act="hireReturn" data-id="${b.id}">Returned</button>`
     :`<button type="button" class="btn sm" data-act="hireOut" data-id="${b.id}">On hire</button>`)
     +`<button type="button" class="btn sm ghost" data-act="hireEdit" data-id="${b.id}">Edit</button>${del('hire_bookings/'+b.id,'Delete')}`;
-  return `<li class="item"><div class="item-main"><strong>${esc(nm)} ${pills}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc((items.find(x=>x.id===clash.item)||{}).name||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}</div><div class="item-act">${acts}</div></li>`;
+  return `<li class="item"><div class="item-main"><strong>${esc(nm)} ${pills}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}</div><div class="item-act">${acts}</div></li>`;
 }
 function hireScheduleTab(items){
   const all=hireBookings();
   if(!all.length)return `<section class="panel">${empty('Nothing booked yet','Bookings show here as a timeline — what\u2019s on hire now, what\u2019s coming up, and anything that clashes.')}</section>`;
   const td=todayISO();
+  // Drop-offs & collections run sheet — what the lads need to move
+  const runRow=(b,kind)=>{const nm=hireLineNames(b,items).join(', ')||'Equipment';const when=kind==='drop'?b.from:(b.to||b.from);
+    const dayLbl=when?(when===td?'Today':when<td?'Overdue · '+fmtD(when,true):fmtD(when,true)):'—';const late=when&&when<td;
+    const act=kind==='drop'?`<button type="button" class="btn sm" data-act="hireOut" data-id="${b.id}">Delivered</button>`:`<button type="button" class="btn sm" data-act="hireReturn" data-id="${b.id}">Collected</button>`;
+    return `<li class="item"><div class="item-main"><strong>${esc(nm)} <span class="pill ${late?'bad':'warn'}">${esc(dayLbl)}</span></strong><div class="sub">${[b.customer,b.site].filter(Boolean).map(esc).join(' · ')||'—'}</div>${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}</div><div class="item-act">${act}</div></li>`;};
+  const drops=all.filter(b=>{const s=hireBookState(b);return s==='soon'||s==='open';}).sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));
+  const colls=all.filter(b=>{const s=hireBookState(b);return s==='out'||s==='due';}).sort((a,b)=>String(a.to||a.from||'').localeCompare(String(b.to||b.from||'')));
+  const runs=(drops.length||colls.length)?`<section class="panel"><div class="panel-h"><h3>Drop-offs &amp; collections</h3><span class="sub">what to move</span></div>${drops.length?`<div class="panel-b"><div class="sub" style="font-weight:700;margin-bottom:6px">Drop off</div><ul class="items">${drops.map(b=>runRow(b,'drop')).join('')}</ul></div>`:''}${colls.length?`<div class="panel-b"><div class="sub" style="font-weight:700;margin:4px 0 6px">Collect</div><ul class="items">${colls.map(b=>runRow(b,'collect')).join('')}</ul></div>`:''}</section>`:'';
   const groups=[['On hire now',b=>hireBookState(b)==='out'||hireBookState(b)==='due'],['Coming up',b=>hireBookState(b)==='soon'||hireBookState(b)==='open'],['Returned',b=>b.status==='returned']];
-  const line=b=>{const it=items.find(x=>x.id===b.item),nm=(it&&it.name)||b.itemName||'Equipment';const days=hireDays(b.from,b.to);
+  const line=b=>{const nm=hireLineNames(b,items).join(', ')||'Equipment';const days=hireDays(b.from,b.to);
     const back=b.to&&b.status!=='returned'?(b.to<td?'overdue':b.to===td?'back today':'back '+fmtD(b.to,true)):'';
     const clash=hireClash(b,all);
     return `<li class="item"><div class="item-main"><strong>${esc(nm)}${back?` <span class="pill ${back==='overdue'?'bad':'warn'}">${back}</span>`:''}</strong><div class="sub">${[b.customer,b.from?fmtD(b.from,true)+(b.to&&b.to!==b.from?' → '+fmtD(b.to,true):''):'',days?days+' day'+(days>1?'s':''):''].filter(Boolean).map(esc).join(' · ')}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Double-booked with ${esc(clash.customer||'another booking')}</div>`:''}</div></li>`;};
   const secs=groups.map(([lab,fn])=>{const g=all.filter(fn).sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));return g.length?`<section class="panel"><div class="panel-h"><h3>${lab} <span class="sub">${g.length}</span></h3></div><ul class="items">${g.map(line).join('')}</ul></section>`:'';}).join('');
   // per-item availability snapshot
-  const avail=items.length?`<section class="panel"><div class="panel-h"><h3>Kit status</h3></div><ul class="items">${items.map(it=>{const outNow=all.some(b=>b.item===it.id&&(hireBookState(b)==='out'||hireBookState(b)==='due'));const next=all.filter(b=>b.item===it.id&&b.status!=='returned'&&b.from>td).sort((a,b)=>String(a.from).localeCompare(String(b.from)))[0];return `<li class="item"><div class="item-main"><strong>${esc(it.name||'(no name)')} ${outNow?pill('warn','Out'):pill('good','Available')}</strong>${next?`<div class="sub">Next out ${fmtD(next.from,true)} · ${esc(next.customer||'')}</div>`:''}</div></li>`;}).join('')}</ul></section>`:'';
-  return secs+avail;
+  const avail=items.length?`<section class="panel"><div class="panel-h"><h3>Kit status</h3></div><ul class="items">${items.map(it=>{const outNow=all.some(b=>hireLineItems(b).includes(it.id)&&(hireBookState(b)==='out'||hireBookState(b)==='due'));const next=all.filter(b=>hireLineItems(b).includes(it.id)&&b.status!=='returned'&&b.from>td).sort((a,b)=>String(a.from).localeCompare(String(b.from)))[0];return `<li class="item"><div class="item-main"><strong>${esc(it.name||'(no name)')} ${outNow?pill('warn','Out'):pill('good','Available')}</strong>${next?`<div class="sub">Next out ${fmtD(next.from,true)} · ${esc(next.customer||'')}</div>`:''}</div></li>`;}).join('')}</ul></section>`:'';
+  return runs+secs+avail;
 }
 function hireRatesTab(items){
   const cfg=hireCfg(),hasWk=hireHasWk();
@@ -2114,6 +2139,7 @@ function hirePrint(){
       </table>
     </div>
     ${delText?`<div style="margin:16px 24px 0;background:${band};border-radius:8px;padding:12px 14px"><span style="color:${navy};font-weight:700">Delivery &amp; collection</span><br>${delText}</div>`:''}
+    <div style="margin:16px 24px 0;background:${band};border-radius:8px;padding:12px 14px;font-weight:700;color:${navy}">The hirer is liable for any severe damage or marks made to the machine.<br>Fuel surcharge of £3.50 per litre applies to any machine returned without a full tank.</div>
     <div style="margin:16px 24px 0;color:${muted};font-size:11.5px;border-top:1px solid ${line};padding-top:12px">${notes}</div>
     <div style="margin:18px 24px 0;color:${muted};font-size:12px">To book or enquire — office@dandcgroundworks.co.uk &nbsp;·&nbsp; dandcgroundworks.com</div>
   </div>`;
@@ -2461,7 +2487,8 @@ const changes={
   emp(d,v){write('employees',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
   empActive(d,v,el){write('employees',d.id,'update',{active:el.checked});},
   hireItem(d,v){const num_k=['d1','d2','d35','wk'];write('hire_items',d.id,'update',{[d.k]:num_k.includes(d.k)?nf(v):v});},
-  hireBook(d,v){const b=S.hire_bookings[d.id];if(!b)return;let patch={[d.k]:v};if(d.k==='item'){const it=S.hire_items[v];patch.itemName=(it&&it.name)||'';}if(d.k==='price'||d.k==='deposit')patch[d.k]=nf(v);write('hire_bookings',d.id,'update',patch);},
+  hireBook(d,v){const b=S.hire_bookings[d.id];if(!b)return;let patch={[d.k]:v};if(d.k==='price'||d.k==='deposit')patch[d.k]=nf(v);write('hire_bookings',d.id,'update',patch);},
+  hireBookKit(d,v,el){const b=S.hire_bookings[d.id];if(!b)return;let lines=hireLines(b).slice();const id=d.k;if(el.checked){if(!lines.some(l=>l.item===id)){const it=S.hire_items[id];lines.push({item:id,itemName:(it&&it.name)||''});}}else{lines=lines.filter(l=>l.item!==id);}write('hire_bookings',d.id,'update',{lines,item:'',itemName:''});},
   hireSet(d,v){hireSave({[d.k]:v});},
   sitePhotos(d,v,el){const files=[...(el.files||[])];el.value='';if(files.length)addSitePhotos(d.id,files);},
   siteNotes(d,v){const q=S.quotes[d.id];if(!q)return;const t=String(v||'');if(t!==(q.meetNotes||''))write('quotes',d.id,'update',{meetNotes:t});},
@@ -2617,7 +2644,7 @@ const forms={
   job(f){const title=(f.title||'').trim();if(!title)return false;SB.from('jobs').insert({title,client:canonClient(f.client),location:(f.location||'').trim(),created_by:DWME.id,creator_name:DWME.name}).then(r=>{if(r.error){toast('Could not add job: '+(r.error.message||''));return;}toast('Job added');if(dwLoad)dwLoad();});ui.focusNext='job-title';return true;},
   employee(f){write('employees',uid(),'set',{name:f.name.trim(),role:f.role.trim(),rate:num(f.rate),active:true});ui.focusNext='employee-name';return true;},
   hireItem(f){const name=(f.name||'').trim();if(!name){toast('Give the kit a name');return false;}const order=hireItems().reduce((m,i)=>Math.max(m,num(i.order)),0)+1;write('hire_items',uid(),'set',{name,d1:nf(f.d1),d2:nf(f.d2),d35:nf(f.d35),wk:nf(f.wk),order,created:todayISO()});ui.focusNext='hireItem-name';return true;},
-  hireBook(f){const it=S.hire_items[f.item];if(!f.item||!it){toast('Pick the kit');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',dc=deliver?num(cfg.delivery)*2:0,base=hireBandRate(it,days),price=base+dc;write('hire_bookings',uid(),'set',{item:f.item,itemName:it.name||'',customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,to,site:(f.site||'').trim(),price:price?String(price):'',deposit:nf(f.deposit),delivery:dc,notes:(f.notes||'').trim(),status:'booked',created:todayISO()});toast('Booking added'+(price?' · suggested '+money(price):''));return true;},
+  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,to,site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),status:'booked',created:todayISO()});toast('Booking added'+(q.total?' · suggested '+money(q.total):''));return true;},
   rate(f){write('rates',uid(),'set',{cat:f.cat.trim()||'Other',code:f.code.trim(),desc:f.desc.trim(),unit:f.unit.trim()||'item',rate:num(f.rate)});ui.drafts.rate={cat:f.cat,unit:f.unit};ui.focusNext='rate-code';return false;},
   project(f){const name=(f.name||'').trim();if(!name){toast('Give the job a name');return false;}const id=uid();write('projects',id,'set',{name,client:f.client.trim(),site:f.site.trim(),po:(f.po||'').trim(),status:f.status,lines:[],markup:0,docs:[],notes:'',created:todayISO()});ui.project=id;window.scrollTo(0,0);return true;},
   addline(f){
@@ -5083,13 +5110,15 @@ function render(){
   // Phone + narrow laptop: five sections, the rest under "More". Wide monitor (CSS ≥1080px):
   // every section is a real tab (.tab-extra shown, .tab-more hidden) — all media-query driven,
   // so the phone's bottom bar is untouched.
-  {const inMore=!BNAV.some(b=>b[0]===ui.tab);const curL=(TABS.find(t=>t[0]===ui.tab)||[])[1]||'';
+  {const OVF=['rates','team','crew','bin'];const curL=(TABS.find(t=>t[0]===ui.tab)||[])[1]||'';
    const extra=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0]));
-   const moreN=extra.reduce((n,t)=>n+(+badge[t[0]]||0),0);
+   const prim=extra.filter(([k])=>!OVF.includes(k));const ovf=extra.filter(([k])=>OVF.includes(k));
+   const inOvf=OVF.includes(ui.tab);const moreN=ovf.reduce((n,t)=>n+(+badge[t[0]]||0),0);
    const tabBtn=(k,l,cls)=>`<button type="button" id="tab-${k}" class="tab${cls?' '+cls:''}" data-act="tab" data-tab="${k}" aria-current="${ui.tab===k?'page':'false'}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`;
    tabsEl.innerHTML=BNAV.map(([k,l])=>tabBtn(k,l)).join('')
-     +`<button type="button" id="tab-more" class="tab tab-more" data-act="sheet" data-v="more" aria-current="${inMore?'page':'false'}">${inMore?'More · '+esc(curL):'More'} ▾${moreN?`<span class="count">${moreN}</span>`:''}</button>`
-     +extra.map(([k,l])=>tabBtn(k,l,'tab-extra')).join('')
+     +prim.map(([k,l])=>tabBtn(k,l,'tab-extra')).join('')
+     +`<button type="button" id="tab-more" class="tab tab-more" data-act="sheet" data-v="more" aria-current="${inOvf?'page':'false'}">${inOvf?'More · '+esc(curL):'More'} ▾${moreN?`<span class="count">${moreN}</span>`:''}</button>`
+     +ovf.map(([k,l])=>tabBtn(k,l,'tab-ovf')).join('')
      +`<button type="button" class="tab tab-add" data-act="sheet" data-v="plus">+ Add</button>`;}
   $('sync').textContent=mode==='live'?'Shared · saves automatically':mode==='local'?'Not saving in this view':'Connecting…';
   const banner=mode==='local'?`<div class="note bad"><strong>Not connected.</strong> This page can't reach the shared data right now. Check your connection and reload.</div>`:'';
