@@ -153,6 +153,8 @@ tr.inactive td{opacity:.55}
 .hs-clear{position:absolute;top:6px;right:6px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:.8rem;cursor:pointer}
 .hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hj-time{font-weight:700}
+.card-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.card-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}.card-chip .btn{padding:2px 8px;min-height:0}
+.jp-bar{position:relative;height:12px;border-radius:6px;background:var(--line);margin-top:10px;overflow:visible}.jp-fill{display:block;height:100%;border-radius:6px;background:#2e9e5b}.jp-fill.warn{background:#c9892b}.jp-fill.bad{background:#c0392b}.jp-mark{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:2px}.jp-line{margin-top:2px}
 @media (min-width:760px){.hb{max-width:640px}.hb-x input:first-child{max-width:360px}.hr-wrap{max-width:680px}.hp-grid{grid-template-columns:repeat(4,1fr)!important}}
 .hb{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-head .btn{margin-left:auto}
 .hb-b{margin-top:8px}.hb-fuel{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-fuel input{width:80px}.hb-x{display:flex;gap:6px;margin:0 0 6px}.hb-x input:first-child{flex:1;min-width:0}.hb-x input:nth-child(2){width:80px}
@@ -796,6 +798,50 @@ function bizCostsPanel(all){
   <div class="lab-top" style="margin-top:12px"><div><span class="sub">Overhead per man / day</span><b>${money(R.ohDay)}</b><span class="sub">${money(R.ohHr)} an hour</span></div><div><span class="sub">Plant per man / day</span><b>${money(R.plantDay)}</b><span class="sub">only on jobs using it</span></div><div><span class="sub">Spread over</span><b>${R.crew} × ${hrs(R.days)}</b><span class="sub">men × days a month</span></div></div>
   ${perLad}</div></section>`;
 }
+/* ===== live job profit: price vs what it's cost so far, and where it's heading =====
+   price   = tender (or priced lines) + variations claimed
+   spent   = labour at true cost (wages + overheads + plant, no mark-up) + other costs logged on the job
+   through = how far along: invoiced / price, else time between start and end dates */
+const JOB_COST_KINDS=['Materials','Subcontractor','Plant hire','Muck away / tipping','Skips','Other'];
+function jobProfit(p,hEntry){
+  const R=bizRates();const h=hEntry||hoursByProject()[p.id]||{h:0,cost:0,full:0};
+  const A=appCalc(p);const price=(num(p.tender)||projTotals(p).total)+(num(A.varsToDate)||0);
+  const labour=R.set?(h.full||0):(h.cost||0);const other=(p.costs||[]).reduce((t,c)=>t+num(c.amt),0);const spent=labour+other;
+  let inv=A.invoicedToDate||0;if(!inv)inv=xeroInvoicedFor(p.id)||0;if(!inv)inv=list('invoices').filter(i=>invHas(i,p.id)).reduce((t,i)=>t+num(i.net)*invShare(i,p.id),0);
+  let through=null,how='';
+  if(price>0&&inv>0){through=Math.min(1,inv/price);how='invoiced';}
+  else if(p.startDate&&p.endDate&&p.endDate>p.startDate){const t=todayISO();const tot=dayDiff(p.endDate,p.startDate),gone=dayDiff(t,p.startDate);if(gone>0){through=Math.max(0,Math.min(1,gone/tot));how='days';}}
+  if(p.status==='Complete'){through=1;how='done';}
+  const fcCost=through&&through>=0.1?spent/through:null;
+  const fcMargin=price>0&&fcCost!=null?(price-fcCost)/price:null;
+  const level=price<=0||!spent?'':spent>price||(fcMargin!=null&&fcMargin<0.05)?'bad':(fcMargin!=null&&fcMargin<0.12)?'warn':'good';
+  return {price,labour,other,spent,inv,through,how,fcCost,fcMargin,level,labourTrue:R.set};
+}
+const pctTxt=x=>Math.round(x*100)+'%';
+function jobProfitLine(p,hEntry){if(p.basis==='dayworks')return '';const J=jobProfit(p,hEntry);if(!J.price||!J.spent)return '';
+  const msg=J.fcMargin!=null?(J.level==='bad'?(J.spent>J.price?'over budget':'heading for '+pctTxt(J.fcMargin)+' margin'):'on track for '+pctTxt(J.fcMargin)+' margin'):'';
+  return `<div class="sub jp-line">${money0(J.spent)} spent of ${money0(J.price)}${J.through!=null?' · '+pctTxt(J.through)+' through':''}${msg?' · '+pill(J.level,msg):''}</div>`;}
+function jobProfitBox(p){
+  if(p.basis==='dayworks')return '';
+  const J=jobProfit(p);const costs=(p.costs||[]).slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  const bar=J.price?Math.min(100,Math.round(J.spent/J.price*100)):0;
+  const thr=J.through!=null?Math.round(J.through*100):null;
+  const verdict=!J.price?'Put the tender price in to track profit.':J.fcMargin==null?'Not far enough in to forecast yet — invoice an application or set start/end dates.':J.level==='bad'?(J.spent>J.price?'⚠ Costs are already over the price.':'⚠ On this pace the job finishes at '+pctTxt(J.fcMargin)+' margin ('+money0(J.price-J.fcCost)+').'):`On this pace: <b>${pctTxt(J.fcMargin)} margin</b> · about ${money0(J.price-J.fcCost)} profit`;
+  const row=c=>`<li class="item"><div class="item-main"><strong>${esc(c.desc||c.kind||'Cost')}</strong><div class="sub">${[c.kind,c.date?fmtD(c.date,true):''].filter(Boolean).map(esc).join(' · ')}</div></div><div class="item-amt"><span class="amt">${money(num(c.amt))}</span></div><div class="item-act">${del('jobcost/'+p.id+'/'+c.id,'Remove')}</div></li>`;
+  return `<section class="panel jp"><div class="panel-h"><h3>Job profit</h3><span class="sub">price vs cost so far — no mark-up on labour</span></div><div class="panel-b">
+    <div class="lab-top"><div><span class="sub">Price${num(appCalc(p).varsToDate)?' inc variations':''}</span><b>${money0(J.price)}</b></div><div><span class="sub">Spent so far</span><b>${money0(J.spent)}</b><span class="sub">labour ${money0(J.labour)}${J.labourTrue?'':' (wages only)'} · other ${money0(J.other)}</span></div><div><span class="sub">How far through</span><b>${thr!=null?thr+'%':'—'}</b><span class="sub">${J.how==='invoiced'?'by what’s invoiced':J.how==='days'?'by start/end dates':J.how==='done'?'complete':''}</span></div></div>
+    <div class="jp-bar" title="Spent as a share of the price"><span class="jp-fill ${J.level}" style="width:${bar}%"></span>${thr!=null?`<span class="jp-mark" style="left:${thr}%" title="How far through"></span>`:''}</div>
+    <p class="sub" style="margin:6px 0 0">${bar}% of the price spent${thr!=null?' · '+thr+'% of the way through':''}. ${verdict}</p>
+    <div class="sub" style="margin:12px 0 4px;font-weight:700">Other costs on this job</div>
+    ${costs.length?`<ul class="items">${costs.map(row).join('')}</ul>`:'<p class="sub">Nothing logged yet — add materials, subbies, plant hire, muck away and skips as the bills come in.</p>'}
+    <form class="form" data-form="jobCost" style="margin-top:8px"><input type="hidden" name="pid" value="${p.id}">
+      <label class="f"><span>What</span><select name="kind">${JOB_COST_KINDS.map(k=>`<option>${k}</option>`).join('')}</select></label>
+      <label class="f"><span>£ (ex VAT)</span><input name="amt" inputmode="decimal" required></label>
+      <label class="f wide"><span>Details</span><input name="desc" placeholder="e.g. Type 1 — 40t from Hanson" autocomplete="off"></label>
+      <label class="f"><span>Date</span><input name="date" type="date" value="${todayISO()}"></label>
+      <div class="go"><button class="btn sm">Add cost</button></div></form>
+  </div></section>`;
+}
 function labourBox(p){
   const L=jobLabour(p.id),R=bizRates(),wks=Object.keys(L.weeks).sort();
   const cur=mondayOf(todayISO());
@@ -1076,6 +1122,20 @@ views.overview=()=>{
   // Crew holiday requests waiting on a decision — pinned to the top so they're seen first,
   // with Approve / Decline right here (no need to go to the Holidays tab).
   list('holidays').filter(h=>h.status==='pending').sort((a,b)=>num(a.created)-num(b.created)).forEach(h=>{att.push([-1e6+num(h.created)/1e12,'warn','Holiday request',`${h.name||'Crew'} · ${holSpan(h)} (${holDur(h)})${h.note?' · '+h.note:''}`,'crew',null,null,null,h.id]);});
+  // Sent quotes with no answer after a week — chase them.
+  sentQ.filter(q=>chaseDue(q,today)).forEach(q=>att.push([-chaseAge(q,today)+7,'warn','Chase quote',`${q.client||'—'} · ${q.job||''}${quoteValue(q)?' · '+money0(quoteValue(q)):''} · ${q.chasedAt?'last chased '+fmtD(q.chasedAt):'sent '+fmtD(quotedOn(q))}`,'quotes']));
+  // Hire: machines back but not billed, and machines still out past their collection day.
+  hireBookings().filter(b=>b.status==='returned'&&b.bill!=='invoiced'&&b.bill!=='paid').forEach(b=>{const d=b.to?dayDiff(b.to,today):0;att.push([d,d<-7?'bad':'warn','Hire to invoice',`${b.customer||b.name||'Hire'} · ${hireRef(b)} · ${money0(hireBill(b).total)} inc VAT`,'hire']);});
+  hireBookings().filter(b=>b.status==='out'&&!b.rolling).forEach(b=>{const due=b.collectDate||b.to;if(!due||due>=today)return;const d=dayDiff(due,today);att.push([d,'bad','Hire not collected',`${b.customer||b.name||'Hire'} · ${hireRef(b)} · was due back ${fmtD(due)}`,'hire']);});
+  // Friday to Monday: lads who haven't put their hours in for the week.
+  {const dow=parse(today).getUTCDay();if(dow===5||dow===6||dow===0||dow===1){const tw=dow===1?addDays(wk,-7):wk;
+    const got=new Set(Object.values(S.crew_hours||{}).filter(x=>x&&x.week===tw&&(x.submittedAt||(x.entries||[]).length)).map(x=>x.uid).filter(Boolean));
+    const miss=PEOPLE.filter(p=>p.role!=='director'&&!got.has(p.id)).map(p=>p.full_name||'').filter(Boolean).sort();
+    if(miss.length)att.push([-2,'warn','Hours missing',`w/c ${fmtD(tw)} · ${miss.join(', ')}`,'timesheets']);}}
+  // Tickets and cards running out in the next 30 days (or already out).
+  cardAlerts(today).forEach(c=>att.push([c.d,c.d<0?'bad':'warn',c.d<0?'Card expired':'Card expiring',`${c.name} · ${c.type}${c.no?' '+c.no:''} · ${c.d<0?'expired '+fmtD(c.exp):'runs out '+fmtD(c.exp)+' ('+c.d+'d)'}`,'team']));
+  // Live jobs heading over price or into thin margin.
+  {const hb=hoursByProject();list('projects').filter(p=>p.status==='Live'&&p.basis!=='dayworks').forEach(p=>{const j=jobProfit(p,hb[p.id]);if(j.level==='bad'&&j.price)att.push([-1,'bad','Job over budget',`${p.name} · spent ${money0(j.spent)} of ${money0(j.price)}${j.fcMargin!=null?' · heading for '+pctTxt(j.fcMargin)+' margin':''}`,'projects']);});}
   att.sort((a,b)=>a[0]-b[0]);
   const attention=dropSec('attention','Needs attention',att.length?att.length+' to sort':'All clear',att.length?`<ul class="items">${att.map(a=>`<li class="item"><div>${pill(a[1],a[2])}</div><div class="item-main">${esc(a[3])}</div><div class="item-act">${a[8]?`<button type="button" class="btn sm" data-act="holSet" data-id="${esc(a[8])}" data-v="approved">Approve</button><button type="button" class="btn sm ghost" data-act="holSet" data-id="${esc(a[8])}" data-v="declined">Decline</button>`:''}${a[5]?`<button type="button" class="btn sm" data-act="visitDone" data-id="${a[5]}" data-vkind="${a[6]||'q'}">Meeting done</button>`:''}${a[7]?`<button type="button" class="btn sm" data-act="findInvoice" data-q="${esc(a[7])}">Find invoice</button>`:''}<button type="button" class="btn sm ghost" data-act="tab" data-tab="${a[4]}">Open</button></div></li>`).join('')}</ul>`:empty('Nothing pressing','Holiday requests, new enquiries, quote deadlines within a week, finished jobs to invoice, unsent invoices and late payments show here.'));
   const upcoming=visits.filter(q=>q.visitDate>=today);
@@ -1483,6 +1543,12 @@ const quoteFields=(f,q)=>fld(f,'client','Caller / client',q.client,{attrs:'requi
 const visitPill=(q,today)=>!q.visitDate?'':pill(q.visitDone?'neutral':q.visitDate<today?'bad':q.visitDate===today?'warn':'good',(q.visitDone?'Visited '+fmtD(q.visitDate):'Site visit '+dayLabel(q.visitDate,today)+(q.visitTime?' '+q.visitTime:''))+(q.visitBy?' · '+q.visitBy:''));
 /* The full 'New enquiry' form (email paste, all fields, optional site visit) — lives on Overview. */
 const enqAddPanel=today=>`<section class="panel" data-dropenqnew><div class="panel-h"><h3>New enquiry</h3><button type="button" class="btn sm ghost" data-act="ovEnq">Close</button></div><details class="panel-b" style="padding-bottom:6px"><summary style="cursor:pointer;list-style:revert;font-weight:600">Came in by email? Paste it here</summary><p class="dw-xhint" style="margin:8px 0 6px">Open it, select all and copy (on a Mac &#8984;A then &#8984;C), paste it in the box below and tap <strong>Fill from email</strong> &mdash; it reads the client, their email, what they need and any tender date into the form for you to check.</p><textarea id="enq-paste" rows="4" placeholder="Paste the email here&hellip;" style="width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #cdd5de;border-radius:8px;resize:vertical"></textarea><div class="go" style="margin-top:6px"><button type="button" class="btn sm" data-act="pasteEnq">Fill from email</button><details style="margin-left:auto"><summary class="dw-xhint" style="cursor:pointer;list-style:revert">Have the email as a file?</summary><p class="dw-xhint" style="margin:6px 0 0">In Mail you can drag the message onto your desktop (on a phone: Share &rarr; Save to Files) to make a <strong>.eml</strong> file, then drop it on this panel or use the button &mdash; it fills the enquiry in and keeps the email attached. <label class="btn sm ghost filebtn" title="Create an enquiry from an email file">Add from a .eml file<input type="file" accept=".eml,message/rfc822" data-chg="emlNew" hidden></label></p></details></div></details><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="f full qe-visit"><span class="qe-vh">Site visit — book it now if you've agreed one <span class="sub">(optional)</span></span></div>${fld('quote','visitDate','Visit date','',{type:'date'})}${fld('quote','visitTime','Time','',{type:'time'})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
+/* ---- Quote follow-ups: a sent quote is due a chase 7 days after it went out (or after the
+   last chase). quotedAt is stamped when it's marked sent; older ones fall back to due/received. ---- */
+const quotedOn=q=>q.quotedAt||q.due||q.received||'';
+const chaseAge=(q,today)=>{const f=q.chasedAt||quotedOn(q);return f?dayDiff(today,f):0;};
+const chaseDue=(q,today)=>q.status==='Quoted'&&!!quotedOn(q)&&chaseAge(q,today)>=7;
+const chaseMsg=q=>`Hi${q.client?' '+String(q.client).split(/\s+/)[0]:''}, just following up on the quote we sent for ${q.job||'the work'}${q.site?' at '+q.site:''}${quoteValue(q)?' ('+money(quoteValue(q))+')':''}. Happy to answer any questions or come back out to site. Thanks, Dan — D&C Groundworks`;
 views.quotes=()=>{
   const today=todayISO();
   const all=list('quotes');
@@ -1493,7 +1559,11 @@ views.quotes=()=>{
   const won=all.filter(q=>q.status==='Won'), decided=won.length+all.filter(q=>q.status==='Lost').length;
   const open=all.filter(isOpenQ), quoted=all.filter(q=>q.status==='Quoted'), visits=all.filter(visitDue);
   const onTender=open.reduce((s,q)=>s+quoteValue(q),0);
-  const stats=`<div class="stats"><div class="stat"><span class="k">To price</span><span class="v">${all.filter(needsPrice).length}</span><span class="sub">${all.filter(q=>q.status==='New').length} new, not yet actioned</span></div><div class="stat"><span class="k">Site visits booked</span><span class="v">${visits.length}</span><span class="sub">${visits.length?'Next '+dayLabel(visits.map(q=>q.visitDate).sort()[0],today):'None in the diary'}</span></div><div class="stat"><span class="k">Quoted, awaiting answer</span><span class="v">${money0(quoted.reduce((t,q)=>t+quoteValue(q),0))}</span><span class="sub">${quoted.length} out with clients</span></div><div class="stat"><span class="k">Won</span><span class="v">${won.length}</span><span class="sub">${decided?Math.round(won.length/decided*100)+'% of '+decided+' decided':'No decisions yet'}</span></div></div>`;
+  const chaseN=quoted.filter(q=>chaseDue(q,today)).length;
+  const d90=addDays(today,-90), decAt=q=>q.decidedAt||q.received||'';
+  const dec90=all.filter(q=>(q.status==='Won'||q.status==='Lost')&&decAt(q)>=d90), won90=dec90.filter(q=>q.status==='Won');
+  const qMonth=all.filter(q=>q.quotedAt&&q.quotedAt.slice(0,7)===today.slice(0,7));
+  const stats=`<div class="stats"><div class="stat"><span class="k">To price</span><span class="v">${all.filter(needsPrice).length}</span><span class="sub">${all.filter(q=>q.status==='New').length} new, not yet actioned</span></div><div class="stat"><span class="k">Site visits booked</span><span class="v">${visits.length}</span><span class="sub">${visits.length?'Next '+dayLabel(visits.map(q=>q.visitDate).sort()[0],today):'None in the diary'}</span></div><div class="stat"><span class="k">Quoted, awaiting answer</span><span class="v">${money0(quoted.reduce((t,q)=>t+quoteValue(q),0))}</span><span class="sub">${quoted.length} out with clients</span></div><div class="stat"><span class="k">Chase due</span><span class="v">${chaseN}</span><span class="sub">${chaseN?'Sent 7+ days, no answer':'All quotes followed up'}</span></div><div class="stat"><span class="k">Win rate (90 days)</span><span class="v">${dec90.length?Math.round(won90.length/dec90.length*100)+'%':'—'}</span><span class="sub">${dec90.length?won90.length+' won of '+dec90.length+' decided'+(won90.length?' · avg '+money0(won90.reduce((t,q)=>t+quoteValue(q),0)/won90.length):''):'No decisions yet'}</span></div><div class="stat"><span class="k">Quoted this month</span><span class="v">${money0(qMonth.reduce((t,q)=>t+quoteValue(q),0))}</span><span class="sub">${qMonth.length} quote${qMonth.length===1?'':'s'} sent in ${new Date(today+'T12:00').toLocaleDateString('en-GB',{month:'long'})}</span></div></div>`;
   const add='';
   const staff=['Dan'].concat(list('employees').filter(e=>e.active!==false).map(e=>e.name)).filter((x,i,a)=>x&&a.indexOf(x)===i);
   const row=q=>{
@@ -1542,7 +1612,15 @@ views.quotes=()=>{
     else if(stage===1){nextT=`Site visit <b>${esc(vWhen)}</b>${q.visitNotes?' — '+esc(q.visitNotes):''}`;nextB=siteOpen?`${B('finishVisit','Finish visit')}${B('siteOpen','Close',{ghost:1})}`:`${B('siteOpen','Start site visit')}<button type="button" class="btn ghost" data-act="edit" data-key="${vkey}">Change date</button>`;}
     else if(stage===2){nextT=(vDone?'Visited'+(q.visitDate?' '+fmtD(q.visitDate):'')+'. ':'')+'Price it up — the photos and notes go with it.';nextB=`${B('priceQuote',linked?'Open pricing':'Price it')}${xqBtn}`;}
     else if(stage===3){nextT=`Priced at <b>${money(v)}</b>. Send it, then mark it sent.`;nextB=`${B('qSent','Mark quote sent')}${B('priceQuote','Open pricing',{ghost:1})}${B('emailQuote','Email me',{ghost:1})}`;}
-    else if(stage===4){nextT=v?`Quote sent — <b>${money(v)}</b>. Waiting to hear back.`:'Quote sent. Waiting to hear back.';nextB=`${B('qWon','Won')}${B('qLost','Lost',{ghost:1})}${B('priceQuote','Open pricing',{ghost:1})}`;}
+    else if(stage===4){
+      const qo=quotedOn(q), qd=qo?dayDiff(today,qo):null, cd=chaseDue(q,today);
+      const sentTxt=qo?(q.quotedAt?'Sent '+(qd===0?'today':qd===1?'yesterday':qd+' days ago'):'Sent around '+fmtD(qo)):'Quote sent';
+      const chTxt=q.chasedAt?` · chased ${q.chaseCount>1?q.chaseCount+'× (last '+fmtD(q.chasedAt)+')':fmtD(q.chasedAt)}`:'';
+      nextT=`${sentTxt}${v?' — <b>'+money(v)+'</b>':''}${chTxt}. ${cd?pill('warn','Chase due'):'Waiting to hear back.'}`;
+      const msg=encodeURIComponent(chaseMsg(q));
+      const chaseLinks=(q.phone?`<a class="btn${cd?'':' ghost'}" href="sms:${esc(String(q.phone).replace(/[^\d+]/g,''))}?&body=${msg}">Text a chase</a>`:'')+(q.email?`<a class="btn ghost" href="mailto:${esc(q.email)}?subject=${encodeURIComponent('Your quote — '+(q.job||'D&C Groundworks'))}&body=${msg}">Email a chase</a>`:'');
+      nextB=`${B('qWon','Won')}${B('qLost','Lost',{ghost:1})}${chaseLinks}${B('qChased',q.chasedAt?'Chased again':'Mark chased',{ghost:1})}${B('priceQuote','Open pricing',{ghost:1})}`;
+    }
     else if(stage===5){nextT='Won — it’s a job now.';nextB=B('priceQuote','Open the job');}
     else {nextT='Lost.';nextB='';}
     const hasSite=ph.length||String(q.meetNotes||'').trim();
@@ -1683,7 +1761,7 @@ views.projects=()=>{
     const moneyPill=hasInvoice?(owed>0.5?pill('warn','Awaiting '+money0(owed)):pill('info','Paid')):'';
     const jStep=q.status==='Complete'?((!hasInvoice||owed>0.5)?3:4):(q.interim||(q.status==='Live'&&hasInvoice))?3:q.status==='Live'?2:q.status==='Ready to start'?1:0;
     const jSteps=stepBarHTML(['Priced','Booked','On site','Billed','Paid'],jStep,q.status==='Complete'&&hasInvoice&&owed<=0.5);
-    return `<li class="item"><div class="item-main"><button type="button" class="link" id="po-${q.id}" data-act="openProject" data-id="${q.id}">${esc(q.name)}</button><div class="sub">${[q.client,q.site,q.po?'PO '+q.po:''].filter(Boolean).map(esc).join(' · ')}${mapLink(q.site)}</div>${jSteps}</div><div>${pill(projPill(q.status),q.status||'Pricing')}${isDW?' '+pill('info','Cost-plus'):''}${moneyPill?' '+moneyPill:''}${q.status==='Ready to start'?`<div class="startrow"><button type="button" data-act="setStartAsk" data-id="${q.id}" style="background:none;border:0;padding:0;cursor:pointer;font:inherit">${q.startDate?pill('good','Starts '+fmtD(q.startDate)):pill('warn','Set start date')}</button></div>`:''}</div><div class="item-amt">${amtMain}</div><div class="item-amt">${amtRight}</div>${acts?`<div class="item-act">${acts}</div>`:''}</li>`;};
+    return `<li class="item"><div class="item-main"><button type="button" class="link" id="po-${q.id}" data-act="openProject" data-id="${q.id}">${esc(q.name)}</button>${sec!=='done'&&q.status==='Live'?jobProfitLine(q,hb[q.id]):''}<div class="sub">${[q.client,q.site,q.po?'PO '+q.po:''].filter(Boolean).map(esc).join(' · ')}${mapLink(q.site)}</div>${jSteps}</div><div>${pill(projPill(q.status),q.status||'Pricing')}${isDW?' '+pill('info','Cost-plus'):''}${moneyPill?' '+moneyPill:''}${q.status==='Ready to start'?`<div class="startrow"><button type="button" data-act="setStartAsk" data-id="${q.id}" style="background:none;border:0;padding:0;cursor:pointer;font:inherit">${q.startDate?pill('good','Starts '+fmtD(q.startDate)):pill('warn','Set start date')}</button></div>`:''}</div><div class="item-amt">${amtMain}</div><div class="item-amt">${amtRight}</div>${acts?`<div class="item-act">${acts}</div>`:''}</li>`;};
   // Current jobs split into their own collapsible dropdowns by stage, so the live jobs are
   // clearly apart from ones still being priced (a "Pricing" job is still a tender, not on site).
   const liveP=active.filter(p=>p.status==='Live');
@@ -1810,7 +1888,7 @@ function vProject(p){
     :ui.projectFrom==='quotes'?`<button type="button" class="btn ghost sm" id="p-back" data-act="backToEnq">‹ Back to enquiry</button>`
     :`<button type="button" class="btn ghost sm" id="p-back" data-act="closeProject">‹ All jobs</button>`;
   const lead=leadOf(p.gang);
-  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${pricingStage?boqBox(p):''}${labourBox(p)}${tenderBox}${variations}${appsBox}${pricingStage?'':boqBox(p)}${bqRbDatalist()}${meetings}${documents}`;
+  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${pricingStage?boqBox(p):''}${pricingStage?'':jobProfitBox(p)}${labourBox(p)}${tenderBox}${variations}${appsBox}${pricingStage?'':boqBox(p)}${bqRbDatalist()}${meetings}${documents}`;
 }
 
 const invFields=(f,i,edit)=>{
@@ -1937,9 +2015,21 @@ views.team=()=>{
   const pick=picks.length?`<label class="f wide"><span>Pick from logins</span><select id="employee-pick" onchange="if(this.value){document.getElementById('employee-name').value=this.value;this.selectedIndex=0;}"><option value="">— choose a lad with a login —</option>${picks.map(p=>`<option value="${esc(p.full_name||'')}">${esc(p.full_name||'(no name)')}</option>`).join('')}</select></label>`:'';
   const add=`<section class="panel"><div class="panel-h"><h3>Add an employee</h3></div><form class="panel-b form" data-form="employee">${pick}${fld('employee','name','Name','',{attrs:'required autocomplete="off"',cls:'wide'})}${fld('employee','role','Role','',{attrs:'list="dl-role" autocomplete="off"'})}<datalist id="dl-role">${ROLES.map(r=>`<option value="${esc(r)}">`).join('')}</datalist>${fld('employee','rate','Hourly rate £','',{attrs:'inputmode="decimal"'})}<div class="go"><button class="btn">Add</button></div></form></section>`;
   const inp=(e,k,cls,extra='')=>`<input id="em-${e.id}-${k}" class="${cls}" value="${esc(nf(e[k]))}" data-chg="emp" data-id="${e.id}" data-k="${k}" aria-label="${k}" ${extra}>`;
-  const table=`<section class="panel"><div class="panel-h"><h3>Team <span class="sub">${all.filter(e=>e.active!==false).length} on timesheets</span></h3></div>${all.length?`<div class="scroll-x" id="sx-tm"><table class="grid tm"><thead><tr><th>Name</th><th>Role</th><th class="n">Rate £/hr</th><th>On timesheets</th><th></th></tr></thead><tbody>${all.map(e=>`<tr${e.active===false?' class="inactive"':''}><td>${inp(e,'name','')}</td><td>${inp(e,'role','')}</td><td class="n">${inp(e,'rate','rt','inputmode="decimal"')}</td><td><input type="checkbox" id="em-${e.id}-active" style="width:auto" data-chg="empActive" data-id="${e.id}"${e.active!==false?' checked':''} aria-label="On timesheets"></td><td class="n">${hist.has(e.id)?(e.active!==false?`<button type="button" class="btn sm ghost" data-act="empLeft" data-id="${e.id}" title="Keeps their past hours">Left</button>`:'<span class="sub">Past hours kept</span>'):del('employees/'+e.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('No employees yet','Add each person with their hourly rate. Timesheets use the rate to cost labour per job.')}</section>`;
-  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${fold('newEmp','+ Add an employee',add,!all.length)}${table}${bizCostsPanel(all)}`;
+  const table=`<section class="panel"><div class="panel-h"><h3>Team <span class="sub">${all.filter(e=>e.active!==false).length} on timesheets</span></h3></div>${all.length?`<div class="scroll-x" id="sx-tm"><table class="grid tm"><thead><tr><th>Name</th><th>Role</th><th class="n">Rate £/hr</th><th>Gang</th><th>On timesheets</th><th></th></tr></thead><tbody>${all.map(e=>`<tr${e.active===false?' class="inactive"':''}><td>${inp(e,'name','')}</td><td>${inp(e,'role','')}</td><td class="n">${inp(e,'rate','rt','inputmode="decimal"')}</td><td><select id="em-${e.id}-gang" data-chg="emp" data-id="${e.id}" data-k="gang" aria-label="Gang"><option value="">—</option>${GANGS.map(g=>`<option value="${g.k}"${e.gang===g.k?' selected':''}>${esc(g.name)}</option>`).join('')}</select></td><td><input type="checkbox" id="em-${e.id}-active" style="width:auto" data-chg="empActive" data-id="${e.id}"${e.active!==false?' checked':''} aria-label="On timesheets"></td><td class="n">${hist.has(e.id)?(e.active!==false?`<button type="button" class="btn sm ghost" data-act="empLeft" data-id="${e.id}" title="Keeps their past hours">Left</button>`:'<span class="sub">Past hours kept</span>'):del('employees/'+e.id)}</td></tr>`).join('')}</tbody></table></div>`:empty('No employees yet','Add each person with their hourly rate. Timesheets use the rate to cost labour per job.')}</section>`;
+  return `<div class="head"><div><h2>Team</h2><p class="sub">Untick someone who has left to keep their past hours but drop them from new timesheets.</p></div></div>${fold('newEmp','+ Add an employee',add,!all.length)}${table}${cardsPanel(all)}${bizCostsPanel(all)}`;
 };
+/* ---- Cards & tickets: CSCS, CPCS, first aid etc per lad, with expiry. Flags on Today 30 days out. ---- */
+const CARD_TYPES=['CSCS','CPCS','NPORS','SMSTS','SSSTS','First aid','Asbestos awareness','Street works (NRSWA)','Driving licence','Other'];
+function cardAlerts(today){const out=[];list('employees').filter(e=>e.active!==false).forEach(e=>(e.cards||[]).forEach(c=>{if(!c.exp)return;const d=dayDiff(c.exp,today);if(d<=30)out.push({name:e.name,type:c.type,no:c.no,exp:c.exp,d,eid:e.id,id:c.id});}));return out.sort((a,b)=>a.d-b.d);}
+function cardsPanel(all){
+  const today=todayISO(), act=all.filter(e=>e.active!==false);
+  const cp=c=>{if(!c.exp)return pill('neutral','No expiry');const d=dayDiff(c.exp,today);return d<0?pill('bad','Expired '+fmtD(c.exp)):d<=30?pill('warn','Runs out '+fmtD(c.exp)):d<=90?pill('info','To '+fmtD(c.exp,1)):pill('good','To '+fmtD(c.exp,1));};
+  const rows=act.map(e=>{const cs=(e.cards||[]).slice().sort((a,b)=>String(a.exp||'9999').localeCompare(String(b.exp||'9999')));
+    return `<li class="item"><div class="item-main"><strong>${esc(e.name)}</strong>${cs.length?`<div class="card-list">${cs.map(c=>`<span class="card-chip">${esc(c.type)}${c.no?' <span class="sub">'+esc(c.no)+'</span>':''} ${cp(c)} ${del('card/'+e.id+'/'+c.id,'×')}</span>`).join('')}</div>`:'<div class="sub">No cards on file</div>'}</div></li>`;}).join('');
+  const n=cardAlerts(today).length;
+  const form=`<form class="panel-b form" data-form="card"><label class="f"><span>Who</span><select name="eid" required><option value="">Pick…</option>${act.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label><label class="f"><span>Card</span><select name="type">${CARD_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label>${fld('card','no','Card no. / category','',{attrs:'autocomplete="off"'})}${fld('card','exp','Expires','',{type:'date'})}<div class="go"><button class="btn">Add card</button></div></form>`;
+  return `<section class="panel"><div class="panel-h"><h3>Cards &amp; tickets <span class="sub">${n?n+' expiring or out':'all in date'}</span></h3><span class="sub">Shows on Today 30 days before one runs out.</span></div>${act.length?`<ul class="items">${rows}</ul>`:''}${fold('addCard','+ Add a card',form,false)}</section>`;
+}
 
 views.reminders=()=>{
   const all=list('reminders');
@@ -2605,6 +2695,8 @@ const actions={
   ovClearVisit(d){const patch={visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false};if(d.kind==='p'){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',patch);}else{const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{...patch,status:q.status==='Visit booked'?'New':q.status});}ui.edit=null;delete ui.drafts.ovVisit;toast('Site visit removed');},
   del(d){
     const [kind,a,b]=d.key.split('/');ui.confirm=null;
+    if(kind==='card'){const e=S.employees[a];if(e)write('employees',a,'update',{cards:(e.cards||[]).filter(c=>c.id!==b)});return;}
+    if(kind==='jobcost'){const p=S.projects[a];if(p)write('projects',a,'update',{costs:(p.costs||[]).filter(c=>c.id!==b)});return;}
     if(kind==='line'){const p=S.projects[a];if(p)write('projects',a,'update',{lines:(p.lines||[]).filter(l=>l.id!==b)});return;}
     if(kind==='vline'){const p=S.projects[a];if(p){const l=(p.variations||[]).find(x=>x.id===b);if(l&&l.doc&&l.doc.id&&assets)assets.delete(l.doc.id).catch(()=>{});write('projects',a,'update',{variations:(p.variations||[]).filter(x=>x.id!==b)});}return;}
     if(kind==='vdoc'){const p=S.projects[a];if(p){const l=(p.variations||[]).find(x=>x.id===b);if(l&&l.doc&&l.doc.id&&assets)assets.delete(l.doc.id).catch(()=>{});write('projects',a,'update',{variations:(p.variations||[]).map(x=>x.id===b?{...x,doc:null}:x)});}toast('PDF removed');return;}
@@ -2648,7 +2740,8 @@ const actions={
     if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
   finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,visitDate:q.visitDate||todayISO(),status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
-  qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent');},
+  qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent — we\'ll flag a chase in 7 days');},
+  qChased(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{chasedAt:todayISO(),chaseCount:(q.chaseCount||0)+1});toast('Chase logged — next reminder in 7 days');},
   qWon(d){changes.qstatus({id:d.id},'Won');},
   qLost(d){changes.qstatus({id:d.id},'Lost');toast('Marked as lost');},
   siteOpen(d){ui.siteQ=ui.siteQ===d.id?null:d.id;ui.confirm=null;},
@@ -2681,7 +2774,7 @@ const actions={
   // figure onto the enquiry and move it to Out on tender (status Quoted).
   pickXeroQuote(d){ui.xqPick=d.id;},
   cancelXqPick(){ui.xqPick=null;},
-  linkXeroQuote(d){const total=num(d.v);write('quotes',d.id,'update',{value:total,status:'Quoted',xeroQuote:d.ref||'',xeroQuoteNo:d.no||''});ui.xqPick=null;toast('Linked Xero quote'+(d.no?' '+d.no:'')+' — '+money(total)+', moved to Out on tender');},
+  linkXeroQuote(d){const total=num(d.v);write('quotes',d.id,'update',{value:total,status:'Quoted',...(S.quotes[d.id]&&S.quotes[d.id].quotedAt?{}:{quotedAt:todayISO()}),xeroQuote:d.ref||'',xeroQuoteNo:d.no||''});ui.xqPick=null;toast('Linked Xero quote'+(d.no?' '+d.no:'')+' — '+money(total)+', moved to Out on tender');},
   quoteToReminder(d){const q=S.quotes[d.id];if(!q)return;const me=/chris/i.test(DWME.name||'')?'chris':'dan';const text=[q.client,q.job].filter(Boolean).join(' · ')||'Reminder';const when=q.visitDate?q.visitDate+'T'+(q.visitTime||'08:00'):'';write('reminders',uid(),'set',{owner:me,text,when,done:false,created:Date.now()});write('quotes',d.id,'delete');if(when)askNotify();toast('Moved to your reminders'+(when?' — pings '+fmtD(q.visitDate):''));},
   openProject(d){if(ui.tab==='projects'&&!ui.project)ui.listY=window.scrollY;ui.tab='projects';ui.project=d.id;ui.projectFrom=d.from||'';ui.confirm=null;ui.jobPeek=null;ui.labWk=null;ui.labAll=false;window.scrollTo(0,0);},
   // Tapping a job bar on the schedule pops a quick preview instead of yanking you to the Projects tab.
@@ -2770,7 +2863,10 @@ const changes={
   ts(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].h=H(rows[i]);rows[i].h[+d.d]=Math.max(0,Math.min(24,num(v)));saveSheet(ui.week,d.e,rows);},
   tsp(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].p=v;saveSheet(ui.week,d.e,rows);},
   qstatus(d,v){
-    const q=S.quotes[d.id];write('quotes',d.id,'update',{status:v});
+    const q=S.quotes[d.id];const up={status:v};
+    if(v==='Quoted'&&q&&!q.quotedAt)up.quotedAt=todayISO();
+    if((v==='Won'||v==='Lost')&&q&&q.status!==v)up.decidedAt=todayISO();
+    write('quotes',d.id,'update',up);
     if(v==='Won'&&q){
       let pid=q.projectId&&S.projects[q.projectId]?q.projectId:'';
       if(!pid){pid=uid();write('projects',pid,'set',{name:q.job||'Untitled',client:q.client||'',site:q.site||'',status:'Ready to start',tender:quoteValue(q)||0,lines:[],markup:0,docs:[],notes:[q.notes,q.meetNotes].filter(Boolean).join('\n\n'),created:todayISO()});write('quotes',d.id,'update',{projectId:pid});}
@@ -2789,6 +2885,7 @@ const changes={
   line(d,v){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{lines:(p.lines||[]).map(l=>l.id===d.l?{...l,[d.k]:(d.k==='qty'||d.k==='rate')?num(v):v}:l)});},
   vline(d,v){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{variations:(p.variations||[]).map(l=>l.id===d.l?{...l,[d.k]:(d.k==='qty'||d.k==='rate'||d.k==='claimed')?num(v):v}:l)});},
   rate(d,v){write('rates',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
+  empGang(d,v){write('employees',d.id,'update',{gang:v});},
   emp(d,v){write('employees',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
   empActive(d,v,el){write('employees',d.id,'update',{active:el.checked});},
   hireItem(d,v){const num_k=['d1','d2','d35','wk'];write('hire_items',d.id,'update',{[d.k]:num_k.includes(d.k)?nf(v):v});},
@@ -2895,6 +2992,7 @@ function remCheck(){
 setInterval(()=>{try{remCheck();}catch(e){}},30000);
 function addReminder(owner,f){const t=(f.text||'').trim();if(!t)return false;const when=f.when||'';write('reminders',uid(),'set',{owner,text:t,when,done:false,created:Date.now()});if(when)askNotify();ui.focusNext='reminder'+(owner==='dan'?'Dan':'Chris')+'-text';return true;}
 const forms={
+  jobCost(f){const p=S.projects[f.pid];if(!p)return false;const a=nf(f.amt);if(!num(a)){toast('Put the amount in');return false;}write('projects',f.pid,'update',{costs:[...(p.costs||[]),{id:uid(),kind:f.kind||'Other',desc:(f.desc||'').trim(),amt:a,date:f.date||todayISO()}]});toast('Cost added');return true;},
   bcAdd(f){const name=(f.name||'').trim();if(!name)return false;const it=[...(bizRates().items),{id:uid(),name,amount:num(f.amount),per:f.per||'month',kind:f.kind==='plant'?'plant':'always'}];bcSave({items:it});ui.focusNext='bcAdd-name';return true;},
   dayNote(f){const d=ui.schedDay;if(!d)return true;const text=String(f.text||'').trim();if(!text){toast('Type a note first');return false;}
     saveDayNotes(d,dayNoteItems(d).concat([{id:uid(),text,created:Date.now()}]));ui.focusNext='dayNote-text';toast('Note added to '+fmtD(d));return true;},
@@ -2948,6 +3046,7 @@ const forms={
   },
   remEdit(f){if(!ui.edit)return true;const id=ui.edit.split('/')[1];const t=(f.text||'').trim();if(t)write('reminders',id,'update',{text:t,when:f.when||''});if(f.when)askNotify();ui.edit=null;return true;},
   job(f){const title=(f.title||'').trim();if(!title)return false;SB.from('jobs').insert({title,client:canonClient(f.client),location:(f.location||'').trim(),created_by:DWME.id,creator_name:DWME.name}).then(r=>{if(r.error){toast('Could not add job: '+(r.error.message||''));return;}toast('Job added');if(dwLoad)dwLoad();});ui.focusNext='job-title';return true;},
+  card(f){const e=S.employees[f.eid];if(!e){toast('Pick who the card is for');return false;}write('employees',f.eid,'update',{cards:(e.cards||[]).concat([{id:uid(),type:f.type||'Other',no:(f.no||'').trim(),exp:f.exp||''}])});toast(f.type+' added for '+e.name);return true;},
   employee(f){write('employees',uid(),'set',{name:f.name.trim(),role:f.role.trim(),rate:num(f.rate),active:true});ui.focusNext='employee-name';return true;},
   hireItem(f){const name=(f.name||'').trim();if(!name){toast('Give the kit a name');return false;}const order=hireItems().reduce((m,i)=>Math.max(m,num(i.order)),0)+1;write('hire_items',uid(),'set',{name,d1:nf(f.d1),d2:nf(f.d2),d35:nf(f.d35),wk:nf(f.wk),order,created:todayISO()});ui.focusNext='hireItem-name';return true;},
   hireExt(f){const b0=S.hire_bookings[f.id];if(!b0)return false;const b={...b0,id:f.id};const by=(DWME&&DWME.name)||'';const ext=(b.ext||[]).slice();const td=todayISO();
