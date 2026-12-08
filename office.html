@@ -166,6 +166,15 @@ tr.inactive td{opacity:.55}
 .hx{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hx-modes{display:flex;flex-direction:column;gap:8px}.hx-modes label{display:flex;gap:8px;align-items:center;font-weight:600}.hx-modes input{width:20px;height:20px}.hx-log{margin-top:4px}
 .hc-wait{margin-top:4px;color:#8a6100}.hc-done{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef6ee}.hc-tick{color:#2e7d32;font-weight:800}.bad-t{color:#b3402f}
 .hc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:6px}.hc-ph{display:block;text-align:left;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.75rem;cursor:pointer}.hc-load{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:6px;background:var(--sunk);color:var(--muted)}.hc-ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--sunk)}
+.hc-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.hc-ph{min-width:0}.hc-sq{display:block;position:relative;width:100%;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:var(--sunk)}.hc-sq img,.hc-ph .hc-sq img{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;border-radius:0}.hc-sq .hc-load{position:absolute;inset:0;aspect-ratio:auto;border-radius:0;font-size:.72rem}.hc-cap{display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+.hc-grid.hf-mini{grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.hf-mini .hc-cap{display:none}.hc-more{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;border:0;border-radius:8px;background:var(--sunk);color:var(--ink);font:700 .9rem var(--body);cursor:pointer}
+.hf-list{list-style:none;margin:0;padding:10px 12px 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}.hf-row{min-width:0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card,var(--surface))}.hf-row.hf-new{grid-column:1/-1;border-color:color-mix(in srgb,#7c3aed 45%,var(--line))}
+.hf-go{display:flex;flex-direction:column;gap:3px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.hf-go strong{overflow-wrap:anywhere}.hf-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hf-nop{margin-top:6px}.hf-new .hc-grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.item.hb-hl{box-shadow:inset 4px 0 0 #7c3aed}
+.hav{display:flex;gap:2px;margin-top:6px;max-width:420px}.hav-d{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.62rem;color:var(--muted);line-height:1}.hav-d i{font-style:normal}.hav-d b{display:block;width:100%;height:14px;border-radius:3px;background:color-mix(in srgb,#2e7d32 22%,var(--surface));border:1px solid color-mix(in srgb,#2e7d32 35%,var(--line))}.hav-d.on b{background:#7c3aed;border-color:#7c3aed}.hav-d.we b{opacity:.55}.hav-d.t i{color:var(--ink);font-weight:800}
+.hav-key{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin-top:4px}.hav-key i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px;background:color-mix(in srgb,#2e7d32 22%,var(--surface));border:1px solid color-mix(in srgb,#2e7d32 35%,var(--line))}.hav-key i.on{background:#7c3aed;border-color:#7c3aed}
+.hsv-f{display:grid;grid-template-columns:repeat(2,minmax(0,150px));gap:8px;margin-top:8px}.hsv-f input{width:100%}
+.tev.hchip{padding:0}.hchip-go{display:block;width:100%;padding:6px 7px 2px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}.hchip-go:hover strong,.hchip-go:focus-visible strong{text-decoration:underline}.hchip-go .tsub{color:var(--muted);display:block;font-size:.7rem}.hchip-l{display:block;padding:0 7px 6px;font-size:.7rem}.hchip-l:empty{padding-bottom:4px}
 .hire-kitl{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer}
 .hire-kitl input{width:18px;height:18px;flex:0 0 auto}
 /* Desktop (≥761px, where the top .tabs bar shows) gets every section as its own tab and no
@@ -1289,7 +1298,7 @@ views.schedule=()=>{
   const hbWk=hireBookings().filter(b=>b.status!=='returned'&&b.from&&hireCollDay(b)>=wk&&b.from<=wkEnd);
   const hireCells=days.map(d=>{const out=[];hbWk.forEach(b=>{const nm=hireLineNames(b,hireItemsL).join(', ')||'Plant';if(b.from===d.day)out.push({t:'⬇ Deliver',nm,b});if(hireCollDay(b)===d.day&&(b.to||b.collectDate))out.push({t:'⬆ Collect',nm,b});});return out;});
   const hasHire=hireCells.some(a=>a.length);
-  const hireRow=hasHire?`<tr class="hirerow"><th class="tcol">Plant hire</th>${days.map((d,i)=>`<td class="jcell vcell ${d.we?'we':''}${d.isT?' today':''}" data-sday="${d.day}">${hireCells[i].map(x=>`<div class="tev" style="--c:#7c3aed"><strong>${x.t} ${esc(x.nm)}</strong>${x.b.customer?`<span class="tsub">${esc(x.b.customer)}</span>`:''}${x.b.site?`<span class="tsub">${esc(x.b.site)}${mapLink(x.b.site)}</span>`:''}${x.b.phone?`<span class="tsub"><a href="${esc(telHref(x.b.phone))}">${esc(x.b.phone)}</a></span>`:''}</div>`).join('')}</td>`).join('')}</tr>`:'';
+  const hireRow=hasHire?`<tr class="hirerow"><th class="tcol">Plant hire</th>${days.map((d,i)=>`<td class="jcell vcell ${d.we?'we':''}${d.isT?' today':''}" data-sday="${d.day}">${hireCells[i].map(x=>`<div class="tev hchip" style="--c:#7c3aed"><button type="button" class="hchip-go" data-act="hireGo" data-id="${esc(x.b.id)}" title="Open this hire booking"><strong>${x.t} ${esc(x.nm)}</strong>${x.b.customer?`<span class="tsub">${esc(x.b.customer)}</span>`:''}${x.b.site?`<span class="tsub">${esc(x.b.site)}</span>`:''}</button><span class="hchip-l">${x.b.site?mapLink(x.b.site).trim():''}${x.b.phone?`${x.b.site?' ':''}<a href="${esc(telHref(x.b.phone))}">${esc(x.b.phone)}</a>`:''}</span></div>`).join('')}</td>`).join('')}</tr>`:'';
   const usedGangs=[...new Set(jobs.map(j=>j.p.gang).concat(evs.map(e=>e.gang)).filter(k=>gangOf(k)))];
   const gangKeys=usedGangs.map(k=>{const g=gangOf(k);return `<span class="skey"><i style="--c:var(${g.c})"></i>${esc(g.name)}</span>`;}).join('')+(!jobs.length||jobs.some(j=>!gangOf(j.p.gang))?`<span class="skey"><i style="--c:var(--nogang)"></i>No gang yet</span>`:'');
   const evCats=evs.filter(e=>!gangOf(e.gang)).map(evCat);
@@ -2362,9 +2371,9 @@ function hireChecksHtml(b,items){
     const ph=(c.photos||[]).filter(x=>x&&x.path);const when=c.at?new Date(c.at):null;
     const t=when?when.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' '+when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
     const fuel=c.fuel==='full'?'Full of fuel':c.fuel==='not_full'?'<b class="bad-t">Not full of fuel</b>':'';
-    const key=b.id+'__'+kind,open=ui.hirePh===key;
+    const key=b.id+'__'+kind,open=hirePhKey()===key;if(open)hireLoadPh(ph.map(x=>x.path));
     out.push(`<div class="hc-done"><div><span class="hc-tick">✓</span> <b>${lbl}</b> · ${esc(t)} · ${esc(c.by||'')}${fuel?' · '+fuel:''}${c.note?`<div class="sub">“${esc(c.note)}”</div>`:''}${(c.hours||[]).filter(h=>h&&h.reading!=='').length?`<div class="sub">Hours: ${(c.hours||[]).filter(h=>h&&h.reading!=='').map(h=>esc(h.machine)+' '+esc(h.reading)).join(' · ')}</div>`:''}${c.signature?`<div class="hc-sig"><img alt="Customer signature" src="${esc(c.signature)}"><span class="sub">Signed by ${esc(c.signer||'the customer')}</span></div>`:c.nosig?'<div class="sub">Customer not on site to sign</div>':''}<button type="button" class="btn sm ghost" style="margin-top:6px" data-act="hireNote" data-id="${b.id}" data-v="${kind}">${kind==='delivery'?'Delivery':'Collection'} note PDF</button></div>${ph.length?`<button type="button" class="btn sm ghost" data-act="hirePh" data-v="${esc(key)}">${open?'Hide':'Photos'} (${ph.length})</button>`:''}</div>`
-      +(open?`<div class="hc-grid">${ph.map(x=>`<button type="button" class="hc-ph" data-act="hirePhOpen" data-v="${esc(x.path)}">${HIREIMG[x.path]?`<img alt="" src="${esc(HIREIMG[x.path])}">`:'<span class="hc-load">Loading…</span>'}<span>${esc((x.machine?x.machine+' · ':'')+(x.side||''))}</span></button>`).join('')}</div>`:''));});
+      +(open?`<div class="hc-grid">${ph.map(hirePhTile).join('')}</div>`:''));});
   return out.join('');
 }
 
@@ -2382,8 +2391,20 @@ function hireQuote(ids,days,cfg,deliver){const base=ids.reduce((s,id)=>{const it
 const hireCollDay=b=>b.rolling?'9999-12-31':(b.collectDate||b.to||b.from);
 /* rolling = on hire until further notice: charged up to today, no collection booked yet */
 const hireEnd=b=>b.rolling?(b.to&&b.to>todayISO()?b.to:todayISO()):b.to;
-function hireClash(b,all){if(b.status==='returned'||!b.from)return null;const mine=new Set(hireLineItems(b));if(!mine.size)return null;const f=b.from,t=hireCollDay(b);
-  return all.find(x=>x.id!==b.id&&x.status!=='returned'&&x.from&&(hireCollDay(x)>=f&&x.from<=t)&&hireLineItems(x).some(i=>mine.has(i)))||null;}
+function hireClash(b,all){const o=hireOcc(b);if(!o)return null;return hireClashFor(hireLineItems(b),o.f,o.t,b.id,all)[0]||null;}
+/* the days a machine is physically tied up by a booking: on-hire day → collection day (or off-hire,
+   whichever is later). Rolling = open-ended; out on hire past its date = still out today. */
+function hireOcc(b){if(!b||b.status==='returned'||!b.from)return null;const td=todayISO();let t=b.rolling?'9999-12-31':[b.collectDate,b.to,b.from].filter(Boolean).sort().pop();if(b.status==='out'&&t<td)t=td;return {f:b.from,t};}
+function hireClashFor(ids,f,t,except,all){if(!ids||!ids.length||!f)return [];t=t||f;const set=new Set(ids);
+  return (all||hireBookings()).filter(x=>x.id!==except&&hireLineItems(x).some(i=>set.has(i))).filter(x=>{const o=hireOcc(x);return o&&o.f<=t&&o.t>=f;});}
+function hireClashMsg(cl,ids){if(!cl.length)return '';return 'Already booked: '+cl.map(x=>{const nm=hireLineItems(x).filter(i=>ids.includes(i)).map(i=>(S.hire_items[i]&&S.hire_items[i].name)||'Machine').join(', ');const o=hireOcc(x);
+  return nm+' with '+(x.customer||'another customer')+' ('+fmtD(o.f,true)+(o.t==='9999-12-31'?' → rolling':o.t!==o.f?' → '+fmtD(o.t,true):'')+')';}).join('; ')+'.';}
+function hireClashToast(b){const c=hireClash(b,hireBookings());if(c)toast('Heads up — double-booked. '+hireClashMsg([c],hireLineItems(b)));}
+/* live double-book note on the New booking form */
+function hireBookClashNote(f){const n=f&&f.querySelector('#hb-clash');if(!n)return;const ids=[...f.querySelectorAll('input[name=item]:checked')].map(x=>x.value);const fr=f.elements.from.value;
+  const t=[f.elements.collectDate.value,f.elements.to.value,fr].filter(Boolean).sort().pop();const m=hireClashMsg(hireClashFor(ids,fr,t),ids);n.textContent=m?m+' You can still save it — just check the dates.':'';n.hidden=!m;}
+document.addEventListener('input',e=>{const f=e.target&&e.target.closest&&e.target.closest('form[data-form=hireBook]');if(f)hireBookClashNote(f);});
+document.addEventListener('change',e=>{const f=e.target&&e.target.closest&&e.target.closest('form[data-form=hireBook]');if(f)hireBookClashNote(f);});
 /* ---- extend / rolling hire ----
    price = the agreed price + your rate for the extra days (so a deal you gave stays a deal) */
 const hirePriceDays=b=>num(b.priceDays)||hireDays(b.from,b.to);
@@ -2402,23 +2423,71 @@ function hireExtForm(b){const td=todayISO();const cur=b.to||b.from;const def=b.r
     <label class="f"><span>New price £</span><input name="price" inputmode="decimal" value="${hireExtPrice(b,def).toFixed(2)}" data-hext-price></label>
     </div>
     <p class="sub hx-sum" style="grid-column:1/-1;margin:0">${hireExtSum(b,def,'date')}</p>
+    ${(()=>{const m=hireExtClash(b,def,'','date');return `<p class="note warn hx-clash" role="status" style="grid-column:1/-1;margin:0"${m?'':' hidden'}>${esc(m)}</p>`;})()}
     <div class="go"><button type="submit" class="btn sm">Save</button><button type="button" class="btn sm ghost" data-act="hireExtClose">Cancel</button></div></form>`;}
+function hireExtClash(b,to,cd,mode){const ids=hireLineItems(b);const t=mode==='rolling'?'9999-12-31':[cd,to,b.from].filter(Boolean).sort().pop();return hireClashMsg(hireClashFor(ids,b.from,t,b.id),ids);}
 function hireExtSum(b,to,mode){if(mode==='rolling')return `Stays on hire with no end date. The price runs on at your rates (${money(hireExtPrice(b,hireEnd({...b,rolling:true})))} so far) and nothing goes on Dave's collection list until you set an off-hire date.`;
   const d=hireDays(b.from,to);const was=b.rolling?'':`Was ${hirePriceDays(b)} day${hirePriceDays(b)>1?'s':''}${b.price?' at '+money(num(b.price)):''}. `;return `${was}Now ${d} day${d>1?'s':''} — suggested ${money(hireExtPrice(b,to))} (agreed price + your rate for the extra days). Change the price if you've agreed something else.`;}
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.closest)return;const f=t.closest('form[data-form=hireExt]');if(!f||!t.hasAttribute('data-hext'))return;
   const b=S.hire_bookings[f.elements.id.value];if(!b)return;const mode=(f.querySelector('input[name=mode]:checked')||{}).value||'date';const to=f.elements.to.value;
   f.querySelector('.hx-date').style.display=mode==='rolling'?'none':'contents';f.elements.to.required=mode!=='rolling';
   if(mode==='date'&&to&&t.name==='to'){f.elements.price.value=hireExtPrice({...b,id:b.id},to).toFixed(2);}
-  f.querySelector('.hx-sum').textContent=hireExtSum(b,to||b.to,mode);});
+  f.querySelector('.hx-sum').textContent=hireExtSum(b,to||b.to,mode);
+  const cn=f.querySelector('.hx-clash');if(cn){const m=hireExtClash({...b,id:f.elements.id.value},to||b.to,f.elements.collectDate.value,mode);cn.textContent=m;cn.hidden=!m;}});
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.name==='mode'&&t.closest&&t.closest('form[data-form=hireExt]'))t.dispatchEvent(new Event('input',{bubbles:true}));});
 function hireBookState(b){if(b.status==='returned')return 'returned';const td=todayISO();if(b.status==='out')return 'out';if(b.from&&b.from<=td&&(b.rolling||(b.to||b.from)>=td))return 'due';if(b.from&&b.from>td)return 'soon';return 'open';}
+/* ---- open a booking from anywhere (schedule chip, latest-from-site feed): scroll to it + flash ---- */
+function hireFlash(id){setTimeout(()=>{const el=document.getElementById('hb-'+id);if(!el)return;el.scrollIntoView({block:'center'});el.classList.remove('flash','hb-hl');void el.offsetWidth;el.classList.add('flash','hb-hl');setTimeout(()=>el.classList.remove('hb-hl'),2600);},90);}
+/* ---- check photos: sign once, cache in HIREIMG, redraw when they arrive ---- */
+const HIREIMG_P={};
+function hireLoadPh(paths){const need=(paths||[]).filter(p=>p&&!HIREIMG[p]&&!HIREIMG_P[p]);if(!need.length||typeof signDocUrl!=='function')return;need.forEach(p=>{HIREIMG_P[p]=1;});
+  Promise.all(need.map(p=>Promise.resolve().then(()=>signDocUrl(p)).then(r=>{if(r&&r.data&&r.data.signedUrl)HIREIMG[p]=r.data.signedUrl;}).catch(()=>{}))).then(()=>{if(need.some(p=>HIREIMG[p]))schedule();});}
+const hirePhLbl=x=>(x.machine?x.machine+' · ':'')+(x.side||'');
+const hirePhTile=x=>`<button type="button" class="hc-ph" data-act="hirePhOpen" data-v="${esc(x.path)}" title="${esc(hirePhLbl(x))}"><span class="hc-sq">${HIREIMG[x.path]?`<img alt="${esc(hirePhLbl(x))}" src="${esc(HIREIMG[x.path])}">`:'<span class="hc-load">Loading…</span>'}</span><span class="hc-cap">${esc(hirePhLbl(x))}</span></button>`;
+/* every delivery / collection check, newest first */
+const hireChecksAll=()=>Object.entries(S.hire_checks||{}).map(([k,c])=>{const i=k.lastIndexOf('__');return {...c,key:k,bid:c.booking||k.slice(0,i),kind:c.kind||k.slice(i+2)};}).filter(c=>c.at&&S.hire_bookings&&S.hire_bookings[c.bid]).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+const hireNewestKey=()=>{const c=hireChecksAll().find(x=>(x.photos||[]).some(p=>p&&p.path));return c?c.key:null;};
+/* which booking's photos are open: the newest check's by default, until you open/close one yourself */
+const hirePhKey=()=>ui.hirePh!==undefined?ui.hirePh:hireNewestKey();
+function hireAgo(iso){const t=new Date(iso);if(isNaN(t))return '';const m=Math.round((Date.now()-t)/60000);if(m<1)return 'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' hr'+(h>1?'s':'')+' ago';const dd=Math.round(h/24);if(dd<7)return dd+' day'+(dd>1?'s':'')+' ago';return t.toLocaleDateString('en-GB',{day:'numeric',month:'short'});}
+function hireFeed(items){const cs=hireChecksAll().slice(0,6);if(!cs.length)return '';
+  const rows=cs.map((c,i)=>{const b={...S.hire_bookings[c.bid],id:c.bid};const del=c.kind==='delivery';const ph=(c.photos||[]).filter(x=>x&&x.path);const show=i===0?ph:ph.slice(0,ph.length>5?4:5);hireLoadPh(show.map(x=>x.path));
+    const when=new Date(c.at);const exact=isNaN(when)?'':when.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' '+when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+    const nm=hireLineNames(b,items).join(', ')||(c.hours||[]).map(h=>h.machine).join(', ')||'Plant';
+    return `<li class="hf-row${i===0?' hf-new':''}"><button type="button" class="hf-go" data-act="hireOpenBk" data-id="${esc(c.bid)}" data-v="${esc(c.key)}" aria-label="Open the booking: ${esc(nm)}, ${del?'delivered':'collected'}"><span class="hf-top">${pill(del?'good':'warn',del?'Delivered':'Collected')}${i===0?' '+pill('','Newest'):''} <span class="sub">${(a=>/ago|now/.test(a)?esc(a)+(exact?' · '+esc(exact):''):esc(exact||a))(hireAgo(c.at))}</span></span><strong>${esc(nm)}</strong><span class="sub">${esc([b.customer,c.by?'by '+c.by:''].filter(Boolean).join(' · '))}${c.fuel==='not_full'?' · <b class="bad-t">not full of fuel</b>':''}</span></button>`
+      +(show.length?`<div class="hc-grid${i?' hf-mini':''}">${show.map(hirePhTile).join('')}${i&&ph.length>show.length?`<button type="button" class="hc-more" data-act="hireOpenBk" data-id="${esc(c.bid)}" data-v="${esc(c.key)}" aria-label="See all ${ph.length} photos">+${ph.length-show.length}</button>`:''}</div>`:'<div class="sub hf-nop">No photos</div>')+`</li>`;}).join('');
+  return `<section class="panel hf"><div class="panel-h"><h3>Latest from site</h3><span class="sub">delivery &amp; collection checks · newest first · tap one to open the booking</span></div><ul class="hf-list">${rows}</ul></section>`;}
+/* ---- per-machine availability: the next 14 days, booked / free ---- */
+function hireBusy(itemId,day,all){return (all||hireBookings()).find(b=>hireLineItems(b).includes(itemId)&&(o=>o&&o.f<=day&&o.t>=day)(hireOcc(b)))||null;}
+function hireStrip(it,all,n){const td=todayISO();n=n||14;let h='',free=0;for(let i=0;i<n;i++){const d=addDays(td,i);const b=hireBusy(it.id,d,all);const dow=parse(d).getUTCDay();if(!b)free++;
+    h+=`<span class="hav-d${b?' on':''}${dow===0||dow===6?' we':''}${i===0?' t':''}" title="${esc(fmtD(d)+': '+(b?'booked — '+(b.customer||'a customer'):'free'))}"><i>${'SMTWTFS'[dow]}</i><b></b></span>`;}
+  return {html:`<div class="hav" role="img" aria-label="${esc((it.name||'Machine')+': '+free+' of '+n+' days free in the next two weeks')}">${h}</div>`,free};}
+/* ---- servicing by the hours meter ---- */
+function hireLastHours(it){let best=null;const nm=[it.name].map(x=>String(x||'').trim().toLowerCase()).filter(Boolean);
+  hireBookings().forEach(b=>{const lines=hireLines(b);const ln=lines.find(l=>l.item===it.id);if(!ln)return;const names=nm.concat(String(ln.itemName||'').trim().toLowerCase()).filter(Boolean);
+    const hs=hireHours(b);let h=hs.find(x=>names.includes(String(x.machine||'').trim().toLowerCase()));if(!h&&lines.length===1&&hs.length===1)h=hs[0];if(!h)return;
+    const back=h.back!=null;const r=back?h.back:h.out;if(r==null)return;const c=hireCheck(b.id,back?'collection':'delivery');const at=(c&&c.at)||b.from||'';
+    if(!best||at>best.at)best={r,at,kind:back?'collection':'delivery',customer:b.customer||''};});return best;}
+const hireHrs=v=>String(Math.round(v*10)/10);
+function hireSvc(it){const every=num(it.svcEvery);if(!every)return null;const last=hireLastHours(it);const has=it.svcAt!=null&&it.svcAt!=='';
+  if(!has)return {last,pill:pill('','Service every '+hireHrs(every)+' hrs — set last serviced')};
+  if(!last)return {last,pill:pill('','No hours reading yet')};
+  const left=num(it.svcAt)+every-last.r;
+  return {last,left,pill:left<=0?pill('bad',left===0?'Service due now':'Service overdue by '+hireHrs(-left)+' hrs'):left<=Math.max(10,every*0.1)?pill('warn','Service due in '+hireHrs(left)+' hrs'):pill('good','Service in '+hireHrs(left)+' hrs')};}
+function hireSvcPanel(items){if(!items.length)return '';
+  const rows=items.map(it=>{const s=hireSvc(it),last=s?s.last:hireLastHours(it);
+    const inp=(k,lab,ph)=>`<label class="f"><span>${lab}</span><input id="hsv-${esc(it.id)}-${k}" value="${esc(nf(it[k]))}" data-chg="hireItem" data-id="${it.id}" data-k="${k}" inputmode="decimal" placeholder="${ph}" aria-label="${esc((it.name||'Machine')+' — '+lab)}"></label>`;
+    return `<li class="item hsv" id="hsv-${esc(it.id)}"><div class="item-main"><strong>${esc(it.name||'(no name)')} ${s?s.pill:''}</strong><div class="sub">${last?`Latest hours reading: <b>${hireHrs(last.r)}</b> (${last.kind==='collection'?'collected':'delivered'} ${last.at?fmtD(String(last.at).slice(0,10),true):''}${last.customer?' · '+esc(last.customer):''})`:'No hours reading yet — Dave adds it on the delivery / collection checklist.'}${it.svcDate?` · last marked serviced ${fmtD(it.svcDate,true)}`:''}</div>
+      <div class="hsv-f">${inp('svcEvery','Service every (hrs)','e.g. 250')}${inp('svcAt','Last serviced at (hrs)','e.g. 1000')}</div></div>
+      <div class="item-act"><button type="button" class="btn sm ghost" data-act="hireSvcDone" data-id="${it.id}"${last?'':' disabled title="No hours reading yet"'}>Mark serviced${last?' at '+hireHrs(last.r):''}</button></div></li>`;}).join('');
+  return `<section class="panel"><div class="panel-h"><h3>Servicing</h3><span class="sub">by the hours meter — readings come from the delivery &amp; collection checks</span></div><ul class="items">${rows}</ul></section>`;}
 views.hire=()=>{
   const tab=ui.hireTab||'bookings';
-  const myN=hrOfficeJobs().length;const seg=[['mine','My deliveries'+(myN?' ('+myN+')':'')],['bookings','Bookings'],['schedule','Schedule'],['earn','Earnings'],['rates','Rates']].map(([k,l])=>`<button type="button" class="btn sm${tab===k?'':' ghost'}" data-act="hireTab" data-v="${k}" aria-current="${tab===k?'page':'false'}">${l}</button>`).join('');
+  const myN=DWME&&DWME.id?hrOfficeJobs().length:0;const seg=[['bookings','Bookings'],['schedule','Schedule'],['earn','Earnings'],['rates','Rates'],['mine','My deliveries'+(myN?' ('+myN+')':'')]].map(([k,l])=>`<button type="button" class="btn sm${tab===k?'':' ghost'}" data-act="hireTab" data-v="${k}" aria-current="${tab===k?'page':'false'}">${l}</button>`).join('');
   const head=`<div class="head"><div><h2>Hire</h2><p class="sub">Your plant on hire — bookings, what's out when, and the rate schedule you send to enquiries.</p></div></div><div class="seg-row" style="display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap">${seg}</div>`;
   const items=hireItems();
   if(tab==='mine')return head+hrView(HR_OFFICE,'My deliveries','Plant you\u2019re dropping off or collecting. Tap the address for directions, then do the checklist on site.')+(HR.open?'':'<p class="sub" style="margin:8px 2px">'+'Only bookings with you as the driver show here. Dave\u2019s show on his app.</p>');
-  return head+(tab==='earn'?hireEarnTab(items):tab==='rates'?hireRatesTab(items):tab==='schedule'?hireScheduleTab(items):hireBookingsTab(items));
+  return head+(tab==='earn'?hireEarnTab(items):tab==='rates'?hireRatesTab(items):tab==='schedule'?hireScheduleTab(items):hireFeed(items)+hireBookingsTab(items));
 };
 function hireItemOpts(items,cur){return `<option value="">— pick the kit —</option>`+items.map(it=>`<option value="${esc(it.id)}"${cur===it.id?' selected':''}>${esc(it.name||'(no name)')}</option>`).join('');}
 function hireKitPicker(items,picked,id){const sel=picked||new Set();
@@ -2436,6 +2505,7 @@ function hireBookingsTab(items){
     ${fld('hireBook','collectDate','Collection date','',{type:'date',attrs:'aria-describedby="hb-cd-h"'})}
     ${fld('hireBook','toTime','Collection time','',{type:'time'})}
     <p class="sub" id="hb-cd-h" style="margin:-4px 0 0;grid-column:1/-1">Leave the collection date blank if it's collected on the off-hire day. Hire to Sunday, collect Monday: Off-hire = Sunday, Collection = Monday.</p>
+    <p class="note warn" id="hb-clash" role="status" style="margin:0;grid-column:1/-1" hidden></p>
     ${fld('hireBook','site','Delivery address','',{cls:'wide'})}
     ${fld('hireBook','deposit','Deposit £','',{attrs:'inputmode="decimal"'})}
     ${hireDriverSel(hireDefDriver(),'id="hireBook-driver" name="driver"')}
@@ -2460,7 +2530,7 @@ function hireBookingRow(b,items,all){
     const inp=(k,lab,extra='',cls='')=>`<label class="f ${cls}"><span>${lab}</span><input value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}" ${extra}></label>`;
     const dinp=(k,lab)=>`<label class="f"><span>${lab}</span><input type="date" value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}"></label>`;
     const tinp=(k,lab)=>`<label class="f"><span>${lab}</span><input type="time" value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}"></label>`;
-    return `<li class="item"><form class="form" style="width:100%">
+    return `<li class="item" id="hb-${esc(b.id)}"><form class="form" style="width:100%">
       ${hireKitPicker(items,new Set(hireLineItems(b)),b.id)}
       ${inp('customer','Customer','autocomplete="off"','wide')}${inp('phone','Phone','type="tel"','wide')}${dinp('from','On-hire')}${tinp('fromTime','Delivery time')}${dinp('to','Off-hire (last day charged)')}${dinp('collectDate','Collection date')}${tinp('toTime','Collection time')}
       ${inp('site','Delivery address','','wide')}
@@ -2477,7 +2547,7 @@ function hireBookingRow(b,items,all){
     :`<button type="button" class="btn sm" data-act="hireOut" data-id="${b.id}">On hire</button>`)
     +(st!=='returned'?`<button type="button" class="btn sm ghost" data-act="hireExtOpen" data-id="${b.id}">${b.rolling?'Off-hire / dates':'Extend hire'}</button>`:'')
     +`<button type="button" class="btn sm ghost" data-act="hireEdit" data-id="${b.id}">Edit</button>${del('hire_bookings/'+b.id,'Delete')}`;
-  return `<li class="item"><div class="item-main"><strong>${esc(nm)} ${pills}${hireBillPill(b)}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}${b.driver?`<div class="sub">Driver: ${esc(hireDriverName(b.driver)||'—')}</div>`:''}${hireChecksHtml(b,items)}${hireBillHtml(b,items)}${hireExtLog(b)}${ui.hireExt===b.id?hireExtForm(b):''}</div><div class="item-act">${acts}</div></li>`;
+  return `<li class="item" id="hb-${esc(b.id)}"><div class="item-main"><strong>${esc(nm)} ${pills}${hireBillPill(b)}${money2?`<span class="sub"> · ${money2}</span>`:''}</strong><div class="sub">${sub||'—'}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Clashes with ${esc(hireLineNames(clash,items)[0]||clash.itemName||'another booking')} for ${esc(clash.customer||'another customer')} (${clash.from?fmtD(clash.from,true):''})</div>`:''}${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}${b.driver?`<div class="sub">Driver: ${esc(hireDriverName(b.driver)||'—')}</div>`:''}${hireChecksHtml(b,items)}${hireBillHtml(b,items)}${hireExtLog(b)}${ui.hireExt===b.id?hireExtForm(b):''}</div><div class="item-act">${acts}</div></li>`;
 }
 function hireScheduleTab(items){
   const all=hireBookings();
@@ -2498,7 +2568,7 @@ function hireScheduleTab(items){
     return `<li class="item"><div class="item-main"><strong>${esc(nm)}${back?` <span class="pill ${back==='overdue'?'bad':'warn'}">${back}</span>`:''}</strong><div class="sub">${[b.customer,b.from?fmtD(b.from,true)+(b.to&&b.to!==b.from?' → '+fmtD(b.to,true):''):'',days?days+' day'+(days>1?'s':''):''].filter(Boolean).map(esc).join(' · ')}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Double-booked with ${esc(clash.customer||'another booking')}</div>`:''}</div></li>`;};
   const secs=groups.map(([lab,fn])=>{const g=all.filter(fn).sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));return g.length?`<section class="panel"><div class="panel-h"><h3>${lab} <span class="sub">${g.length}</span></h3></div><ul class="items">${g.map(line).join('')}</ul></section>`:'';}).join('');
   // per-item availability snapshot
-  const avail=items.length?`<section class="panel"><div class="panel-h"><h3>Kit status</h3></div><ul class="items">${items.map(it=>{const outNow=all.some(b=>hireLineItems(b).includes(it.id)&&(hireBookState(b)==='out'||hireBookState(b)==='due'));const next=all.filter(b=>hireLineItems(b).includes(it.id)&&b.status!=='returned'&&b.from>td).sort((a,b)=>String(a.from).localeCompare(String(b.from)))[0];return `<li class="item"><div class="item-main"><strong>${esc(it.name||'(no name)')} ${outNow?pill('warn','Out'):pill('good','Available')}</strong>${next?`<div class="sub">Next out ${fmtD(next.from,true)} · ${esc(next.customer||'')}</div>`:''}</div></li>`;}).join('')}</ul></section>`:'';
+  const avail=items.length?`<section class="panel"><div class="panel-h"><h3>Kit status</h3><span class="sub">availability for the next 2 weeks</span></div><ul class="items">${items.map(it=>{const outNow=all.some(b=>hireLineItems(b).includes(it.id)&&(hireBookState(b)==='out'||hireBookState(b)==='due'));const next=all.filter(b=>hireLineItems(b).includes(it.id)&&b.status!=='returned'&&b.from>td).sort((a,b)=>String(a.from).localeCompare(String(b.from)))[0];const sv=hireSvc(it);const st=hireStrip(it,all);return `<li class="item"><div class="item-main"><strong>${esc(it.name||'(no name)')} ${outNow?pill('warn','Out'):pill('good','Available')}${sv?' '+sv.pill:''}</strong>${next?`<div class="sub">Next out ${fmtD(next.from,true)} · ${esc(next.customer||'')}</div>`:''}${st.html}<div class="sub">${st.free===14?'Free all of the next 2 weeks':st.free?st.free+' of the next 14 days free':'Booked every day for the next 2 weeks'}</div></div></li>`;}).join('')}</ul><div class="panel-b hav-key"><span><i class="on"></i>Booked</span><span><i></i>Free</span><span>Next 14 days, from today</span></div></section>`:'';
   return runs+secs+avail;
 }
 function hireRatesTab(items){
@@ -2524,7 +2594,7 @@ function hireRatesTab(items){
     <label class="f wide"><span>Notes (foot of PDF)</span><textarea rows="3" data-chg="hireSet" data-k="notes" aria-label="Notes" placeholder="All rates exclude VAT and are subject to availability…">${esc(cfg.notes)}</textarea></label>
     <label class="f wide"><span>Hire terms (printed on the customer's delivery note — {fuel} becomes your fuel rate)</span><textarea rows="7" data-chg="hireSet" data-k="terms" aria-label="Hire terms">${esc(cfg.terms)}</textarea></label>
   </div></section>`;
-  return addForm+itemsPanel+cfgPanel;
+  return addForm+itemsPanel+hireSvcPanel(items)+cfgPanel;
 }
 /* The Rate Schedule PDF — same navy-banded house style as the quote / application PDFs. */
 function hirePrint(){
@@ -2579,6 +2649,9 @@ const actions={
   bcDel(d){const it=[...(bizRates().items)];it.splice(+d.i,1);bcSave({items:it});},
   empLeft(d){write('employees',d.id,'update',{active:false});toast('Moved off timesheets — past hours kept');},
   hireTab(d){ui.hireTab=d.v;ui.hireEdit=null;window.scrollTo(0,0);render();},
+  hireGo(d){if(!S.hire_bookings||!S.hire_bookings[d.id]){toast('That hire booking has been removed');return;}actions.tab({tab:'hire'});ui.hireTab='bookings';ui.hireEdit=null;HR.open=null;const ks=['collection','delivery'].filter(k=>{const c=hireCheck(d.id,k);return c&&(c.photos||[]).length;});if(ks.length)ui.hirePh=d.id+'__'+ks[0];hireFlash(d.id);},
+  hireOpenBk(d){ui.hireTab='bookings';ui.hireEdit=null;if(d.v)ui.hirePh=d.v;hireFlash(d.id);},
+  hireSvcDone(d){const it=S.hire_items[d.id];if(!it)return;const last=hireLastHours({...it,id:d.id});if(!last){toast('No hours reading yet — type the hours in “Last serviced at”');return;}write('hire_items',d.id,'update',{svcAt:hireHrs(last.r),svcDate:todayISO()});toast((it.name||'Machine')+' marked serviced at '+hireHrs(last.r)+' hrs');},
   hirePdf(){hirePrint();},
   hireOut(d){write('hire_bookings',d.id,'update',{status:'out'});toast('Marked on hire');},
   hireReturn(d){write('hire_bookings',d.id,'update',{status:'returned',offHire:todayISO()});toast('Marked returned');},
@@ -2593,7 +2666,7 @@ const actions={
   hireExtOpen(d){ui.hireExt=ui.hireExt===d.id?null:d.id;render();},
   hireExtClose(){ui.hireExt=null;render();},
   hireEditDone(){ui.hireEdit=null;render();},
-  hirePh(d){if(ui.hirePh===d.v){ui.hirePh=null;render();return;}ui.hirePh=d.v;render();const c=(S.hire_checks||{})[d.v];const need=((c&&c.photos)||[]).map(x=>x&&x.path).filter(p=>p&&!HIREIMG[p]);if(!need.length||typeof signDocUrl!=='function')return;Promise.all(need.map(p=>signDocUrl(p).then(r=>{if(r&&r.data&&r.data.signedUrl)HIREIMG[p]=r.data.signedUrl;}).catch(()=>{}))).then(()=>render());},
+  hirePh(d){if(hirePhKey()===d.v){ui.hirePh=null;render();return;}ui.hirePh=d.v;render();const c=(S.hire_checks||{})[d.v];const need=((c&&c.photos)||[]).map(x=>x&&x.path).filter(p=>p&&!HIREIMG[p]);if(!need.length||typeof signDocUrl!=='function')return;Promise.all(need.map(p=>signDocUrl(p).then(r=>{if(r&&r.data&&r.data.signedUrl)HIREIMG[p]=r.data.signedUrl;}).catch(()=>{}))).then(()=>render());},
   hirePhOpen(d){const u=HIREIMG[d.v];if(u)window.open(u,'_blank');},
   openJobLab(d){ui.tab='projects';ui.project=d.id;ui.labWk=null;ui.scrollToLab=true;window.scrollTo(0,0);render();},
   labAll(){ui.labAll=!ui.labAll;render();},
@@ -2923,10 +2996,10 @@ const changes={
   empGang(d,v){write('employees',d.id,'update',{gang:v});},
   emp(d,v){write('employees',d.id,'update',{[d.k]:d.k==='rate'?num(v):v});},
   empActive(d,v,el){write('employees',d.id,'update',{active:el.checked});},
-  hireItem(d,v){const num_k=['d1','d2','d35','wk'];write('hire_items',d.id,'update',{[d.k]:num_k.includes(d.k)?nf(v):v});},
+  hireItem(d,v){const num_k=['d1','d2','d35','wk','svcEvery','svcAt'];write('hire_items',d.id,'update',{[d.k]:num_k.includes(d.k)?nf(v):v});},
   hireXtra(d,v){const b=S.hire_bookings[d.id];if(!b)return;const x=(b.extras||[]).map(y=>({...y}));if(!x[+d.i])return;x[+d.i][d.k]=d.k==='amt'?nf(v):v;write('hire_bookings',d.id,'update',{extras:x});},
-  hireBook(d,v,el){const b=S.hire_bookings[d.id];if(!b)return;let patch={[d.k]:v};if(d.k==='price'||d.k==='deposit'||d.k==='fuelL')patch[d.k]=nf(v);if(d.k==='depBack')patch[d.k]=!!(el&&el.checked);write('hire_bookings',d.id,'update',patch);},
-  hireBookKit(d,v,el){const b=S.hire_bookings[d.id];if(!b)return;let lines=hireLines(b).slice();const id=d.k;if(el.checked){if(!lines.some(l=>l.item===id)){const it=S.hire_items[id];lines.push({item:id,itemName:(it&&it.name)||''});}}else{lines=lines.filter(l=>l.item!==id);}write('hire_bookings',d.id,'update',{lines,item:'',itemName:''});},
+  hireBook(d,v,el){const b=S.hire_bookings[d.id];if(!b)return;let patch={[d.k]:v};if(d.k==='price'||d.k==='deposit'||d.k==='fuelL')patch[d.k]=nf(v);if(d.k==='depBack')patch[d.k]=!!(el&&el.checked);write('hire_bookings',d.id,'update',patch);if(['from','to','collectDate'].includes(d.k))hireClashToast({...b,...patch,id:d.id});},
+  hireBookKit(d,v,el){const b=S.hire_bookings[d.id];if(!b)return;let lines=hireLines(b).slice();const id=d.k;if(el.checked){if(!lines.some(l=>l.item===id)){const it=S.hire_items[id];lines.push({item:id,itemName:(it&&it.name)||''});}}else{lines=lines.filter(l=>l.item!==id);}write('hire_bookings',d.id,'update',{lines,item:'',itemName:''});if(el.checked)hireClashToast({...b,lines,item:'',id:d.id});},
   hireSet(d,v){hireSave({[d.k]:v});},
   sitePhotos(d,v,el){const files=[...(el.files||[])];el.value='';if(files.length)addSitePhotos(d.id,files);},
   siteNotes(d,v){const q=S.quotes[d.id];if(!q)return;const t=String(v||'');if(t!==(q.meetNotes||''))write('quotes',d.id,'update',{meetNotes:t});},
@@ -3085,14 +3158,14 @@ const forms={
   employee(f){write('employees',uid(),'set',{name:f.name.trim(),role:f.role.trim(),rate:num(f.rate),active:true});ui.focusNext='employee-name';return true;},
   hireItem(f){const name=(f.name||'').trim();if(!name){toast('Give the kit a name');return false;}const order=hireItems().reduce((m,i)=>Math.max(m,num(i.order)),0)+1;write('hire_items',uid(),'set',{name,d1:nf(f.d1),d2:nf(f.d2),d35:nf(f.d35),wk:nf(f.wk),order,created:todayISO()});ui.focusNext='hireItem-name';return true;},
   hireExt(f){const b0=S.hire_bookings[f.id];if(!b0)return false;const b={...b0,id:f.id};const by=(DWME&&DWME.name)||'';const ext=(b.ext||[]).slice();const td=todayISO();
-    if(f.mode==='rolling'){ext.push({kind:'rolling',at:td,by});write('hire_bookings',b.id,'update',{rolling:true,collectDate:'',ext});ui.hireExt=null;toast('Rolling — on hire until further notice');return true;}
+    if(f.mode==='rolling'){ext.push({kind:'rolling',at:td,by});write('hire_bookings',b.id,'update',{rolling:true,collectDate:'',ext});ui.hireExt=null;const cm=hireExtClash(b,'','','rolling');toast('Rolling — on hire until further notice'+(cm?' — heads up, double-booked. '+cm:''));return true;}
     if(!f.to){toast('Pick the new off-hire date');return false;}if(b.from&&f.to<b.from){toast('Off-hire can\u2019t be before on-hire');return false;}
     if(f.collectDate&&f.collectDate<f.to){toast('Collection can\u2019t be before the off-hire date');return false;}
     const price=f.price!==''&&f.price!=null?nf(f.price):String(hireExtPrice(b,f.to));
     ext.push({kind:'date',at:td,by,from:b.rolling?'':(b.to||b.from),to:f.to});
     write('hire_bookings',b.id,'update',{rolling:false,to:f.to,collectDate:f.collectDate&&f.collectDate!==f.to?f.collectDate:'',toTime:f.toTime||'',price,priceDays:hireDays(b.from,f.to),ext});
-    ui.hireExt=null;toast((b.rolling?'Off-hire set: ':'Hire extended to ')+fmtD(f.to,true));return true;},
-  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,fromTime:f.fromTime||'',to,collectDate:(f.collectDate&&f.collectDate!==to)?f.collectDate:'',toTime:f.toTime||'',priceDays:days,site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),driver:f.driver||'',status:'booked',created:todayISO()});if(f.driver)hireSave({driver:f.driver});toast('Booking added'+(q.total?' · suggested '+money(q.total):''));return true;},
+    ui.hireExt=null;const cm=hireExtClash(b,f.to,f.collectDate,'date');toast((b.rolling?'Off-hire set: ':'Hire extended to ')+fmtD(f.to,true)+(cm?' — heads up, double-booked. '+cm:''));return true;},
+  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});const cm=hireClashMsg(hireClashFor(ids,f.from,[f.collectDate,to,f.from].filter(Boolean).sort().pop()),ids);write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,fromTime:f.fromTime||'',to,collectDate:(f.collectDate&&f.collectDate!==to)?f.collectDate:'',toTime:f.toTime||'',priceDays:days,site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),driver:f.driver||'',status:'booked',created:todayISO()});if(f.driver)hireSave({driver:f.driver});toast('Booking added'+(q.total?' · suggested '+money(q.total):'')+(cm?' — heads up, double-booked. '+cm:''));return true;},
   rate(f){write('rates',uid(),'set',{cat:f.cat.trim()||'Other',code:f.code.trim(),desc:f.desc.trim(),unit:f.unit.trim()||'item',rate:num(f.rate)});ui.drafts.rate={cat:f.cat,unit:f.unit};ui.focusNext='rate-code';return false;},
   project(f){const name=(f.name||'').trim();if(!name){toast('Give the job a name');return false;}const id=uid();write('projects',id,'set',{name,client:f.client.trim(),site:f.site.trim(),po:(f.po||'').trim(),status:f.status,lines:[],markup:0,docs:[],notes:'',created:todayISO()});ui.project=id;window.scrollTo(0,0);return true;},
   addline(f){
