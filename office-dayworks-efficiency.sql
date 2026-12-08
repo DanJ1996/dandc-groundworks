@@ -17,7 +17,10 @@
 --   3) Who was booked on a job that day, with the hours they put in for
 --      that job (names + hours only — never rates).
 --   4) Plant that's likely on site that day (hire bookings to that site)
---      and material units from the rate book (no prices).
+--      and material units from the rate book (no prices). The sheet's
+--      Role / Plant / Materials pick-lists show the rate book's own wording
+--      (crew_rate_lines: category, description, unit — never the rate), so
+--      lines the lads send price themselves in the office.
 --   5) Sheet photos go into the private office-files bucket, under
 --      dayworks/<lad's id>/… — lads upload their own, everyone signed in
 --      can view sheet photos (sheets are shared with the crew already).
@@ -213,6 +216,22 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.crew_dw_units() from public, anon;
 grant execute on function public.crew_dw_units() to authenticated;
+
+-- The whole rate book for the sheet's pick-lists: category, description and unit.
+-- NEVER the rate — crew pick the office's exact wording so the office can price it.
+create or replace function public.crew_rate_lines()
+returns table(cat text, name text, unit text)
+language sql stable security definer set search_path = public as $$
+  select distinct on (lower(coalesce(trim(data->>'cat'),'')), lower(trim(data->>'desc')))
+         coalesce(trim(data->>'cat'),''), trim(data->>'desc'), coalesce(trim(data->>'unit'),'')
+    from public.office_docs
+   where collection = 'rates'
+     and public.dw_my_role() <> ''
+     and coalesce(trim(data->>'desc'),'') <> ''
+   order by lower(coalesce(trim(data->>'cat'),'')), lower(trim(data->>'desc'))
+$$;
+revoke all on function public.crew_rate_lines() from public, anon;
+grant execute on function public.crew_rate_lines() to authenticated;
 
 -- ---------- 5) sheet photos in storage ----------
 drop policy if exists dw_photos_crew_write on storage.objects;

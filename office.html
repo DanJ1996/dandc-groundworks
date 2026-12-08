@@ -4185,7 +4185,7 @@ function dwMatRB(){try{if(typeof list==='function')return list('rates').filter(r
 /* The dropdown ALWAYS offers the common materials (concrete, Type 1 etc.) merged
    with whatever the rate book / crew list adds — so nothing standard is ever
    missing, and crew/directors can still type a one-off that isn't listed. */
-function dwMatList(){const rb=dwMatRB().map(r=>(r.desc||'').trim());const crew=(DW_CREW_MATS&&DW_CREW_MATS.length)?DW_CREW_MATS:[];return [...new Set([...rb,...crew,...DW_MATERIALS].filter(Boolean))].sort((a,b)=>a.localeCompare(b));}
+function dwMatList(){return dwRBFirst(dwRBNames('mat'),[...((DW_CREW_MATS&&DW_CREW_MATS.length)?DW_CREW_MATS:[]),...DW_MATERIALS]);}
 /* Director cost auto-fill: match the chosen material anywhere in the rate book
    (not just the Materials category) so e.g. concrete priced elsewhere still fills. */
 function dwMatRate(name){try{if(typeof list==='function'){const n=String(name).trim().toLowerCase();const r=list('rates').find(x=>(x.desc||'').trim().toLowerCase()===n);if(r)return {rate:num(r.rate),unit:r.unit||''};}}catch(e){}return null;}
@@ -4195,10 +4195,94 @@ function dwMatRate(name){try{if(typeof list==='function'){const n=String(name).t
    into DW_CREW_PLANT. The static rate-book list is always merged in as a fallback. */
 let DW_CREW_PLANT=null;
 function dwPlantRB(){try{if(typeof list==='function')return list('rates').filter(r=>/^plant/i.test(r.cat||'')&&(r.desc||'').trim());}catch(e){}return [];}
-function dwPlantList(){
-  const seen=new Set(),out=[];
-  [...dwPlantRB().map(r=>r.desc),...(DW_CREW_PLANT||[]),...DW_PLANT].forEach(v=>{v=String(v||'').trim();const k=v.toLowerCase();if(v&&!seen.has(k)&&!_DW_PLANT_HIDE.test(v)){seen.add(k);out.push(v);}});
-  return out.sort((a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'}));
+function dwPlantList(){return dwRBFirst(dwRBNames('plant').filter(v=>!_DW_PLANT_HIDE.test(v)),[...(DW_CREW_PLANT||[]),...DW_PLANT].filter(v=>!_DW_PLANT_HIDE.test(String(v||''))));}
+/* ===== The rate book is the source for every pick-list on the sheet =====
+   Directors: the Rates tab (S.rates, with rates). Crew: crew_rate_lines() — category,
+   description and unit only, never a rate. Fallback: dayworks-ratelists.js, then the
+   built-in lists. Sheet sections: Labour = "Labour…" lines, Plant = "Plant…" lines,
+   Materials = Materials first, then every other priced line (Muck away, Subcontract…). */
+let DW_RB_CREW=null;
+const dwK=s=>String(s||'').split('|')[0].trim().toLowerCase().replace(/\s+/g,' ').replace(/[.;:,]+$/,'');
+const dwKN=s=>dwK(s).replace(/tonnes?|tons?/g,'t').replace(/[^a-z0-9]+/g,'');
+const dwKT=s=>new Set(dwK(s).replace(/[^a-z0-9.\/ ]/g,' ').split(' ').filter(w=>w.length>2||/\d/.test(w)));
+function dwRBRows(){
+  let rows=[];
+  try{if(DWME.role==='director'&&typeof list==='function')rows=list('rates').map(r=>({cat:String(r.cat||''),desc:String(r.desc||'').trim(),unit:String(r.unit||'').trim(),rate:num(r.rate)}));}catch(e){}
+  if(!rows.length&&DW_RB_CREW&&DW_RB_CREW.length)rows=DW_RB_CREW;
+  if(!rows.length)rows=[...(_RL.labour||[]).map(d=>({cat:'Labour',desc:d,unit:'hr'})),...(_RL.plant||[]).map(d=>({cat:'Plant',desc:d,unit:'day'})),...(_RL.materials||[]).map(d=>({cat:'Materials',desc:d,unit:''}))];
+  return rows.filter(r=>r.desc);
+}
+const dwRBSec=r=>/^labou?r/i.test(r.cat)?'labour':/^plant/i.test(r.cat)?'plant':'mat';
+const dwPerDay=r=>/per\s*day|\bdays?\b/i.test(r.desc+' '+r.unit)&&!/hour|\bhrs?\b/i.test(r.desc+' '+r.unit);
+function dwIsPerson(desc){const k=dwK(desc).replace(/\s*\d+$/,'');return !!k&&[...dwCrewNames(),...DW_FIRM_CREW,...(DW_TEAM||[]).map(x=>x.name)].some(n=>dwK(n)===k);}
+function dwRBNames(sec){
+  const rows=dwRBRows().filter(r=>dwRBSec(r)===sec&&(sec!=='labour'||(!dwPerDay(r)&&!dwIsPerson(r.desc))));
+  const by=(a,b)=>a.desc.localeCompare(b.desc,'en',{numeric:true,sensitivity:'base'});
+  const first=sec==='mat'?rows.filter(r=>/^material/i.test(r.cat)).sort(by):rows.sort(by);
+  const rest=sec==='mat'?rows.filter(r=>!/^material/i.test(r.cat)).sort((a,b)=>a.cat.localeCompare(b.cat)||by(a,b)):[];
+  return [...new Set([...first,...rest].map(r=>r.desc))];
+}
+/* rate-book names first (in that order), then anything else not already listed (A–Z);
+   the list remembers how many came from the rate book so the picker can say so */
+function dwRBFirst(rb,more){
+  const seen=new Set(rb.map(v=>v.toLowerCase())),extra=[];
+  (more||[]).forEach(v=>{v=String(v||'').trim();const k=v.toLowerCase();if(v&&!seen.has(k)){seen.add(k);extra.push(v);}});
+  const out=[...rb,...extra.sort((a,b)=>a.localeCompare(b,'en',{numeric:true,sensitivity:'base'}))];out.rbCount=rb.length;return out;
+}
+/* match a sheet line to a rate-book line. exact (same words) → close (one name holds the
+   other, or most words shared) — a "close" match is shown to the office so it can check. */
+function dwRBMatch(sec,text){
+  const k=dwK(text);if(!k)return null;const all=dwRBRows(),rows=all.filter(r=>dwRBSec(r)===sec);
+  let r=rows.find(x=>dwK(x.desc)===k)||all.find(x=>dwK(x.desc)===k);if(r)return {r,how:'exact'};
+  const n=dwKN(text),A=dwKT(text);let best=null,bs=0;
+  rows.forEach(x=>{const m=dwKN(x.desc);if(!m)return;let sc=0;
+    if(m===n)sc=1;else if(n.length>=4&&m.length>=4&&(m.includes(n)||n.includes(m)))sc=.8;
+    else{const B=dwKT(x.desc);let i=0;A.forEach(w=>{if(B.has(w))i++;});sc=A.size&&B.size?i/(A.size+B.size-i):0;}
+    if(sc>bs){bs=sc;best=x;}});
+  return bs>=.6?{r:best,how:'close'}:null;
+}
+/* labour: the Role picked from the rate book → the lad's own rate-book line ("Matt Wright 1")
+   → a per-hour rate-book line for his trade ("Groundworker" → "Labour - Groundworker - per hour") */
+function dwLabMatch(name,role){
+  const rows=dwRBRows().filter(r=>dwRBSec(r)==='labour'),rk=dwK(role),nk=dwK(name);
+  if(rk){const r=rows.find(x=>dwK(x.desc)===rk);if(r)return {r,how:'exact'};}
+  if(nk){const r=rows.find(x=>{const k=dwK(x.desc);return k===nk||k.replace(/\s*\d+$/,'')===nk;});if(r)return {r,how:'name'};}
+  const w=rk.replace(/^labou?r\s*-\s*/,'').replace(/\s*-\s*per\s+(hour|day)$/,'').trim();
+  if(w.length>2){const r=rows.find(x=>!dwPerDay(x)&&!dwIsPerson(x.desc)&&dwK(x.desc).includes(w));if(r)return {r,how:'trade'};}
+  return null;
+}
+/* a lad's trade (Team / employees) in the rate book's wording, so pre-filled lines price */
+function dwRoleFor(trade){
+  const t=String(trade||'').trim();if(!t)return '';const k=dwK(t);
+  const rows=dwRBRows().filter(r=>dwRBSec(r)==='labour'&&!dwPerDay(r)&&!dwIsPerson(r.desc));
+  const r=rows.find(x=>dwK(x.desc)===k)||(k.length>2?rows.find(x=>dwK(x.desc).includes(k)):null);
+  return r?r.desc:t;
+}
+const dwRBName=(sec,v)=>{const m=dwRBMatch(sec,v);return m?m.r.desc:v;};
+/* Director: price a line from the rate book when its rate is blank (or was filled by us),
+   and flag anything the rate book doesn't hold so the office can price it. */
+function dwPriceRow(r,picked){
+  if(DWME.role!=='director'||!r)return;
+  const t=r.dataset.type,rk=t==='mat'?'cost':'rate',ri=r.querySelector('[data-k="'+rk+'"]');
+  const label=t==='labour'?(dwRowVal(r,'name')||dwRowVal(r,'role')):dwRowVal(r,'desc');
+  let fl=r.querySelector('.dw-rbflag');
+  r.classList.remove('dw-norb','dw-rbok');
+  if(!label){if(fl)fl.remove();return;}
+  const m=t==='labour'?dwLabMatch(dwRowVal(r,'name'),dwRowVal(r,'role')):dwRBMatch(t,label);
+  let txt='';
+  if(m&&m.r.rate){
+    if(ri&&(!String(ri.value).trim()||(picked&&ri.dataset.rb==='1'))){ri.value=m.r.rate;ri.dataset.rb='1';}
+    if(t==='mat'){const u=r.querySelector('[data-k="unit"]');if(u&&!u.value&&m.r.unit)u.value=m.r.unit;}
+    r.classList.add('dw-rbok');
+    if(ri&&ri.dataset.rb==='1'&&(m.how!=='exact'||t==='labour'))txt='Rate book: '+m.r.desc+' — £'+dwGbp(m.r.rate)+(m.r.unit?'/'+m.r.unit:'');
+  }else{
+    r.classList.add('dw-norb');
+    txt=m?'“'+m.r.desc+'” has no rate in the rate book — price it here or on Rates':'Not in rate book — price this line';
+  }
+  if(!txt){if(fl)fl.remove();return;}
+  if(!fl){fl=document.createElement('div');fl.className='dw-rbflag';r.appendChild(fl);}
+  fl.textContent=txt;
+  dwRecalcRow(r);
 }
 const dwCfg={
   labour:[{k:'name',lab:'Operative',ph:'Select crew…',sel:DW_FIRM_CREW,wide:1},{k:'role',lab:'Role / Trade',ph:'Role / trade',list:'dw_dl_trades'},{k:'hours',lab:'Hours',ph:'0',num:1},{k:'rate',lab:'Rate (£)',ph:'0.00',num:1,m:1},{k:'total',lab:'Total (£)',out:1,m:1}],
@@ -4221,16 +4305,19 @@ function dwCombo(inp,getOpts,onPick,onDelete){
      Fixed positioning anchored to the input dodges all clipping. */
   const pop=document.createElement('div');pop.className='dw-cpop';pop.hidden=true;document.body.appendChild(pop);
   const place=()=>{const r=inp.getBoundingClientRect();const below=window.innerHeight-r.bottom;pop.style.left=r.left+'px';pop.style.width=r.width+'px';pop.style.maxHeight=Math.max(140,Math.min(300,below-12))+'px';pop.style.top=r.bottom+'px';};
-  const paint=()=>{
+  const paint=e=>{
     const all=(getOpts()||[]).filter(Boolean);
     // Forgiving match: collapse "ton"/"tonne" to the "t" the names abbreviate, then
     // ignore spaces/punctuation — so "9Ton", "9 ton", "9t" and "9T du" all find
     // "9T Dumper", and "type1" finds "Type 1 MOT". The same collapse runs on both the
     // option and what's typed, so nothing that matched before stops matching.
     const norm=s=>String(s).toLowerCase().replace(/tonnes?|tons?/g,'t').replace(/[^a-z0-9]+/g,'');
-    const f=norm(inp.value||'');
+    const f=e&&e.type==='focus'?'':norm(inp.value||'');   // tapping a filled box shows the whole list
+    const raw=getOpts()||[],rbSet=raw.rbCount?new Set(raw.slice(0,raw.rbCount)):null;
     const list=f?all.filter(v=>norm(v).includes(f)):all;
-    pop.innerHTML=list.length?list.slice(0,120).map(v=>`<div class="dw-copt" role="option" data-val="${esc(v)}">${esc(v)}${onDelete?`<button type="button" class="dw-del-opt" data-del="${esc(v)}" aria-label="Remove ${esc(v)} from the list">×</button>`:''}</div>`).join(''):`<div class="dw-copt none">${all.length?'No match — type your own and it still saves':'Type the material — it will save'}</div>`;
+    const opt=v=>`<div class="dw-copt" role="option" data-val="${esc(v)}">${esc(v)}${onDelete?`<button type="button" class="dw-del-opt" data-del="${esc(v)}" aria-label="Remove ${esc(v)} from the list">×</button>`:''}</div>`;
+    const shown=list.slice(0,120),nRB=rbSet?shown.filter(v=>rbSet.has(v)).length:0;
+    pop.innerHTML=shown.length?(nRB?'<div class="dw-chd">From the rate book</div>'+shown.filter(v=>rbSet.has(v)).map(opt).join('')+(nRB<shown.length?'<div class="dw-chd">Not in the rate book — the office prices these</div>'+shown.filter(v=>!rbSet.has(v)).map(opt).join(''):''):shown.map(opt).join('')):`<div class="dw-copt none">${all.length?'No match — type your own and it still saves':'Type the material — it will save'}</div>`;
     place();pop.hidden=false;
   };
   const reposition=()=>{if(!pop.hidden)place();};
@@ -4321,6 +4408,13 @@ function dwBuild(){
     .dw-del-opt:hover{background:#f6e3df}
     .dw-copt:hover,.dw-copt.active{background:#eef3f8}
     .dw-copt.none{color:#8a909b;cursor:default;font-style:italic}
+    .dw-chd{padding:7px 12px 5px;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#6b7280;background:#f6f3ee;border-top:1px solid #ebe5da}
+    #dw-ov .dw-rbflag{flex:1 1 100%;order:99;font-size:.8rem;color:#4b5563;margin-top:-2px}
+    #dw-ov .dw-row.dw-norb .dw-rbflag{color:#a1401f;font-weight:600}
+    #dw-ov .dw-row.dw-norb{background:#fff6ef}
+    #dw-ov .dw-rbsum{font-size:.88rem;margin:8px 0 0;padding:8px 10px;border-radius:8px;background:#eef5ee;color:#24502f}
+    #dw-ov .dw-rbsum.bad{background:#fff1e8;color:#8a3415}
+    #dw-ov .dw-rbsum:empty{display:none}
     #dw-ov .dw-sum{margin-top:14px;border-top:2px solid var(--band,#273E57)}
     #dw-ov .dw-sumrow{display:flex;justify-content:space-between;align-items:center;padding:8px 2px;border-bottom:1px solid var(--line,#eee)}
     #dw-ov .dw-sumrow.grand{font-weight:700;font-size:1.12rem;border-bottom:0}
@@ -4368,6 +4462,7 @@ function dwBuild(){
     #dw-ov .dw-chip{border:1px solid #b9c3cf;border-radius:999px;padding:8px 12px;background:#fff;font:inherit;font-size:.88rem;font-weight:600;color:#273E57;cursor:pointer;line-height:1.1}
     #dw-ov .dw-chip.on{background:#273E57;color:#fff;border-color:#273E57}
     #dw-ov .dw-chip.sug{border-style:dashed;background:#faf8f4}
+    #dw-ov .dw-chip.sug.on{background:#273E57;border-style:solid}
     #dw-ov .dw-allh{align-items:center;gap:8px;margin:0 0 6px;font-size:.88rem;color:#5a6472}
     #dw-ov .dw-allh input{width:76px;padding:8px}
     #dw-ov .dw-copy{gap:8px;flex-wrap:wrap;margin:2px 0 10px}
@@ -4443,6 +4538,7 @@ function dwBuild(){
       <div class="dw-sec"><div class="dw-sec-h">Summary of Costs</div><div class="dw-sec-b">
         ${field('f_notes','Additional Notes',{ta:1,ph:'Anything else to record…'})}
         <div class="dw-hirelist" data-hirelist></div>
+        <div class="dw-rbsum dw-m" data-rbsum></div>
         <div class="dw-sum">
           ${sumrow('Labour Total (£)','labour',1)}${sumrow('Plant Total (£)','plant',1)}${sumrow('Materials Total (£)','mat',1)}${sumrow('Sub-total (£)','sub',1)}
           <div class="dw-sumrow" data-money-summary><span>Markup / OH&amp;P (%)</span><input data-f="f_markup" inputmode="decimal" placeholder="0"></div>
@@ -4556,22 +4652,20 @@ function dwMakeRow(ov,type,data){
   r.appendChild(del);
   r.addEventListener('input',()=>{dwRecalcRow(r);dwRecalc(ov);});
   r.addEventListener('change',()=>{dwRecalcRow(r);dwRecalc(ov);});
+  if(type==='labour'){['name','role'].forEach(k=>{const i=r.querySelector('[data-k="'+k+'"]');if(i)i.addEventListener('change',()=>{dwPriceRow(r,1);dwRecalc(ov);});});}
+  {const ri=r.querySelector('[data-k="'+(type==='mat'?'cost':'rate')+'"]');if(ri)ri.addEventListener('input',()=>{ri.dataset.rb='';});}
   if(type==='plant'){const pd=r.querySelector('[data-k="desc"]');if(pd){dwCombo(pd,dwPlantList);pd.addEventListener('change',()=>{dwFillPlantRate(ov,r,pd.value);if(NEW){const h=r.querySelector('[data-k="hours"]');if(h&&!h.value&&pd.value.trim())h.value='1';dwPaintChips(ov);}});pd.addEventListener('input',()=>dwFillPlantRate(ov,r,pd.value));}}
   if(type==='plant'){const hc=r.querySelector('[data-k="hired"]');const sync=()=>r.classList.toggle('dw-hired',!!(hc&&hc.checked));if(hc)hc.addEventListener('change',sync);sync();}
   if(type==='mat'){const md=r.querySelector('[data-k="desc"]');if(md){dwCombo(md,dwMatList);md.addEventListener('input',()=>dwFillMatRate(ov,r,md.value));md.addEventListener('change',()=>{dwFillMatRate(ov,r,md.value);if(NEW){dwFillMatUnit(r,md.value);dwPaintChips(ov);}});}}
   if(type==='labour'&&NEW)r.addEventListener('change',()=>{ov._labTouched=true;dwPaintChips(ov);});
-  if(data&&Object.keys(data).length)dwRecalcRow(r);
+  if(data&&Object.keys(data).length){dwPriceRow(r);dwRecalcRow(r);}
   return r;
 }
 /* Director only: picking a material fills its rate-book unit cost (+ unit if blank).
    Crew never reach this branch — their money columns are hidden and no rate loads. */
 function dwFillMatRate(ov,r,name){
   if(DWME.role!=='director')return;
-  const m=dwMatRate(name);if(!m)return;
-  const cost=r.querySelector('[data-k="cost"]'),unit=r.querySelector('[data-k="unit"]');
-  if(cost&&m.rate)cost.value=m.rate;
-  if(unit&&m.unit&&!unit.value)unit.value=m.unit;
-  dwRecalcRow(r);dwRecalc(ov);
+  dwPriceRow(r,1);dwRecalcRow(r);dwRecalc(ov);
 }
 /* Remember a typed-in plant / machine (e.g. "Bench saw from Travis Perkins") so
    it's offered next time and syncs across devices. Director only — it's saved to
@@ -4588,9 +4682,7 @@ function dwRememberPlant(name){
 /* Director only: picking plant fills its day rate from the rate card. */
 function dwFillPlantRate(ov,r,name){
   if(DWME.role!=='director')return;
-  const m=dwMatRate(name);if(!m||!m.rate)return;
-  const rate=r.querySelector('[data-k="rate"]');if(rate)rate.value=m.rate;
-  dwRecalcRow(r);dwRecalc(ov);
+  dwPriceRow(r,1);dwRecalcRow(r);dwRecalc(ov);
 }
 function dwRecalcRow(r){
   const type=r.dataset.type,get=k=>{const i=r.querySelector('[data-k="'+k+'"]');return i?num(i.value):0;};
@@ -4609,6 +4701,10 @@ function dwRecalc(ov){
   const hl=ov.querySelector('[data-hirelist]');
   if(hl){const items=[];ov.querySelectorAll('[data-rows="plant"] .dw-row.dw-hired').forEach(r=>{const v=k=>{const i=r.querySelector('[data-k="'+k+'"]');return i?String(i.value||'').trim():'';};const d=v('desc')||'(plant not selected)',f=v('hiredfrom'),n=v('hours');items.push('<li>'+esc(d)+(f?' — from '+esc(f):'')+(n?' · '+esc(n)+' day'+(n==='1'?'':'s'):'')+'</li>');});
     hl.innerHTML=items.length?'<b>Hired-in plant</b><ul style="margin:6px 0 0 18px;padding:0">'+items.join('')+'</ul>':'';}
+  const rs=ov.querySelector('[data-rbsum]');
+  if(rs){const bad=ov.querySelectorAll('.dw-row.dw-norb').length,ok=ov.querySelectorAll('.dw-row.dw-rbok').length;
+    rs.className='dw-rbsum dw-m'+(bad?' bad':'');
+    rs.textContent=DWME.role!=='director'||!(bad||ok)?'':bad?bad+' line'+(bad===1?' isn’t':'s aren’t')+' in the rate book — price '+(bad===1?'it':'them')+' (marked in orange).':'Every line is priced from your rate book.';}
 }
 
 /* attachments — the new sheet uploads each photo to Storage as it's added (paths, not
@@ -5798,11 +5894,13 @@ function dwCrewNames(){
   const out=[...new Set([...t,(DWME.name||'').trim()].map(s=>String(s||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   return out.length>1?out:[...new Set([...out,...DW_FIRM_CREW])];
 }
-function dwTradeList(){return [...new Set([...DW_TRADES,...(DW_TEAM||[]).map(x=>x.trade).filter(Boolean)])];}
-function dwTradeOf(name){const n=String(name||'').trim().toLowerCase();const x=(DW_TEAM||[]).find(t=>String(t.name).toLowerCase()===n);if(x&&x.trade)return x.trade;if(DWME.role==='director'){try{const e=list('employees').find(e=>(e.name||'').trim().toLowerCase()===n);if(e&&e.role)return e.role;}catch(e){}}return '';}
+function dwTradeList(){const rb=dwRBNames('labour'),rbk=rb.map(dwK);return dwRBFirst(rb,[...DW_TRADES,...(DW_TEAM||[]).map(x=>x.trade)].filter(t=>t&&!rbk.some(k=>k.includes(dwK(t)))));}
+function dwTradeOf(name){const n=String(name||'').trim().toLowerCase();const x=(DW_TEAM||[]).find(t=>String(t.name).toLowerCase()===n);if(x&&x.trade)return dwRoleFor(x.trade);if(DWME.role==='director'){try{const e=list('employees').find(e=>(e.name||'').trim().toLowerCase()===n);if(e&&e.role)return dwRoleFor(e.role);}catch(e){}}return '';}
 function dwLoadTeam(){if(!SB)return Promise.resolve();return SB.rpc('crew_dw_team').then(r=>{if(r&&!r.error&&Array.isArray(r.data)&&r.data.length)DW_TEAM=r.data.filter(x=>x&&x.name);}).catch(()=>{});}
-function dwLoadUnits(){if(!SB)return Promise.resolve();return SB.rpc('crew_dw_units').then(r=>{if(r&&!r.error&&Array.isArray(r.data))r.data.forEach(x=>{if(x&&x.name&&x.unit)DW_UNITMAP[String(x.name).trim().toLowerCase()]=x.unit;});}).catch(()=>{});}
-function dwFillMatUnit(r,name){const u=r.querySelector('[data-k="unit"]');if(!u||u.value)return;let unit=DW_UNITMAP[String(name||'').trim().toLowerCase()];if(!unit&&DWME.role==='director'){const m=dwMatRate(name);unit=m&&m.unit;}if(unit)u.value=unit;}
+function dwLoadUnits(){if(!SB)return Promise.resolve();
+  if(DWME.role!=='director')SB.rpc('crew_rate_lines').then(r=>{if(r&&!r.error&&Array.isArray(r.data)&&r.data.length)DW_RB_CREW=r.data.filter(x=>x&&x.name).map(x=>({cat:String(x.cat||''),desc:String(x.name).trim(),unit:String(x.unit||'').trim()}));}).catch(()=>{});
+  return SB.rpc('crew_dw_units').then(r=>{if(r&&!r.error&&Array.isArray(r.data))r.data.forEach(x=>{if(x&&x.name&&x.unit)DW_UNITMAP[String(x.name).trim().toLowerCase()]=x.unit;});}).catch(()=>{});}
+function dwFillMatUnit(r,name){const u=r.querySelector('[data-k="unit"]');if(!u||u.value)return;const m=dwRBMatch('mat',name);const unit=(m&&m.r.unit)||DW_UNITMAP[String(name||'').trim().toLowerCase()];if(unit)u.value=unit;}
 function dwSetPInfo(rows){(rows||[]).forEach(x=>{if(!x||!x.name)return;const k=String(x.name).trim().toLowerCase();const o=DW_PINFO[k]||{};DW_PINFO[k]={site:o.site||x.site||'',client:o.client||x.client||''};});}
 function dwPinfo(job){
   const k=String(job||'').trim().toLowerCase();if(!k)return {};
@@ -6011,11 +6109,11 @@ function dwPaintChips(ov){
     lc.innerHTML=names.length?'<span class="dw-chiph">Tap a name to add or remove</span>'+names.map(n=>chip('labour',n,have.has(n.toLowerCase()))).join(''):'';}
   const pc=ov.querySelector('[data-chips="plant"]');
   if(pc){const have=new Set(dwRowsOf(ov,'plant').map(r=>dwRowVal(r,'desc').toLowerCase()).filter(Boolean));
-    const site=[...new Set(ov._plantSug||[])];const last=[...new Set(((ov._last&&ov._last.lines&&ov._last.lines.plant)||[]).map(r=>String(r.desc||'').trim()).filter(v=>v&&!site.some(s=>s.toLowerCase()===v.toLowerCase())))];
+    const site=[...new Set(ov._plantSug||[])];const last=[...new Set(((ov._last&&ov._last.lines&&ov._last.lines.plant)||[]).map(r=>dwRBName('plant',String(r.desc||'').trim())).filter(v=>v&&!site.some(s=>s.toLowerCase()===v.toLowerCase())))];
     pc.innerHTML=(site.length?'<span class="dw-chiph">On site today — tap to add</span>'+site.map(v=>chip('plant',v,have.has(v.toLowerCase()),1)).join(''):'')+(last.length?'<span class="dw-chiph">On the last sheet — tap to add</span>'+last.map(v=>chip('plant',v,have.has(v.toLowerCase()),1)).join(''):'');}
   const mc=ov.querySelector('[data-chips="mat"]');
   if(mc){const have=new Set(dwRowsOf(ov,'mat').map(r=>dwRowVal(r,'desc').toLowerCase()).filter(Boolean));
-    const last=[...new Set(((ov._last&&ov._last.lines&&ov._last.lines.mat)||[]).map(r=>String(r.desc||'').trim()).filter(Boolean))];
+    const last=[...new Set(((ov._last&&ov._last.lines&&ov._last.lines.mat)||[]).map(r=>dwRBName('mat',String(r.desc||'').trim())).filter(Boolean))];
     mc.innerHTML=last.length?'<span class="dw-chiph">On the last sheet — tap to add</span>'+last.map(v=>chip('mat',v,have.has(v.toLowerCase()),1)).join(''):'';}
 }
 function dwChip(ov,t,v){
@@ -6026,7 +6124,7 @@ function dwChip(ov,t,v){
     const known=(ov._lads||[]).find(x=>String(x.name).toLowerCase()===lv);const allh=ov.querySelector('[data-allh]');
     const first=dwRowsOf(ov,'labour').map(r=>dwRowVal(r,'hours')).find(Boolean);
     const h=known&&num(known.hours)?String(+known.hours):(allh&&allh.value.trim())||first||'';
-    const r=dwAddLine(ov,'labour',{name:v,role:(known&&known.trade)||dwTradeOf(v),hours:h});if(!(known&&num(known.hours))&&h&&allh&&allh.value.trim()===h)r.dataset.allh='1';
+    const r=dwAddLine(ov,'labour',{name:v,role:(known&&known.trade&&dwRoleFor(known.trade))||dwTradeOf(v),hours:h});if(!(known&&num(known.hours))&&h&&allh&&allh.value.trim()===h)r.dataset.allh='1';
   }else if(t==='plant'){dwAddLine(ov,'plant',{desc:v,hours:'1'});}
   else{const lr=((ov._last&&ov._last.lines&&ov._last.lines.mat)||[]).find(r=>String(r.desc||'').trim().toLowerCase()===lv);const r=dwAddLine(ov,'mat',{desc:v,unit:(lr&&lr.unit)||''});dwFillMatUnit(r,v);const qy=r.querySelector('[data-k="qty"]');if(qy)setTimeout(()=>{try{qy.focus();}catch(e){}},30);}
   if(t==='labour')ov._labTouched=true;
@@ -6064,10 +6162,10 @@ function dwJobPrefill(ov){
   const rpcRows=(n,a)=>SB?Promise.resolve().then(()=>SB.rpc(n,a)).then(r=>r&&!r.error&&Array.isArray(r.data)?r.data:null).catch(()=>null):Promise.resolve(null);
   Promise.all([rpcRows('crew_job_lads',{p_pid:job,p_day:day}),rpcRows('crew_job_plant',{p_pid:job,p_day:day}),dwLastSheetData(job,ov.dataset.id)]).then(([lads,plant,last])=>{
     if(ov._prefKey!==key||!ov.classList.contains('show'))return;
-    ov._lads=(lads||[]).filter(x=>x&&x.name);ov._plantSug=(plant||[]).map(x=>x&&(x.name||x)).filter(v=>typeof v==='string'&&v);ov._last=last;
+    ov._lads=(lads||[]).filter(x=>x&&x.name);ov._plantSug=[...new Set((plant||[]).map(x=>x&&(x.name||x)).filter(v=>typeof v==='string'&&v).map(v=>dwRBName('plant',v)))];ov._last=last;
     if(lads&&lads.length&&!ov._labTouched&&!ov.dataset.id){
       const me=String(DWME.name||'').trim().toLowerCase();
-      const rows=ov._lads.map(x=>({name:x.name,role:x.trade||dwTradeOf(x.name),hours:x.hours!=null&&num(x.hours)?String(+x.hours):''}));
+      const rows=ov._lads.map(x=>({name:x.name,role:(x.trade&&dwRoleFor(x.trade))||dwTradeOf(x.name),hours:x.hours!=null&&num(x.hours)?String(+x.hours):''}));
       if(me&&!rows.some(r=>r.name.toLowerCase()===me))rows.unshift({name:DWME.name,role:dwTradeOf(DWME.name),hours:''});
       rows.sort((a,b)=>(b.name.toLowerCase()===me)-(a.name.toLowerCase()===me));
       dwSetLabour(ov,rows);
