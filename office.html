@@ -5059,7 +5059,10 @@ function renderChrome(badge){
   sh.className='sheet-on';
   const head=t=>`<div class="sh-h"><h3>${t}</h3><button type="button" class="btn sm ghost" data-act="sheet" data-v="">Close</button></div>`;
   if(ui.sheet==='more'){
-    const rest=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0]));
+    // On desktop the primary sections are already visible as tabs, so the More menu only lists the
+    // overflow (Rate book onwards). On a phone the top tabs are hidden, so More lists them all.
+    const OVF=['rates','team','crew','bin'],desk=window.matchMedia&&window.matchMedia('(min-width:761px)').matches;
+    const rest=TABS.filter(t=>!BNAV.some(b=>b[0]===t[0])).filter(t=>!desk||OVF.includes(t[0]));
     sh.innerHTML=`<div class="sh-back" data-act="sheet" data-v=""></div><div class="sh-box">${head('More')}<button type="button" class="sh-search" data-act="searchOpen">🔍 Search clients, jobs, addresses, POs, invoices…</button><div class="sh-grid">${rest.map(([k,l])=>`<button type="button" class="sh-item${ui.tab===k?' on':''}" data-act="tab" data-tab="${k}">${l}${badge[k]?`<span class="count">${badge[k]}</span>`:''}</button>`).join('')}</div></div>`;
   }else if(ui.sheet==='plus'){
     const it=(v,ic,l,sub)=>`<button type="button" class="sh-add" data-act="plusDo" data-v="${v}"><span class="sh-ic">${ic}</span><span><b>${l}</b><span class="sub">${sub}</span></span></button>`;
