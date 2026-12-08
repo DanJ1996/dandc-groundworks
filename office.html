@@ -149,6 +149,9 @@ tr.inactive td{opacity:.55}
 .hp-tile.ok{border-style:solid;border-color:#2e7d32}.hp-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hp-ic{font-size:1.8rem}.hp-l{position:relative;z-index:1;font-weight:700;font-size:.9rem;background:rgba(255,255,255,.88);border-radius:6px;padding:2px 8px}
 .hp-tile.ok .hp-l{position:absolute;left:6px;bottom:6px;color:#1f5f24}
+.hs-wrap{position:relative}.hs-pad{width:100%;height:170px;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none;display:block}
+.hs-clear{position:absolute;top:6px;right:6px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:.8rem;cursor:pointer}
+.hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hc-wait{margin-top:4px;color:#8a6100}.hc-done{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef6ee}.hc-tick{color:#2e7d32;font-weight:800}.bad-t{color:#b3402f}
 .hc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:6px}.hc-ph{display:block;text-align:left;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:.75rem;cursor:pointer}.hc-load{display:flex;align-items:center;justify-content:center;aspect-ratio:4/3;border-radius:6px;background:var(--sunk);color:var(--muted)}.hc-ph img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--sunk)}
 .hire-kitl{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer}
@@ -2009,12 +2012,104 @@ const hireSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.hire)||{};write('biz_
 const hireItems=()=>list('hire_items').sort((a,b)=>(num(a.order)-num(b.order))||byName(a,b));
 const hireBookings=()=>list('hire_bookings');
 /* ---- delivery & collection checks (done by the driver on the lads' app) ---- */
-const hirePeople=()=>(PEOPLE||[]).filter(p=>p&&p.full_name&&p.role!=='director').sort((a,b)=>a.full_name.localeCompare(b.full_name));
+const hirePeople=()=>(PEOPLE||[]).filter(p=>p&&p.full_name).sort((a,b)=>a.full_name.localeCompare(b.full_name));
 function hireDefDriver(){const c=hireCfg().raw.driver;if(c)return c;const d=hirePeople().find(p=>/^dav(e|id)\b/i.test(p.full_name.trim()));return d?d.id:'';}
 const hireDriverName=id=>{const p=(PEOPLE||[]).find(x=>x.id===id);return p?p.full_name:'';};
 function hireDriverSel(cur,attrs){const ppl=hirePeople();const opts=`<option value="">— nobody yet —</option>`+ppl.map(x=>`<option value="${esc(x.id)}"${x.id===cur?' selected':''}>${esc(x.full_name)}</option>`).join('')+(cur&&!ppl.some(x=>x.id===cur)?`<option value="${esc(cur)}" selected>${esc(hireDriverName(cur)||'Someone')}</option>`:'');return `<label class="f"><span>Who delivers &amp; collects</span><select ${attrs}>${opts}</select></label>`;}
 const hireCheck=(bid,kind)=>(S.hire_checks||{})[bid+'__'+kind]||null;
 const HIREIMG={};
+/* ===== shared delivery / collection checklist (driver's app AND directors' office) =====
+   env = {uid, jobs(), render(), upload(path,blob), sign(path), send(job,data), after()} */
+const HR={open:null,drafts:{},img:{}};
+const HSIDES=['Front','Back','Left side','Right side'];
+const hrKey=j=>j.id+'__'+j.kind;
+const hrEnv=()=>document.body.classList.contains('crew-mode')?window.__hrCrewEnv:HR_OFFICE;
+function hrDraft(k){if(!HR.drafts[k]){let d=null;try{d=JSON.parse(localStorage.getItem('dc-hd-'+k)||'null');}catch(e){}HR.drafts[k]=d||{done:false,fuel:'',note:'',photos:{},sig:'',signer:'',nosig:false};}return HR.drafts[k];}
+function hrKeep(k){const d=HR.drafts[k];if(!d)return;const keep={...d,photos:{}};Object.keys(d.photos||{}).forEach(x=>{if(d.photos[x]&&d.photos[x].path)keep.photos[x]={path:d.photos[x].path};});try{localStorage.setItem('dc-hd-'+k,JSON.stringify(keep));}catch(e){}}
+const hrMaps=a=>(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'https://maps.apple.com/?q=':'https://www.google.com/maps/search/?api=1&query=')+encodeURIComponent(a||'');
+const hrDay=d=>{if(!d)return '';const t=todayISO();if(d===t)return 'Today';if(d===addDays(t,1))return 'Tomorrow';if(d<t)return 'Overdue · '+fmtD(d,true);return fmtD(d,true);};
+const hrMachines=j=>(j.machines&&j.machines.length?j.machines:['Machine']);
+function hrReady(j){const d=hrDraft(hrKey(j)),ms=hrMachines(j);const need=ms.length*HSIDES.length;const got=ms.reduce((n,m,mi)=>n+HSIDES.filter((x,si)=>d.photos[mi+'|'+si]&&d.photos[mi+'|'+si].path).length,0);
+  const signed=d.nosig||(!!d.sig&&!!(d.signer||'').trim());return {d,need,got,signed,ok:d.done&&!!d.fuel&&got===need&&signed};}
+function hrView(env,title,intro){
+  if(!env)return '';
+  const jobs=env.jobs()||[];
+  if(HR.open){const j=jobs.find(x=>hrKey(x)===HR.open);if(j)return hrCheckView(j);HR.open=null;}
+  const rows=jobs.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+  const card=j=>{const del=j.kind==='delivery';const late=j.date&&j.date<todayISO();
+    return `<li class="item hj"><div class="item-main"><div class="hj-top"><span class="pill ${del?'good':'warn'}">${del?'Deliver':'Collect'}</span> <span class="pill ${late?'bad':'warn'}">${esc(hrDay(j.date)||'No date')}</span></div>
+      <strong class="hj-kit">${esc(hrMachines(j).join(', '))}</strong>
+      ${j.site?`<a class="hj-addr" href="${esc(hrMaps(j.site))}" target="_blank" rel="noopener">📍 ${esc(j.site)}</a>`:'<div class="sub">No address yet — check the booking</div>'}
+      <div class="sub">${esc(j.customer||'')}${j.phone?` · <a href="tel:${esc(String(j.phone).replace(/[^+\d]/g,''))}">${esc(j.phone)}</a>`:''}</div>
+      <button type="button" class="btn hj-go" data-hgo="${esc(hrKey(j))}">${del?'Start delivery checklist':'Start collection checklist'}</button></div></li>`;};
+  return `<div class="head"><div><h2>${esc(title)}</h2><p class="sub">${intro||'Plant to drop off and collect. Tap the address for directions, then do the checklist on site.'}</p></div></div><section class="panel">${rows.length?`<ul class="items">${rows.map(card).join('')}</ul>`:empty('Nothing to move','When plant is booked out with you as the driver, it shows here.')}</section>`;
+}
+function hrLeft(j,R){const del=j.kind==='delivery',d=R.d;const left=[!d.done?'tick '+(del?'delivered':'collected'):'',!d.fuel?'answer the fuel':'',R.got<R.need?(R.need-R.got)+' photo'+(R.need-R.got>1?'s':'')+' to take':'',!R.signed?'customer signature':''].filter(Boolean);
+  return left.length?'Still to do: '+left.join(' · '):'All done — ready to send.';}
+function hrCheckView(j){
+  const del=j.kind==='delivery',k=hrKey(j),R=hrReady(j),d=R.d,ms=hrMachines(j);
+  const tile=(mi,si)=>{const ph=d.photos[mi+'|'+si];const src=ph&&(ph.local||HR.img[ph.path]);
+    return `<label class="hp-tile${ph&&ph.path?' ok':''}">${src?`<img alt="" src="${esc(src)}">`:`<span class="hp-ic">📷</span>`}<span class="hp-l">${ph&&ph.busy?'Uploading…':ph&&ph.path?'✓ '+HSIDES[si]:HSIDES[si]}</span><input type="file" accept="image/*" capture="environment" data-hphoto="${esc(k)}" data-m="${mi}" data-s="${si}" hidden></label>`;};
+  const fuelQ=del?`<label class="hc-row"><input type="checkbox" data-hfuel="${esc(k)}" value="full"${d.fuel==='full'?' checked':''}> <span>Full of fuel</span></label>`
+    :`<div class="hc-row hc-fuel"><span>Fuel on return</span><label><input type="radio" name="hfuel" data-hfuel="${esc(k)}" value="full"${d.fuel==='full'?' checked':''}> Full</label><label><input type="radio" name="hfuel" data-hfuel="${esc(k)}" value="not_full"${d.fuel==='not_full'?' checked':''}> Not full</label></div>`;
+  const sigBox=`<section class="panel"><div class="panel-h"><h3>Customer signature</h3><span class="sub">${del?'accepting delivery':'confirming collection'}</span></div><div class="panel-b">
+    ${d.nosig?'':`<div class="hs-wrap"><canvas class="hs-pad" data-hpad="${esc(k)}"></canvas><button type="button" class="hs-clear" data-hpadclear="${esc(k)}">Clear</button></div>
+    <label class="f full" style="margin-top:8px"><span>Print name</span><input id="hs-name-${esc(k)}" data-hsigner="${esc(k)}" value="${esc(d.signer||'')}" autocomplete="off"></label>
+    <p class="sub" style="margin:6px 0 0">By signing, the customer confirms the equipment was ${del?'delivered':'collected'} in the condition shown in the photos${del?' and accepts the hire terms':''}.</p>`}
+    <label class="hc-row" style="margin-top:6px"><input type="checkbox" data-hnosig="${esc(k)}"${d.nosig?' checked':''}> <span>Customer not on site to sign</span></label></div></section>`;
+  return `<div class="head"><div><button type="button" class="btn ghost sm" data-hback>‹ Back</button><h2 style="margin-top:8px">${del?'Delivery':'Collection'} checklist</h2><p class="sub">${esc(hrMachines(j).join(', '))} · ${esc(j.customer||'')}</p></div></div>
+  <section class="panel"><div class="panel-b">
+    ${j.site?`<a class="hj-addr" href="${esc(hrMaps(j.site))}" target="_blank" rel="noopener">📍 ${esc(j.site)}</a>`:''}
+    <label class="hc-row"><input type="checkbox" data-hdone="${esc(k)}"${d.done?' checked':''}> <span>${del?'Delivered to site':'Collected from site'}</span></label>
+    ${fuelQ}
+  </div></section>
+  ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div></section>`).join('')}
+  <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks, hours reading)</span><textarea id="hs-note-${esc(k)}" rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label></div></section>
+  ${sigBox}
+  <section class="panel"><div class="panel-b"><p class="sub" style="margin:0 0 8px" data-hleft>${esc(hrLeft(j,R))}</p>
+    <button type="button" class="btn" style="width:100%" data-hsend="${esc(k)}"${R.ok?'':' disabled'}>${del?'Send delivery to the office':'Send collection to the office'}</button></div></section>`;
+}
+/* after the checklist is on screen: wire up the signature pad and restore what was drawn */
+function hrMount(root){const cv=root&&root.querySelector('canvas[data-hpad]');if(!cv)return;const k=cv.getAttribute('data-hpad');const d=hrDraft(k);const pad=dwInitPad(cv);
+  setTimeout(()=>{pad.size();if(d.sig)pad.load(d.sig);},20);
+  const save=()=>{setTimeout(()=>{const v=pad.data();if(v){d.sig=v;hrKeep(k);hrRefreshLeft(k);}},0);};
+  cv.addEventListener('touchend',save);cv.addEventListener('mouseup',save);cv._hrpad=pad;}
+function hrRefreshLeft(k){/* update the send button without redrawing (keeps the pad intact) */const env=hrEnv();if(!env)return;const j=(env.jobs()||[]).find(x=>hrKey(x)===k);if(!j)return;const R=hrReady(j);const b=document.querySelector('[data-hsend]');if(b)b.disabled=!R.ok;const l=document.querySelector('[data-hleft]');if(l)l.textContent=hrLeft(j,R);}
+async function hrShrink(file){try{const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',0.8));}catch(e){return file;}}
+async function hrPhoto(k,mi,si,file){const env=hrEnv();if(!env)return;const d=hrDraft(k);const key=mi+'|'+si;const local=URL.createObjectURL(file);d.photos[key]={busy:true,local};env.render();
+  const [bid,kind]=k.split('__');const path=`hire-checks/${env.uid}/${bid}/${kind}/${mi}-${si}-${Date.now()}.jpg`;
+  const blob=await hrShrink(file);let r;try{r=await env.upload(path,blob);}catch(e){r={error:e};}
+  if(!r||r.error){delete d.photos[key];toast('Photo not uploaded — check your signal and try again');env.render();return;}
+  d.photos[key]={path,local};hrKeep(k);env.render();}
+async function hrOpen(k){const env=hrEnv();if(!env)return;HR.open=k;env.render();window.scrollTo(0,0);const d=hrDraft(k);const need=Object.values(d.photos).map(x=>x&&x.path).filter(p=>p&&!HR.img[p]);
+  if(need.length){await Promise.all(need.map(p=>env.sign(p).then(r=>{if(r&&r.data&&r.data.signedUrl)HR.img[p]=r.data.signedUrl;}).catch(()=>{})));env.render();}}
+function hrSend(k){const env=hrEnv();if(!env)return;const j=(env.jobs()||[]).find(x=>hrKey(x)===k);if(!j)return;const R=hrReady(j);if(!R.ok){toast('Finish the checklist first');return;}const d=R.d;
+  const photos=[];hrMachines(j).forEach((m,mi)=>HSIDES.forEach((x,si)=>{const ph=d.photos[mi+'|'+si];if(ph&&ph.path)photos.push({machine:m,side:x,path:ph.path});}));
+  const b=document.querySelector('[data-hsend]');if(b){b.disabled=true;b.textContent='Sending…';}
+  const data={done:true,fuel:d.fuel,note:(d.note||'').trim(),photos,signature:d.nosig?'':d.sig,signer:d.nosig?'':(d.signer||'').trim(),nosig:!!d.nosig};
+  Promise.resolve().then(()=>env.send(j,data)).then(()=>{try{localStorage.removeItem('dc-hd-'+k);}catch(e){}delete HR.drafts[k];HR.open=null;toast(j.kind==='delivery'?'Delivery logged — the office has it':'Collection logged — the office has it');return env.after();})
+    .catch(()=>{toast('Not sent — check your signal and try again');env.render();});}
+document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
+  const g=t.closest('[data-hgo]');if(g){hrOpen(g.getAttribute('data-hgo'));return;}
+  if(t.closest('[data-hback]')){HR.open=null;const env=hrEnv();if(env)env.render();window.scrollTo(0,0);return;}
+  const sd=t.closest('[data-hsend]');if(sd){hrSend(sd.getAttribute('data-hsend'));return;}
+  const pc=t.closest('[data-hpadclear]');if(pc){const k=pc.getAttribute('data-hpadclear');const cv=document.querySelector('canvas[data-hpad]');if(cv&&cv._hrpad)cv._hrpad.clear();hrDraft(k).sig='';hrKeep(k);hrRefreshLeft(k);return;}});
+document.addEventListener('change',e=>{const t=e.target;if(!t||!t.hasAttribute)return;const env=hrEnv();
+  if(t.hasAttribute('data-hphoto')){const f=t.files&&t.files[0];t.value='';if(f)hrPhoto(t.getAttribute('data-hphoto'),+t.getAttribute('data-m'),+t.getAttribute('data-s'),f);return;}
+  if(t.hasAttribute('data-hdone')){const k=t.getAttribute('data-hdone');hrDraft(k).done=t.checked;hrKeep(k);if(env)env.render();return;}
+  if(t.hasAttribute('data-hfuel')){const k=t.getAttribute('data-hfuel');hrDraft(k).fuel=t.type==='checkbox'?(t.checked?'full':''):t.value;hrKeep(k);if(env)env.render();return;}
+  if(t.hasAttribute('data-hnosig')){const k=t.getAttribute('data-hnosig');hrDraft(k).nosig=t.checked;hrKeep(k);if(env)env.render();return;}});
+document.addEventListener('input',e=>{const t=e.target;if(!t||!t.hasAttribute)return;
+  if(t.hasAttribute('data-hnote')){const k=t.getAttribute('data-hnote');hrDraft(k).note=t.value;hrKeep(k);return;}
+  if(t.hasAttribute('data-hsigner')){const k=t.getAttribute('data-hsigner');hrDraft(k).signer=t.value;hrKeep(k);hrRefreshLeft(k);return;}});
+/* the office side: directors doing a delivery themselves */
+const hrOfficeJobs=()=>hireBookings().filter(b=>b.driver&&b.driver===DWME.id&&b.status!=='returned').map(b=>{const out=b.status==='out';return {id:b.id,kind:out?'collection':'delivery',date:out?(b.to||b.from):b.from,customer:b.customer||'',phone:b.phone||'',site:b.site||'',machines:hireLineNames(b)};});
+const HR_OFFICE={get uid(){return DWME.id||'office';},jobs:hrOfficeJobs,render:()=>schedule(),
+  upload:(path,blob)=>SB?SB.storage.from('office-files').upload(path,blob,{contentType:'image/jpeg'}):Promise.resolve({error:'offline'}),
+  sign:path=>typeof signDocUrl==='function'?signDocUrl(path):Promise.resolve(null),
+  send:(j,data)=>{const now=new Date().toISOString();write('hire_checks',j.id+'__'+j.kind,'set',{...data,booking:j.id,kind:j.kind,by:DWME.name||'',uid:DWME.id||'',at:now});
+    write('hire_bookings',j.id,'update',j.kind==='delivery'?{status:'out',deliveredAt:now}:{status:'returned',collectedAt:now,offHire:todayISO()});return Promise.resolve();},
+  after:()=>{schedule();}};
 function hireChecksHtml(b,items){
   const st=hireBookState(b),out=[];
   if(st!=='returned'&&!b.driver)out.push(`<div class="note warn" style="margin:6px 0 0">Pick <b>who delivers</b> (Edit) — the delivery won't show on anyone's app until you do.</div>`);
@@ -2024,7 +2119,7 @@ function hireChecksHtml(b,items){
     const t=when?when.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})+' '+when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
     const fuel=c.fuel==='full'?'Full of fuel':c.fuel==='not_full'?'<b class="bad-t">Not full of fuel</b>':'';
     const key=b.id+'__'+kind,open=ui.hirePh===key;
-    out.push(`<div class="hc-done"><div><span class="hc-tick">✓</span> <b>${lbl}</b> · ${esc(t)} · ${esc(c.by||'')}${fuel?' · '+fuel:''}${c.note?`<div class="sub">“${esc(c.note)}”</div>`:''}</div>${ph.length?`<button type="button" class="btn sm ghost" data-act="hirePh" data-v="${esc(key)}">${open?'Hide':'Photos'} (${ph.length})</button>`:''}</div>`
+    out.push(`<div class="hc-done"><div><span class="hc-tick">✓</span> <b>${lbl}</b> · ${esc(t)} · ${esc(c.by||'')}${fuel?' · '+fuel:''}${c.note?`<div class="sub">“${esc(c.note)}”</div>`:''}${c.signature?`<div class="hc-sig"><img alt="Customer signature" src="${esc(c.signature)}"><span class="sub">Signed by ${esc(c.signer||'the customer')}</span></div>`:c.nosig?'<div class="sub">Customer not on site to sign</div>':''}</div>${ph.length?`<button type="button" class="btn sm ghost" data-act="hirePh" data-v="${esc(key)}">${open?'Hide':'Photos'} (${ph.length})</button>`:''}</div>`
       +(open?`<div class="hc-grid">${ph.map(x=>`<button type="button" class="hc-ph" data-act="hirePhOpen" data-v="${esc(x.path)}">${HIREIMG[x.path]?`<img alt="" src="${esc(HIREIMG[x.path])}">`:'<span class="hc-load">Loading…</span>'}<span>${esc((x.machine?x.machine+' · ':'')+(x.side||''))}</span></button>`).join('')}</div>`:''));});
   return out.join('');
 }
@@ -2044,9 +2139,10 @@ function hireClash(b,all){if(b.status==='returned'||!b.from)return null;const mi
 function hireBookState(b){if(b.status==='returned')return 'returned';const td=todayISO();if(b.status==='out')return 'out';if(b.from&&b.from<=td&&(b.to||b.from)>=td)return 'due';if(b.from&&b.from>td)return 'soon';return 'open';}
 views.hire=()=>{
   const tab=ui.hireTab||'bookings';
-  const seg=[['bookings','Bookings'],['schedule','Schedule'],['rates','Rates']].map(([k,l])=>`<button type="button" class="btn sm${tab===k?'':' ghost'}" data-act="hireTab" data-v="${k}" aria-current="${tab===k?'page':'false'}">${l}</button>`).join('');
+  const myN=hrOfficeJobs().length;const seg=[['mine','My deliveries'+(myN?' ('+myN+')':'')],['bookings','Bookings'],['schedule','Schedule'],['rates','Rates']].map(([k,l])=>`<button type="button" class="btn sm${tab===k?'':' ghost'}" data-act="hireTab" data-v="${k}" aria-current="${tab===k?'page':'false'}">${l}</button>`).join('');
   const head=`<div class="head"><div><h2>Hire</h2><p class="sub">Your plant on hire — bookings, what's out when, and the rate schedule you send to enquiries.</p></div></div><div class="seg-row" style="display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap">${seg}</div>`;
   const items=hireItems();
+  if(tab==='mine')return head+hrView(HR_OFFICE,'My deliveries','Plant you\u2019re dropping off or collecting. Tap the address for directions, then do the checklist on site.')+(HR.open?'':'<p class="sub" style="margin:8px 2px">'+'Only bookings with you as the driver show here. Dave\u2019s show on his app.</p>');
   return head+(tab==='rates'?hireRatesTab(items):tab==='schedule'?hireScheduleTab(items):hireBookingsTab(items));
 };
 function hireItemOpts(items,cur){return `<option value="">— pick the kit —</option>`+items.map(it=>`<option value="${esc(it.id)}"${cur===it.id?' selected':''}>${esc(it.name||'(no name)')}</option>`).join('');}
@@ -5173,6 +5269,7 @@ function render(){
   if(keep){const el=$(keep.id);if(el){if(keep.text&&ui.skipKeep!==keep.id)el.value=keep.value;el.focus({preventScroll:true});if(keep.text&&keep.s!=null){try{el.setSelectionRange(keep.s,keep.e);}catch(e){}}}}
   ui.skipKeep=null;
   hydrateThumbs();
+  if(ui.tab==='hire'&&ui.hireTab==='mine'&&HR.open)hrMount(view);
   if(ui.flashInv){const id=ui.flashInv;ui.flashInv=null;setTimeout(()=>{const el=document.querySelector('[data-inv="'+CSS.escape(id)+'"]');if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');}},80);}
   if(ui.flashEnq){const id=ui.flashEnq;ui.flashEnq=null;setTimeout(()=>{const el=document.querySelector('[data-dropenq="'+CSS.escape(id)+'"]');if(el){const dd=el.closest('.dropdown');if(dd&&!dd.classList.contains('open')){const h=dd.querySelector('.dropdown-h');if(h)h.click();}setTimeout(()=>{const e2=document.querySelector('[data-dropenq="'+CSS.escape(id)+'"]');if(e2){e2.scrollIntoView({block:'center'});e2.classList.add('flash');}},120);}},60);}
 }
@@ -5548,7 +5645,7 @@ render();
     if(lead){const w=$('who');if(w)w.textContent=(w.textContent||'')+' · Lead';}
     const CTABS=(lead?[['reminders','Reminders']]:[]).concat([['jobs','Jobs'],['holiday','Holiday'],['hours','My hours'],['dates','Dates']]);
     const cui={tab:CTABS[0][0],week:mondayOf(todayISO())};
-    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[],hire:[],hdraft:{},himg:{}};
+    const cS={entries:[],projects:[],sheets:[],jobs:[],files:{},holidays:[],reminders:[],dates:[],hire:[]};
     const docId=w=>uid+'__'+w;
     const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     /* a lad can be on 1–3 jobs the same day, so hours are a flat list of
@@ -5585,58 +5682,15 @@ render();
     const loadMaterials=()=>sb.rpc('crew_materials').then(r=>{const n=[...new Set((r.data||[]).map(m=>String((m&&(m.desc||m.name))||m||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));if(n.length)DW_CREW_MATS=n;}).catch(()=>{});
 
     /* hire deliveries & collections — ONLY the bookings this lad is the driver for,
-       through a locked-down function (no prices). See office-hire-checks.sql. */
+       through a locked-down function (no prices). See office-hire-checks.sql.
+       The checklist itself is shared with the office (hr* functions). */
     const loadHire=()=>sb.rpc('crew_hire_jobs').then(r=>{if(r.error)throw r.error;cS.hire=(r.data||[]).map(x=>x&&(x.crew_hire_jobs||x)).filter(x=>x&&x.id);
       if(cS.hire.length&&!CTABS.some(t=>t[0]==='hire')){CTABS.unshift(['hire','Deliveries']);if(cui.tab===CTABS[1][0]&&!cui.touched)cui.tab='hire';renderTabs();}}).catch(()=>{cS.hire=[];});
-    const HSIDES=['Front','Back','Left side','Right side'];
-    const hKey=j=>j.id+'__'+j.kind;
-    const hDraft=k=>{if(!cS.hdraft[k]){let d=null;try{d=JSON.parse(localStorage.getItem('dc-hd-'+k)||'null');}catch(e){}cS.hdraft[k]=d||{done:false,fuel:'',note:'',photos:{}};}return cS.hdraft[k];};
-    const hKeepLite=k=>{const d=cS.hdraft[k];if(!d)return;const keep={...d,photos:{}};Object.keys(d.photos||{}).forEach(x=>{if(d.photos[x]&&d.photos[x].path)keep.photos[x]={path:d.photos[x].path};});try{localStorage.setItem('dc-hd-'+k,JSON.stringify(keep));}catch(e){}};
-    const hMaps=a=>(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'https://maps.apple.com/?q=':'https://www.google.com/maps/search/?api=1&query=')+encodeURIComponent(a||'');
-    const hDay=d=>{if(!d)return '';const t=todayISO();if(d===t)return 'Today';if(d===addDays(t,1))return 'Tomorrow';if(d<t)return 'Overdue · '+fmtD(d,true);return fmtD(d,true);};
-    function hireView(){
-      if(cui.hireOpen){const j=cS.hire.find(x=>hKey(x)===cui.hireOpen);if(j)return hireCheckView(j);cui.hireOpen=null;}
-      const rows=cS.hire.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
-      const card=j=>{const del=j.kind==='delivery';const ms=(j.machines||[]).join(', ')||'Equipment';const late=j.date&&j.date<todayISO();
-        return `<li class="item hj"><div class="item-main"><div class="hj-top"><span class="pill ${del?'good':'warn'}">${del?'Deliver':'Collect'}</span> <span class="pill ${late?'bad':'warn'}">${esc(hDay(j.date)||'No date')}</span></div>
-          <strong class="hj-kit">${esc(ms)}</strong>
-          ${j.site?`<a class="hj-addr" href="${esc(hMaps(j.site))}" target="_blank" rel="noopener">📍 ${esc(j.site)}</a>`:'<div class="sub">No address yet — ask the office</div>'}
-          <div class="sub">${esc(j.customer||'')}${j.phone?` · <a href="tel:${esc(String(j.phone).replace(/[^+\d]/g,''))}">${esc(j.phone)}</a>`:''}</div>
-          <button type="button" class="btn hj-go" data-hgo="${esc(hKey(j))}">${del?'Start delivery checklist':'Start collection checklist'}</button></div></li>`;};
-      return `<div class="head"><div><h2>Deliveries</h2><p class="sub">Plant to drop off and collect. Tap the address for directions, then do the checklist on site.</p></div></div><section class="panel">${rows.length?`<ul class="items">${rows.map(card).join('')}</ul>`:empty('Nothing to move','When the office books plant out with you as the driver, it shows here.')}</section>`;
-    }
-    function hReady(j){const d=hDraft(hKey(j));const ms=(j.machines&&j.machines.length?j.machines:['Machine']);const need=ms.length*HSIDES.length;const got=ms.reduce((n,m,mi)=>n+HSIDES.filter((x,si)=>d.photos[mi+'|'+si]&&d.photos[mi+'|'+si].path).length,0);return {d,need,got,ok:d.done&&!!d.fuel&&got===need};}
-    function hireCheckView(j){
-      const del=j.kind==='delivery',k=hKey(j),R=hReady(j),d=R.d;const ms=(j.machines&&j.machines.length?j.machines:['Machine']);
-      const tile=(mi,si)=>{const ph=d.photos[mi+'|'+si];const src=ph&&(ph.local||cS.himg[ph.path]);const busy=ph&&ph.busy;
-        return `<label class="hp-tile${ph&&ph.path?' ok':''}">${src?`<img alt="" src="${esc(src)}">`:`<span class="hp-ic">📷</span>`}<span class="hp-l">${busy?'Uploading…':ph&&ph.path?'✓ '+HSIDES[si]:HSIDES[si]}</span><input type="file" accept="image/*" capture="environment" data-hphoto="${esc(k)}" data-m="${mi}" data-s="${si}" hidden></label>`;};
-      const fuelQ=del?`<label class="hc-row"><input type="checkbox" data-hfuel="${esc(k)}" value="full"${d.fuel==='full'?' checked':''}> <span>Full of fuel</span></label>`
-        :`<div class="hc-row hc-fuel"><span>Fuel on return</span><label><input type="radio" name="hfuel" data-hfuel="${esc(k)}" value="full"${d.fuel==='full'?' checked':''}> Full</label><label><input type="radio" name="hfuel" data-hfuel="${esc(k)}" value="not_full"${d.fuel==='not_full'?' checked':''}> Not full</label></div>`;
-      return `<div class="head"><div><button type="button" class="btn ghost sm" data-hback>‹ Back</button><h2 style="margin-top:8px">${del?'Delivery':'Collection'} checklist</h2><p class="sub">${esc((j.machines||[]).join(', '))} · ${esc(j.customer||'')}</p></div></div>
-      <section class="panel"><div class="panel-b">
-        ${j.site?`<a class="hj-addr" href="${esc(hMaps(j.site))}" target="_blank" rel="noopener">📍 ${esc(j.site)}</a>`:''}
-        <label class="hc-row"><input type="checkbox" data-hdone="${esc(k)}"${d.done?' checked':''}> <span>${del?'Delivered to site':'Collected from site'}</span></label>
-        ${fuelQ}
-      </div></section>
-      ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div></section>`).join('')}
-      <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks, hours reading)</span><textarea rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label>
-        <p class="sub" style="margin:8px 0">${R.got} of ${R.need} photos${!d.done?' · tick '+(del?'delivered':'collected'):''}${!d.fuel?' · answer the fuel':''}</p>
-        <button type="button" class="btn" style="width:100%" data-hsend="${esc(k)}"${R.ok?'':' disabled'}>${del?'Send delivery to the office':'Send collection to the office'}</button></div></section>`;
-    }
-    async function hShrink(file){try{const bmp=await createImageBitmap(file);const sc=Math.min(1,1600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',0.8));}catch(e){return file;}}
-    async function hPhoto(k,mi,si,file){const d=cS.hdraft[k]||hDraft(k);const key=mi+'|'+si;const local=URL.createObjectURL(file);d.photos[key]={busy:true,local};render();
-      const [bid,kind]=k.split('__');const path=`hire-checks/${uid}/${bid}/${kind}/${mi}-${si}-${Date.now()}.jpg`;
-      const blob=await hShrink(file);const r=await sb.storage.from('office-files').upload(path,blob,{contentType:'image/jpeg'});
-      if(r.error){delete d.photos[key];toast('Photo not uploaded — check your signal and try again');render();return;}
-      d.photos[key]={path,local};const keep={...d,photos:{}};Object.keys(d.photos).forEach(x=>{if(d.photos[x].path)keep.photos[x]={path:d.photos[x].path};});cS.hdraft[k]=d;try{localStorage.setItem('dc-hd-'+k,JSON.stringify(keep));}catch(e){}render();}
-    function hSend(k){const j=cS.hire.find(x=>hKey(x)===k);if(!j)return;const R=hReady(j);if(!R.ok){toast('Finish the checklist first');return;}const d=R.d;const ms=(j.machines&&j.machines.length?j.machines:['Machine']);
-      const photos=[];ms.forEach((m,mi)=>HSIDES.forEach((x,si)=>{const ph=d.photos[mi+'|'+si];if(ph&&ph.path)photos.push({machine:m,side:x,path:ph.path});}));
-      const b=viewEl.querySelector('[data-hsend]');if(b){b.disabled=true;b.textContent='Sending…';}
-      sb.rpc('crew_hire_check',{p_id:j.id,p_kind:j.kind,p_data:{done:true,fuel:d.fuel,note:(d.note||'').trim(),photos}}).then(r=>{
-        if(r.error){toast('Not sent — check your signal and try again');render();return;}
-        try{localStorage.removeItem('dc-hd-'+k);}catch(e){}delete cS.hdraft[k];cui.hireOpen=null;toast(j.kind==='delivery'?'Delivery logged — the office has it':'Collection logged — the office has it');loadHire().then(render);});}
-    async function hOpen(k){cui.hireOpen=k;render();window.scrollTo(0,0);const d=hDraft(k);const need=Object.values(d.photos).map(x=>x&&x.path).filter(p=>p&&!cS.himg[p]);
-      if(need.length){await Promise.all(need.map(p=>sb.storage.from('office-files').createSignedUrl(p,3600).then(r=>{if(r.data&&r.data.signedUrl)cS.himg[p]=r.data.signedUrl;}).catch(()=>{})));render();}}
+    window.__hrCrewEnv={uid,jobs:()=>cS.hire,render:()=>render(),
+      upload:(path,blob)=>sb.storage.from('office-files').upload(path,blob,{contentType:'image/jpeg'}),
+      sign:path=>sb.storage.from('office-files').createSignedUrl(path,3600),
+      send:(j,data)=>sb.rpc('crew_hire_check',{p_id:j.id,p_kind:j.kind,p_data:data}).then(r=>{if(r.error)throw r.error;}),
+      after:()=>loadHire().then(render)};
     const setHint=msg=>{const h=$('c-hint');if(h)h.textContent=msg!=null?msg:(saving?'Saving…':'Saved automatically');};
     let saveWk=null;
     function saveHours(submit){
@@ -5736,21 +5790,18 @@ render();
     function setLeadRem(id,done){const r=cS.reminders.find(x=>x.id===id);if(!r)return;sb.from('office_docs').upsert({collection:'lead_reminders',doc_id:id,data:{uid,text:r.text,done:done,created:r.created||Date.now()},updated_at:new Date().toISOString()},{onConflict:'collection,doc_id'}).then(()=>loadReminders().then(render));}
     function delLeadRem(id){sb.from('office_docs').delete().eq('collection','lead_reminders').eq('doc_id',id).then(()=>loadReminders().then(render));}
     window.__crewRender=()=>render();
-    function render(){if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}viewEl.innerHTML=nextDateStrip()+(cui.tab==='hire'?hireView():cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());}
+    function render(){if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}viewEl.innerHTML=nextDateStrip()+(cui.tab==='hire'?hrView(window.__hrCrewEnv,'Deliveries'):cui.tab==='hours'?hoursView():cui.tab==='jobs'?jobsView():cui.tab==='holiday'?holidayView():cui.tab==='reminders'?reminderView():cui.tab==='dates'?datesView():jobsView());if(cui.tab==='hire')hrMount(viewEl);}
     const CICON={jobs:'⚒︎',holiday:'🏖',hours:'⏱',dates:'📅',reminders:'⏰',hire:'🚚'};
     function renderTabs(){tabsEl.innerHTML=CTABS.map(([k,l])=>`<button type="button" class="tab" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}">${l}</button>`).join('');
-      let bn=document.getElementById('cbnav');if(!bn){bn=document.createElement('nav');bn.id='cbnav';document.body.appendChild(bn);bn.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;cui.hireOpen=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();window.scrollTo(0,0);});}
+      let bn=document.getElementById('cbnav');if(!bn){bn=document.createElement('nav');bn.id='cbnav';document.body.appendChild(bn);bn.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;HR.open=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();window.scrollTo(0,0);});}
       bn.innerHTML=CTABS.map(([k,l])=>`<button type="button" data-ctab="${k}" aria-current="${cui.tab===k?'page':'false'}"><span class="bn-ic">${CICON[k]||'•'}</span><span>${l}</span></button>`).join('');}
 
-    tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;cui.hireOpen=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();});
+    tabsEl.addEventListener('click',e=>{const b=e.target.closest('[data-ctab]');if(!b)return;cui.touched=true;HR.open=null;cui.tab=b.getAttribute('data-ctab');renderTabs();render();});
     viewEl.addEventListener('click',e=>{
       const wk=e.target.closest('[data-cwk]');if(wk){const d=+wk.getAttribute('data-cwk');flushSave().then(()=>{cui.week=d?mondayOf(addDays(cui.week,d)):mondayOf(todayISO());return loadWeek(cui.week);}).then(render);return;}
       const nw=e.target.closest('[data-cnew]');if(nw){const m=nw.getAttribute('data-cnew');const jt=nw.getAttribute('data-cjob');openDW({mode:m,project:jt||''});return;}
       const op=e.target.closest('[data-copen]');if(op){openDW({id:op.getAttribute('data-copen')});return;}
       const tg=e.target.closest('[data-ctabgo]');if(tg){cui.tab=tg.getAttribute('data-ctabgo');renderTabs();render();window.scrollTo(0,0);return;}
-      const hg=e.target.closest('[data-hgo]');if(hg){hOpen(hg.getAttribute('data-hgo'));return;}
-      if(e.target.closest('[data-hback]')){cui.hireOpen=null;render();window.scrollTo(0,0);return;}
-      const hs=e.target.closest('[data-hsend]');if(hs){hSend(hs.getAttribute('data-hsend'));return;}
       if(e.target.closest('[data-csubmit]')){submitHours();return;}
       if(e.target.closest('[data-hsubmit]')){saveHoliday();return;}
       const hd=e.target.closest('[data-hdel]');if(hd){cancelHoliday(hd.getAttribute('data-hdel'));return;}
@@ -5760,12 +5811,7 @@ render();
       const cd=e.target.closest('[data-cdel]');if(cd){cS.entries=cS.entries.filter(x=>x.id!==cd.getAttribute('data-cdel'));queueSave();render();return;}
     });
     viewEl.addEventListener('input',e=>{const t=e.target;if(t.getAttribute('data-cfield')==='h'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.h=Math.max(0,Math.min(24,num(String(t.value).replace(',','.'))));updateTotals();queueSave();}}});
-    viewEl.addEventListener('change',e=>{const t=e.target;
-      if(t.hasAttribute('data-hphoto')){const f=t.files&&t.files[0];t.value='';if(f)hPhoto(t.getAttribute('data-hphoto'),+t.getAttribute('data-m'),+t.getAttribute('data-s'),f);return;}
-      if(t.hasAttribute('data-hdone')){const k=t.getAttribute('data-hdone');hDraft(k).done=t.checked;hKeepLite(k);render();return;}
-      if(t.hasAttribute('data-hfuel')){const k=t.getAttribute('data-hfuel');hDraft(k).fuel=t.type==='checkbox'?(t.checked?'full':''):t.value;hKeepLite(k);render();return;}
-      if(t.hasAttribute('data-hnote')){const k=t.getAttribute('data-hnote');hDraft(k).note=t.value;hKeepLite(k);return;}
-      if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
+    viewEl.addEventListener('change',e=>{const t=e.target;      if(t.getAttribute('data-cfield')==='loc'&&t.hasAttribute('data-eid')){const en=cS.entries.find(x=>x.id===t.getAttribute('data-eid'));if(en){en.loc=t.value;queueSave();}return;}const rc=t.closest&&t.closest('[data-rdone]');if(rc){setLeadRem(rc.getAttribute('data-rdone'),rc.checked);}});
 
     dwRefresh=()=>loadSheets().then(render);
     fgRefresh=()=>{const tasks=[loadProjects(),loadSheets(),loadJobs(),loadFiles(),loadHolidays(),loadReminders(),loadDates(),loadHire()];if(!saving)tasks.unshift(loadWeek(cui.week));return Promise.all(tasks).then(render).catch(()=>{});};
