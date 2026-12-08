@@ -15,8 +15,8 @@
 --      own + whole-crew ones, and tap "Got it" (saved as his own row in
 --      'crew_notice_acks', doc_id '<his user id>__<notice doc_id>').
 --   2) The lad(s) get a phone ping the moment a reminder is added, plus
---      (as picked) one at 6pm the evening before and/or 7am on the day.
---   3) Every evening at 6pm: each lad gets "where you're working
+--      (as picked) one at 7:30pm the evening before and/or 7am on the day.
+--   3) Every evening at 7:30pm: each lad gets "where you're working
 --      tomorrow" (job + address) from his gang's jobs on the schedule,
 --      and the hire driver gets tomorrow's deliveries / collections.
 --   4) Lads can turn phone alerts on in their own app (push_subs).
@@ -162,7 +162,7 @@ begin
 end $$;
 revoke all on function public.crew_push_once(text) from public, anon, authenticated;
 
--- 7) The clock. Runs every hour; does its work at 7am and 6pm UK time
+-- 7) The clock. Runs every half hour; does its work at 7:00am and 7:30pm UK time
 --    (works out GMT/BST itself). p_hour/p_today are only for testing.
 create or replace function public.crew_notices_tick(p_hour int default null, p_today date default null)
 returns int
@@ -170,6 +170,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_local timestamp := now() at time zone 'Europe/London';
   v_hour  int  := coalesce(p_hour, extract(hour from v_local)::int);
+  v_min   int  := case when p_hour is null then extract(minute from v_local)::int when p_hour = 7 then 0 else 30 end;
   v_today date := coalesce(p_today, v_local::date);
   v_tom   date := v_today + 1;
   t       text := v_tom::text;
@@ -177,7 +178,7 @@ declare
   n       int := 0;
 begin
   -- 7am: reminders for TODAY (notify = morning / both)
-  if v_hour = 7 then
+  if v_hour = 7 and v_min < 30 then
     for r in
       select doc_id, data from public.office_docs
        where collection = 'crew_notices' and data->>'date' = v_today::text
@@ -193,9 +194,9 @@ begin
     end loop;
   end if;
 
-  if v_hour <> 18 then return n; end if;
+  if not (v_hour = 19 and v_min >= 30) then return n; end if;
 
-  -- 6pm: reminders for TOMORROW (notify = day_before / both)
+  -- 7:30pm: reminders for TOMORROW (notify = day_before / both)
   for r in
     select doc_id, data from public.office_docs
      where collection = 'crew_notices' and data->>'date' = t
@@ -209,7 +210,7 @@ begin
     end if;
   end loop;
 
-  -- 6pm: where each lad is working tomorrow (weekdays only). A lad is matched
+  -- 7:30pm: where each lad is working tomorrow (weekdays only). A lad is matched
   -- to his gang by his name on the Team tab = his login name (any case).
   if extract(isodow from v_tom) <= 5 then
     for r in
@@ -284,7 +285,7 @@ begin
     end loop;
   end if;
 
-  -- 6pm: the hire driver's deliveries + collections for tomorrow (any day).
+  -- 7:30pm: the hire driver's deliveries + collections for tomorrow (any day).
   for r in
     with hb as (
       select b.doc_id, b.data,
@@ -334,9 +335,9 @@ begin
 end $$;
 revoke all on function public.crew_notices_tick(int, date) from public, anon, authenticated;
 
--- 8) Run the clock every hour, on the hour (it only acts at 7am and 6pm UK).
+-- 8) Run the clock every half hour (it only acts at 7am and 7:30pm UK).
 do $$ begin
   perform cron.unschedule('crew-notices');
 exception when others then null;
 end $$;
-select cron.schedule('crew-notices', '0 * * * *', $$select public.crew_notices_tick()$$);
+select cron.schedule('crew-notices', '0,30 * * * *', $$select public.crew_notices_tick()$$);
