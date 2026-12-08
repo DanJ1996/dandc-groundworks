@@ -156,6 +156,7 @@ tr.inactive td{opacity:.55}
 .hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hj-time{font-weight:700}
 .item:has(>.chase-box){flex-wrap:wrap}.chase-box{flex:1 0 100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}.chase-msg{margin:0 0 8px;white-space:pre-wrap;font-size:14px}
+@media (max-width:700px){.ov-num .stat{padding:10px 12px}.ov-num .stat .v{font-size:1.3rem}.ov-num .stat .sub{font-size:.8rem;line-height:1.3}.ov-num .stat .k{font-size:.68rem}}
 .card-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.card-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}.card-chip .btn{padding:2px 8px;min-height:0}
 .jp-bar{position:relative;height:12px;border-radius:6px;background:var(--line);margin-top:10px;overflow:visible}.jp-fill{display:block;height:100%;border-radius:6px;background:#2e9e5b}.jp-fill.warn{background:#c9892b}.jp-fill.bad{background:#c0392b}.jp-mark{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:2px}.jp-line{margin-top:2px}
 @media (min-width:760px){.hb{max-width:640px}.hb-x input:first-child{max-width:360px}.hr-wrap{max-width:680px}.hp-grid{grid-template-columns:repeat(4,1fr)!important}}
@@ -1129,11 +1130,11 @@ views.overview=()=>{
   </div>`;
   const qByProj={};quotes.forEach(q=>{if(q.projectId)qByProj[q.projectId]=q;});
   const att=[];
-  quotes.filter(q=>q.status==='New').forEach(q=>att.push([dayDiff(q.received||today,today),'warn','New enquiry',`${q.client} · ${q.job}${q.phone?' · '+q.phone:''}`,'quotes']));
+  quotes.filter(q=>q.status==='New').forEach(q=>att.push([dayDiff(q.received||today,today),'warn','New enquiry',`${q.client} · ${q.job}${q.phone?' · '+q.phone:''}`,'quotes',null,null,null,null,`data-act="searchGo" data-k="q" data-id="${q.id}"`]));
   visits.filter(v=>v.visitDate<today).forEach(v=>att.push([dayDiff(v.visitDate,today),'bad','Visit not marked done',`${v.client} · ${fmtD(v.visitDate)}`,v.vkind==='p'?'projects':'quotes',v.id,v.vkind]));
-  open.filter(q=>q.status!=='New'&&!quoteValue(q)&&q.due&&dayDiff(q.due,today)<=7).forEach(q=>{const d=dayDiff(q.due,today);att.push([d,d<0?'bad':'warn',d<0?'Quote overdue':'Quote due '+(d===0?'today':'in '+d+'d'),`${q.client} · ${q.job}`,'quotes']);});
-  inv.filter(i=>i.st==='late').forEach(i=>att.push([dayDiff(i.sendBy,today),'bad','Invoice not sent',`${i.number||'No number'} · ${i.client} · ${money(num(i.net))} net`,'invoices']));
-  overdue.forEach(i=>{const d=dayDiff(addDays(i.sent,termsOf(i)),today);att.push([d,'bad','Payment overdue '+(-d)+'d',`${i.number||'No number'} · ${i.client} · ${money(gross(i))}`,'invoices']);});
+  open.filter(q=>q.status!=='New'&&!quoteValue(q)&&q.due&&dayDiff(q.due,today)<=7).forEach(q=>{const d=dayDiff(q.due,today);att.push([d,d<0?'bad':'warn',d<0?'Quote overdue':'Quote due '+(d===0?'today':'in '+d+'d'),`${q.client} · ${q.job}`,'quotes',null,null,null,null,`data-act="searchGo" data-k="q" data-id="${q.id}"`]);});
+  inv.filter(i=>i.st==='late').forEach(i=>att.push([dayDiff(i.sendBy,today),'bad','Invoice not sent',`${i.number||'No number'} · ${i.client} · ${money(num(i.net))} net`,'invoices',null,null,null,null,`data-act="searchGo" data-k="ai" data-id="${i.id}"`]));
+  overdue.forEach(i=>{const d=dayDiff(addDays(i.sent,termsOf(i)),today);att.push([d,'bad','Payment overdue '+(-d)+'d',`${i.number||'No number'} · ${i.client} · ${money(gross(i))}`,'invoices',null,null,null,null,`data-act="searchGo" data-k="ai" data-id="${i.id}"`]);});
   // A job's schedule has run out (end date reached) but nothing's been invoiced against it yet —
   // remind to raise the invoice. Skips pricing stubs (an enquiry still being priced) and clears
   // once any invoice is linked to the project or it's marked Complete.
@@ -1144,10 +1145,10 @@ views.overview=()=>{
   // with Approve / Decline right here (no need to go to the Holidays tab).
   list('holidays').filter(h=>h.status==='pending').sort((a,b)=>num(a.created)-num(b.created)).forEach(h=>{att.push([-1e6+num(h.created)/1e12,'warn','Holiday request',`${h.name||'Crew'} · ${holSpan(h)} (${holDur(h)})${h.note?' · '+h.note:''}`,'crew',null,null,null,h.id]);});
   // Sent quotes with no answer after a week — chase them.
-  sentQ.filter(q=>chaseDue(q,today)).forEach(q=>att.push([-chaseAge(q,today)+7,'warn','Chase quote',`${q.client||'—'} · ${q.job||''}${quoteValue(q)?' · '+money0(quoteValue(q)):''} · ${q.chasedAt?'last chased '+fmtD(q.chasedAt):'sent '+fmtD(quotedOn(q))}`,'quotes']));
+  sentQ.filter(q=>chaseDue(q,today)).forEach(q=>att.push([-chaseAge(q,today)+7,'warn','Chase quote',`${q.client||'—'} · ${q.job||''}${quoteValue(q)?' · '+money0(quoteValue(q)):''} · ${q.chasedAt?'last chased '+fmtD(q.chasedAt):'sent '+fmtD(quotedOn(q))}`,'quotes',null,null,null,null,`data-act="searchGo" data-k="q" data-id="${q.id}"`]));
   // Hire: machines back but not billed, and machines still out past their collection day.
-  hireBookings().filter(b=>b.status==='returned'&&b.bill!=='invoiced'&&b.bill!=='paid').forEach(b=>{const d=b.to?dayDiff(b.to,today):0;att.push([d,d<-7?'bad':'warn','Hire to invoice',`${b.customer||b.name||'Hire'} · ${hireRef(b)} · ${money0(hireBill(b).total)} inc VAT`,'hire']);});
-  hireBookings().filter(b=>b.status==='out'&&!b.rolling).forEach(b=>{const due=b.collectDate||b.to;if(!due||due>=today)return;const d=dayDiff(due,today);att.push([d,'bad','Hire not collected',`${b.customer||b.name||'Hire'} · ${hireRef(b)} · was due back ${fmtD(due)}`,'hire']);});
+  hireBookings().filter(b=>b.status==='returned'&&b.bill!=='invoiced'&&b.bill!=='paid').forEach(b=>{const d=b.to?dayDiff(b.to,today):0;att.push([d,d<-7?'bad':'warn','Hire to invoice',`${b.customer||b.name||'Hire'} · ${hireRef(b)} · ${money0(hireBill(b).total)} inc VAT`,'hire',null,null,null,null,`data-act="hireGo" data-id="${b.id}"`]);});
+  hireBookings().filter(b=>b.status==='out'&&!b.rolling).forEach(b=>{const due=b.collectDate||b.to;if(!due||due>=today)return;const d=dayDiff(due,today);att.push([d,'bad','Hire not collected',`${b.customer||b.name||'Hire'} · ${hireRef(b)} · was due back ${fmtD(due)}`,'hire',null,null,null,null,`data-act="hireGo" data-id="${b.id}"`]);});
   // Friday to Monday: lads who haven't put their hours in for the week.
   {const dow=parse(today).getUTCDay();if(dow===5||dow===6||dow===0||dow===1){const tw=dow===1?addDays(wk,-7):wk;
     const got=new Set(Object.values(S.crew_hours||{}).filter(x=>x&&x.week===tw&&(x.submittedAt||(x.entries||[]).length)).map(x=>x.uid).filter(Boolean));
@@ -1156,9 +1157,11 @@ views.overview=()=>{
   // Tickets and cards running out in the next 30 days (or already out).
   cardAlerts(today).forEach(c=>att.push([c.d,c.d<0?'bad':'warn',c.d<0?'Card expired':'Card expiring',`${c.name} · ${c.type}${c.no?' '+c.no:''} · ${c.d<0?'expired '+fmtD(c.exp):'runs out '+fmtD(c.exp)+' ('+c.d+'d)'}`,'team']));
   // Live jobs heading over price or into thin margin.
-  {const hb=hoursByProject();list('projects').filter(p=>p.status==='Live'&&p.basis!=='dayworks').forEach(p=>{const j=jobProfit(p,hb[p.id]);if(j.level==='bad'&&j.price)att.push([-1,'bad','Job over budget',`${p.name} · spent ${money0(j.spent)} of ${money0(j.price)}${j.fcMargin!=null?' · heading for '+pctTxt(j.fcMargin)+' margin':''}`,'projects']);});}
+  {const hb=hoursByProject();list('projects').filter(p=>p.status==='Live'&&p.basis!=='dayworks').forEach(p=>{const j=jobProfit(p,hb[p.id]);if(j.level==='bad'&&j.price)att.push([-1,'bad','Job over budget',`${p.name} · spent ${money0(j.spent)} of ${money0(j.price)}${j.fcMargin!=null?' · heading for '+pctTxt(j.fcMargin)+' margin':''}`,'projects',null,null,null,null,`data-act="openProject" data-id="${p.id}"`]);});}
   att.sort((a,b)=>a[0]-b[0]);
-  const attention=dropSec('attention','Needs attention',att.length?att.length+' to sort':'All clear',att.length?`<ul class="items">${att.map(a=>`<li class="item"><div>${pill(a[1],a[2])}</div><div class="item-main">${esc(a[3])}</div><div class="item-act">${a[8]?`<button type="button" class="btn sm" data-act="holSet" data-id="${esc(a[8])}" data-v="approved">Approve</button><button type="button" class="btn sm ghost" data-act="holSet" data-id="${esc(a[8])}" data-v="declined">Decline</button>`:''}${a[5]?`<button type="button" class="btn sm" data-act="visitDone" data-id="${a[5]}" data-vkind="${a[6]||'q'}">Meeting done</button>`:''}${a[7]?`<button type="button" class="btn sm" data-act="findInvoice" data-q="${esc(a[7])}">Find invoice</button>`:''}<button type="button" class="btn sm ghost" data-act="tab" data-tab="${a[4]}">Open</button></div></li>`).join('')}</ul>`:empty('Nothing pressing','Holiday requests, new enquiries, quote deadlines within a week, finished jobs to invoice, unsent invoices and late payments show here.'));
+  // Open by default so the to-do list is seen without a tap (until it's closed by hand).
+  if(ui.ovOpen.attention===undefined&&att.length)ui.ovOpen.attention=true;
+  const attention=dropSec('attention','Needs attention',att.length?att.length+' to sort':'All clear',att.length?`<ul class="items">${att.map(a=>`<li class="item"><div>${pill(a[1],a[2])}</div><div class="item-main">${esc(a[3])}</div><div class="item-act">${a[8]?`<button type="button" class="btn sm" data-act="holSet" data-id="${esc(a[8])}" data-v="approved">Approve</button><button type="button" class="btn sm ghost" data-act="holSet" data-id="${esc(a[8])}" data-v="declined">Decline</button>`:''}${a[5]?`<button type="button" class="btn sm" data-act="visitDone" data-id="${a[5]}" data-vkind="${a[6]||'q'}">Meeting done</button>`:''}${a[7]?`<button type="button" class="btn sm" data-act="findInvoice" data-q="${esc(a[7])}">Find invoice</button>`:''}<button type="button" class="btn sm ghost" ${a[9]||`data-act="tab" data-tab="${a[4]}"`}>Open</button></div></li>`).join('')}</ul>`:empty('Nothing pressing','Holiday requests, new enquiries, quote deadlines within a week, finished jobs to invoice, unsent invoices and late payments show here.'));
   const upcoming=visits.filter(q=>q.visitDate>=today);
   // Book a site visit straight from the Overview — against an open enquiry OR an existing job.
   const staffOv=['Dan','Chris'].concat(list('employees').filter(e=>e.active!==false).map(e=>e.name)).filter((x,i,a)=>x&&a.indexOf(x)===i);
@@ -1188,7 +1191,7 @@ views.overview=()=>{
   const setup=steps.every(s=>s[0])?'':dropSec('setup','Getting set up',steps.filter(s=>s[0]).length+' of '+steps.length+' done',`<div class="panel-b"><ol class="steps">${steps.map(s=>`<li class="${s[0]?'done':''}">${s[0]?esc(s[1]):`<button type="button" class="link" data-act="tab" data-tab="${s[2]}">${esc(s[1])}</button>`}</li>`).join('')}</ol></div>`);
   const offs=list('holidays').filter(h=>h.status==='approved'&&h.to>=today).sort((a,b)=>String(a.from).localeCompare(String(b.from)));
   const timeoff=dropSec('timeoff',"Who's off",offs.length?offs.length+' booked':'Nobody booked',(offs.length?`<ul class="items">${offs.map(h=>{const nowOff=h.from<=today&&today<=h.to;return `<li class="item"><div>${pill(nowOff?'warn':'info',nowOff?'Off now':'Booked')}</div><div class="item-main"><strong>${esc(h.name||'Crew')}</strong> · ${esc(holSpan(h))} <span class="sub">(${esc(holDur(h))})</span></div></li>`;}).join('')}</ul>`:empty('No booked time off','Approved holiday requests show here and on the schedule automatically.'))+`<div class="panel-b">${goBtn('schedule','Schedule')}</div>`);
-  const statsSec=`<section class="panel"><div class="panel-h"><h3>This week in numbers</h3></div><div class="panel-b">${stats}</div></section>`;
+  const statsSec=`<section class="panel ov-num"><div class="panel-h"><h3>This week in numbers</h3></div><div class="panel-b">${stats}</div></section>`;
   const newEnq=ui.ovEnq?enqAddPanel(today):'';
   /* ---- Today: what's actually on today, straight from the schedule ---- */
   const tLines=[];const TL=(c,main,sub,extra)=>tLines.push(`<li class="sdl td-l" style="--c:var(${c})"><i></i><div class="td-m">${main}${sub?`<span class="sdl-s">${sub}</span>`:''}${extra||''}</div></li>`);
@@ -1203,7 +1206,7 @@ views.overview=()=>{
   hireOnDay(today).forEach(h=>TL('--ev-plant',`<button type="button" class="link sdl-t" data-act="hireGo" data-id="${h.b.id}">${h.k==='Collect'?'⬆ Collect':'⬇ '+h.k}${h.time?' '+esc(h.time):''} · ${esc(h.nm)}</button>`,['Plant hire',h.b.customer?esc(h.b.customer):'',h.drv?esc(h.drv.split(' ')[0]):'',h.b.site?esc(h.b.site)+mapLink(h.b.site):''].filter(Boolean).join(' · ')));
   dayNoteItems(today).forEach(n=>TL('--note',`<span class="sdl-t td-note">${esc(n.text)}</span>`,'Note'));
   const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="thisWeek">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
-  return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${todaySec}${attention}${diary}${statsSec}${setup}${timeoff}${projects}`;
+  return `<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${newEnq}${statsSec}${todaySec}${attention}${projects}${diary}${timeoff}${setup}`;
 };
 
 views.schedule=()=>{
