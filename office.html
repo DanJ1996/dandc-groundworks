@@ -1214,8 +1214,8 @@ views.schedule=()=>{
   // Plant hire — deliveries (on-hire day) and collections (off-hire day) on the main schedule,
   // a row below the gang lanes so whoever's free can run the drop-off / collection.
   const hireItemsL=hireItems();
-  const hbWk=hireBookings().filter(b=>b.status!=='returned'&&b.from&&(b.to||b.from)>=wk&&b.from<=wkEnd);
-  const hireCells=days.map(d=>{const out=[];hbWk.forEach(b=>{const nm=hireLineNames(b,hireItemsL).join(', ')||'Plant';if(b.from===d.day)out.push({t:'⬇ Deliver',nm,b});if(b.to&&b.to===d.day)out.push({t:'⬆ Collect',nm,b});});return out;});
+  const hbWk=hireBookings().filter(b=>b.status!=='returned'&&b.from&&hireCollDay(b)>=wk&&b.from<=wkEnd);
+  const hireCells=days.map(d=>{const out=[];hbWk.forEach(b=>{const nm=hireLineNames(b,hireItemsL).join(', ')||'Plant';if(b.from===d.day)out.push({t:'⬇ Deliver',nm,b});if(hireCollDay(b)===d.day&&(b.to||b.collectDate))out.push({t:'⬆ Collect',nm,b});});return out;});
   const hasHire=hireCells.some(a=>a.length);
   const hireRow=hasHire?`<tr class="hirerow"><th class="tcol">Plant hire</th>${days.map((d,i)=>`<td class="jcell vcell ${d.we?'we':''}${d.isT?' today':''}" data-sday="${d.day}">${hireCells[i].map(x=>`<div class="tev" style="--c:#7c3aed"><strong>${x.t} ${esc(x.nm)}</strong>${x.b.customer?`<span class="tsub">${esc(x.b.customer)}</span>`:''}${x.b.site?`<span class="tsub">${esc(x.b.site)}${mapLink(x.b.site)}</span>`:''}${x.b.phone?`<span class="tsub"><a href="${esc(telHref(x.b.phone))}">${esc(x.b.phone)}</a></span>`:''}</div>`).join('')}</td>`).join('')}</tr>`:'';
   const usedGangs=[...new Set(jobs.map(j=>j.p.gang).concat(evs.map(e=>e.gang)).filter(k=>gangOf(k)))];
@@ -2104,7 +2104,7 @@ document.addEventListener('input',e=>{const t=e.target;if(!t||!t.hasAttribute)re
   if(t.hasAttribute('data-hnote')){const k=t.getAttribute('data-hnote');hrDraft(k).note=t.value;hrKeep(k);return;}
   if(t.hasAttribute('data-hsigner')){const k=t.getAttribute('data-hsigner');hrDraft(k).signer=t.value;hrKeep(k);hrRefreshLeft(k);return;}});
 /* the office side: directors doing a delivery themselves */
-const hrOfficeJobs=()=>hireBookings().filter(b=>b.driver&&b.driver===DWME.id&&b.status!=='returned').map(b=>{const out=b.status==='out';return {id:b.id,kind:out?'collection':'delivery',date:out?(b.to||b.from):b.from,time:(out?b.toTime:b.fromTime)||'',customer:b.customer||'',phone:b.phone||'',site:b.site||'',machines:hireLineNames(b)};});
+const hrOfficeJobs=()=>hireBookings().filter(b=>b.driver&&b.driver===DWME.id&&b.status!=='returned').map(b=>{const out=b.status==='out';return {id:b.id,kind:out?'collection':'delivery',date:out?hireCollDay(b):b.from,time:(out?b.toTime:b.fromTime)||'',customer:b.customer||'',phone:b.phone||'',site:b.site||'',machines:hireLineNames(b)};});
 const HR_OFFICE={get uid(){return DWME.id||'office';},jobs:hrOfficeJobs,render:()=>schedule(),
   upload:(path,blob)=>SB?SB.storage.from('office-files').upload(path,blob,{contentType:'image/jpeg'}):Promise.resolve({error:'offline'}),
   sign:path=>typeof signDocUrl==='function'?signDocUrl(path):Promise.resolve(null),
@@ -2135,8 +2135,10 @@ function hireLineItems(b){return hireLines(b).map(l=>l.item).filter(Boolean);}
 function hireLineNames(b,items){const src=items||hireItems();return hireLines(b).map(l=>{const it=src.find(x=>x.id===l.item);return (it&&it.name)||l.itemName||'';}).filter(Boolean);}
 function hireQuote(ids,days,cfg,deliver){const base=ids.reduce((s,id)=>{const it=S.hire_items[id];return s+(it?hireBandRate(it,days):0);},0);const dc=deliver?num(cfg.delivery)*2:0;return {base,dc,total:base+dc};}
 // true when two live (not returned) bookings share any machine and overlap on the calendar
-function hireClash(b,all){if(b.status==='returned'||!b.from)return null;const mine=new Set(hireLineItems(b));if(!mine.size)return null;const f=b.from,t=b.to||b.from;
-  return all.find(x=>x.id!==b.id&&x.status!=='returned'&&x.from&&((x.to||x.from)>=f&&x.from<=t)&&hireLineItems(x).some(i=>mine.has(i)))||null;}
+/* the day the plant is physically picked up — can be after the hire ends (hire to Sunday, collect Monday) */
+const hireCollDay=b=>b.collectDate||b.to||b.from;
+function hireClash(b,all){if(b.status==='returned'||!b.from)return null;const mine=new Set(hireLineItems(b));if(!mine.size)return null;const f=b.from,t=hireCollDay(b);
+  return all.find(x=>x.id!==b.id&&x.status!=='returned'&&x.from&&(hireCollDay(x)>=f&&x.from<=t)&&hireLineItems(x).some(i=>mine.has(i)))||null;}
 function hireBookState(b){if(b.status==='returned')return 'returned';const td=todayISO();if(b.status==='out')return 'out';if(b.from&&b.from<=td&&(b.to||b.from)>=td)return 'due';if(b.from&&b.from>td)return 'soon';return 'open';}
 views.hire=()=>{
   const tab=ui.hireTab||'bookings';
@@ -2158,8 +2160,10 @@ function hireBookingsTab(items){
     ${fld('hireBook','phone','Phone','',{type:'tel',cls:'wide'})}
     ${fld('hireBook','from','On-hire date','',{type:'date'})}
     ${fld('hireBook','fromTime','Delivery time','',{type:'time'})}
-    ${fld('hireBook','to','Off-hire date','',{type:'date'})}
+    ${fld('hireBook','to','Off-hire date (last day charged)','',{type:'date',cls:'wide'})}
+    ${fld('hireBook','collectDate','Collection date','',{type:'date',attrs:'aria-describedby="hb-cd-h"'})}
     ${fld('hireBook','toTime','Collection time','',{type:'time'})}
+    <p class="sub" id="hb-cd-h" style="margin:-4px 0 0;grid-column:1/-1">Leave the collection date blank if it's collected on the off-hire day. Hire to Sunday, collect Monday: Off-hire = Sunday, Collection = Monday.</p>
     ${fld('hireBook','site','Delivery address','',{cls:'wide'})}
     ${fld('hireBook','deposit','Deposit £','',{attrs:'inputmode="decimal"'})}
     ${hireDriverSel(hireDefDriver(),'id="hireBook-driver" name="driver"')}
@@ -2177,14 +2181,14 @@ function hireBookingRow(b,items,all){
   const days=hireDays(b.from,b.to);
   const pills={due:pill('warn','On hire'),out:pill('warn','On hire'),soon:pill('good','Booked'),open:pill('good','Booked'),returned:pill('','Returned')}[st]||'';
   const clash=hireClash(b,all);
-  const dates=b.from?fmtD(b.from,true)+(b.fromTime?' '+b.fromTime:'')+(b.to&&(b.to!==b.from||b.toTime)?' → '+(b.to!==b.from?fmtD(b.to,true):'')+(b.toTime?' '+b.toTime:''):'')+' · '+days+' day'+(days>1?'s':''):'';
+  const cdy=hireCollDay(b);const dates=b.from?fmtD(b.from,true)+(b.fromTime?' '+b.fromTime:'')+(b.to&&b.to!==b.from?' → '+fmtD(b.to,true):'')+' · '+days+' day'+(days>1?'s':'')+(cdy&&(cdy!==(b.to||b.from)||b.toTime)?' · collect '+(cdy!==(b.to||b.from)?fmtD(cdy,true):'')+(b.toTime?(cdy!==(b.to||b.from)?' ':'')+b.toTime:''):''):'';
   if(ui.hireEdit===b.id){
     const inp=(k,lab,extra='',cls='')=>`<label class="f ${cls}"><span>${lab}</span><input value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}" ${extra}></label>`;
     const dinp=(k,lab)=>`<label class="f"><span>${lab}</span><input type="date" value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}"></label>`;
     const tinp=(k,lab)=>`<label class="f"><span>${lab}</span><input type="time" value="${esc(nf(b[k]))}" data-chg="hireBook" data-id="${b.id}" data-k="${k}" aria-label="${lab}"></label>`;
     return `<li class="item"><form class="form" style="width:100%">
       ${hireKitPicker(items,new Set(hireLineItems(b)),b.id)}
-      ${inp('customer','Customer','autocomplete="off"','wide')}${inp('phone','Phone','type="tel"','wide')}${dinp('from','On-hire')}${tinp('fromTime','Delivery time')}${dinp('to','Off-hire')}${tinp('toTime','Collection time')}
+      ${inp('customer','Customer','autocomplete="off"','wide')}${inp('phone','Phone','type="tel"','wide')}${dinp('from','On-hire')}${tinp('fromTime','Delivery time')}${dinp('to','Off-hire (last day charged)')}${dinp('collectDate','Collection date')}${tinp('toTime','Collection time')}
       ${inp('site','Delivery address','','wide')}
       <label class="f"><span>Agreed price £</span><input value="${esc(nf(b.price))}" data-chg="hireBook" data-id="${b.id}" data-k="price" inputmode="decimal" aria-label="Agreed price"></label>
       ${inp('deposit','Deposit £','inputmode="decimal"')}
@@ -2205,16 +2209,16 @@ function hireScheduleTab(items){
   if(!all.length)return `<section class="panel">${empty('Nothing booked yet','Bookings show here as a timeline — what\u2019s on hire now, what\u2019s coming up, and anything that clashes.')}</section>`;
   const td=todayISO();
   // Drop-offs & collections run sheet — what the lads need to move
-  const runRow=(b,kind)=>{const nm=hireLineNames(b,items).join(', ')||'Equipment';const when=kind==='drop'?b.from:(b.to||b.from);
+  const runRow=(b,kind)=>{const nm=hireLineNames(b,items).join(', ')||'Equipment';const when=kind==='drop'?b.from:hireCollDay(b);
     const tm=kind==='drop'?b.fromTime:b.toTime;const dayLbl=(when?(when===td?'Today':when<td?'Overdue · '+fmtD(when,true):fmtD(when,true)):'—')+(tm?' · '+tm:'');const late=when&&when<td;
     const act=kind==='drop'?`<button type="button" class="btn sm" data-act="hireOut" data-id="${b.id}">Delivered</button>`:`<button type="button" class="btn sm" data-act="hireReturn" data-id="${b.id}">Collected</button>`;
     return `<li class="item"><div class="item-main"><strong>${esc(nm)} <span class="pill ${late?'bad':'warn'}">${esc(dayLbl)}</span></strong><div class="sub">${[b.customer,b.site].filter(Boolean).map(esc).join(' · ')||'—'}</div>${b.phone?`<div class="sub"><a href="tel:${esc(String(b.phone).replace(/[^+\d]/g,''))}">${esc(b.phone)}</a></div>`:''}</div><div class="item-act">${act}</div></li>`;};
   const drops=all.filter(b=>{const s=hireBookState(b);return s==='soon'||s==='open';}).sort((a,b)=>(String(a.from||'')+(a.fromTime||'99')).localeCompare(String(b.from||'')+(b.fromTime||'99')));
-  const colls=all.filter(b=>{const s=hireBookState(b);return s==='out'||s==='due';}).sort((a,b)=>(String(a.to||a.from||'')+(a.toTime||'99')).localeCompare(String(b.to||b.from||'')+(b.toTime||'99')));
+  const colls=all.filter(b=>{const s=hireBookState(b);return s==='out'||s==='due';}).sort((a,b)=>(String(hireCollDay(a)||'')+(a.toTime||'99')).localeCompare(String(hireCollDay(b)||'')+(b.toTime||'99')));
   const runs=(drops.length||colls.length)?`<section class="panel"><div class="panel-h"><h3>Drop-offs &amp; collections</h3><span class="sub">what to move</span></div>${drops.length?`<div class="panel-b"><div class="sub" style="font-weight:700;margin-bottom:6px">Drop off</div><ul class="items">${drops.map(b=>runRow(b,'drop')).join('')}</ul></div>`:''}${colls.length?`<div class="panel-b"><div class="sub" style="font-weight:700;margin:4px 0 6px">Collect</div><ul class="items">${colls.map(b=>runRow(b,'collect')).join('')}</ul></div>`:''}</section>`:'';
   const groups=[['On hire now',b=>hireBookState(b)==='out'||hireBookState(b)==='due'],['Coming up',b=>hireBookState(b)==='soon'||hireBookState(b)==='open'],['Returned',b=>b.status==='returned']];
   const line=b=>{const nm=hireLineNames(b,items).join(', ')||'Equipment';const days=hireDays(b.from,b.to);
-    const back=b.to&&b.status!=='returned'?(b.to<td?'overdue':b.to===td?'back today':'back '+fmtD(b.to,true)):'';
+    const cd=hireCollDay(b);const back=b.to&&b.status!=='returned'?(cd<td?'overdue':cd===td?'collect today':'collect '+fmtD(cd,true)):'';
     const clash=hireClash(b,all);
     return `<li class="item"><div class="item-main"><strong>${esc(nm)}${back?` <span class="pill ${back==='overdue'?'bad':'warn'}">${back}</span>`:''}</strong><div class="sub">${[b.customer,b.from?fmtD(b.from,true)+(b.to&&b.to!==b.from?' → '+fmtD(b.to,true):''):'',days?days+' day'+(days>1?'s':''):''].filter(Boolean).map(esc).join(' · ')}</div>${clash?`<div class="note warn" style="margin:6px 0 0">Double-booked with ${esc(clash.customer||'another booking')}</div>`:''}</div></li>`;};
   const secs=groups.map(([lab,fn])=>{const g=all.filter(fn).sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));return g.length?`<section class="panel"><div class="panel-h"><h3>${lab} <span class="sub">${g.length}</span></h3></div><ul class="items">${g.map(line).join('')}</ul></section>`:'';}).join('');
@@ -2781,7 +2785,7 @@ const forms={
   job(f){const title=(f.title||'').trim();if(!title)return false;SB.from('jobs').insert({title,client:canonClient(f.client),location:(f.location||'').trim(),created_by:DWME.id,creator_name:DWME.name}).then(r=>{if(r.error){toast('Could not add job: '+(r.error.message||''));return;}toast('Job added');if(dwLoad)dwLoad();});ui.focusNext='job-title';return true;},
   employee(f){write('employees',uid(),'set',{name:f.name.trim(),role:f.role.trim(),rate:num(f.rate),active:true});ui.focusNext='employee-name';return true;},
   hireItem(f){const name=(f.name||'').trim();if(!name){toast('Give the kit a name');return false;}const order=hireItems().reduce((m,i)=>Math.max(m,num(i.order)),0)+1;write('hire_items',uid(),'set',{name,d1:nf(f.d1),d2:nf(f.d2),d35:nf(f.d35),wk:nf(f.wk),order,created:todayISO()});ui.focusNext='hireItem-name';return true;},
-  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,fromTime:f.fromTime||'',to,toTime:f.toTime||'',site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),driver:f.driver||'',status:'booked',created:todayISO()});if(f.driver)hireSave({driver:f.driver});toast('Booking added'+(q.total?' · suggested '+money(q.total):''));return true;},
+  hireBook(f,fEl){const ids=[...new FormData(fEl).getAll('item')].filter(Boolean);if(!ids.length){toast('Tick at least one machine');return false;}if(!f.from){toast('Pick the on-hire date');return false;}const to=(f.to||'').trim()||f.from;const days=hireDays(f.from,to),cfg=hireCfg(),deliver=f.deliver==='on',q=hireQuote(ids,days,cfg,deliver);const lines=ids.map(id=>{const it=S.hire_items[id];return {item:id,itemName:(it&&it.name)||''};});write('hire_bookings',uid(),'set',{lines,customer:(f.customer||'').trim(),phone:(f.phone||'').trim(),from:f.from,fromTime:f.fromTime||'',to,collectDate:(f.collectDate&&f.collectDate!==to)?f.collectDate:'',toTime:f.toTime||'',site:(f.site||'').trim(),price:q.total?String(q.total):'',deposit:nf(f.deposit),delivery:q.dc,notes:(f.notes||'').trim(),driver:f.driver||'',status:'booked',created:todayISO()});if(f.driver)hireSave({driver:f.driver});toast('Booking added'+(q.total?' · suggested '+money(q.total):''));return true;},
   rate(f){write('rates',uid(),'set',{cat:f.cat.trim()||'Other',code:f.code.trim(),desc:f.desc.trim(),unit:f.unit.trim()||'item',rate:num(f.rate)});ui.drafts.rate={cat:f.cat,unit:f.unit};ui.focusNext='rate-code';return false;},
   project(f){const name=(f.name||'').trim();if(!name){toast('Give the job a name');return false;}const id=uid();write('projects',id,'set',{name,client:f.client.trim(),site:f.site.trim(),po:(f.po||'').trim(),status:f.status,lines:[],markup:0,docs:[],notes:'',created:todayISO()});ui.project=id;window.scrollTo(0,0);return true;},
   addline(f){

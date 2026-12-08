@@ -9,7 +9,8 @@
 -- When he sends it, the booking flips to "on hire" / "returned", the
 -- check + photos show on the booking in the directors' Hire tab, and
 -- directors get a phone alert (if alerts are set up) — whoever did the
--- check, Dave or a director. Bookings can carry a delivery / collection time.
+-- check, Dave or a director. Bookings can carry a delivery / collection time,
+-- and a collection date after the hire ends (hire to Sunday, collect Monday).
 --
 -- Crew never see prices: they only get the fields listed below, and
 -- only for bookings where they are the driver.
@@ -23,7 +24,7 @@ language sql stable security definer set search_path = public as $$
     'id',       b.doc_id,
     'kind',     case when b.data->>'status' = 'out' then 'collection' else 'delivery' end,
     'date',     case when b.data->>'status' = 'out'
-                     then coalesce(nullif(b.data->>'to',''), b.data->>'from')
+                     then coalesce(nullif(b.data->>'collectDate',''), nullif(b.data->>'to',''), b.data->>'from')
                      else b.data->>'from' end,
     'time',     case when b.data->>'status' = 'out'
                      then coalesce(b.data->>'toTime','') else coalesce(b.data->>'fromTime','') end,
