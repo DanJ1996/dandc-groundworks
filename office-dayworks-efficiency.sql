@@ -248,7 +248,7 @@ create policy dw_photos_read on storage.objects for select to authenticated
 create or replace function public.dw_sheet_number()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
-  pre text; n int; taken boolean;
+  pre text; n bigint; taken boolean;
 begin
   if coalesce(new.data->>'autoNo','') <> '1' then return new; end if;
   pre := case when coalesce(new.data->>'mode','') = 'variation' then 'VAR-' else 'DW-' end;
@@ -258,12 +258,23 @@ begin
      where s.id <> new.id
        and lower(coalesce(trim(s.project),'')) = lower(coalesce(trim(new.project),''))
        and lower(trim(s.sheet_no)) = lower(trim(new.sheet_no)));
+  -- an edit or re-send of a sheet that already has its number keeps it
+  if taken and tg_op = 'UPDATE' and coalesce(trim(old.sheet_no),'') <> ''
+     and lower(coalesce(trim(old.project),'')) = lower(coalesce(trim(new.project),''))
+     and not exists (select 1 from public.sheets s
+                      where s.id <> new.id
+                        and lower(coalesce(trim(s.project),'')) = lower(coalesce(trim(new.project),''))
+                        and lower(trim(s.sheet_no)) = lower(trim(old.sheet_no))) then
+    new.sheet_no := old.sheet_no;
+    new.data := jsonb_set(coalesce(new.data,'{}'::jsonb), '{fields,f_sheet}', to_jsonb(new.sheet_no), true);
+    return new;
+  end if;
   if taken then
-    select coalesce(max(nullif(regexp_replace(s.sheet_no, '^' || pre, '', 'i'),'')::int), 0) + 1 into n
+    select coalesce(max(nullif(regexp_replace(s.sheet_no, '^' || pre, '', 'i'),'')::bigint), 0) + 1 into n
       from public.sheets s
      where s.id <> new.id
        and lower(coalesce(trim(s.project),'')) = lower(coalesce(trim(new.project),''))
-       and s.sheet_no ~* ('^' || pre || '[0-9]+$');
+       and s.sheet_no ~* ('^' || pre || '[0-9]{1,9}$');
     new.sheet_no := pre || lpad(n::text, 3, '0');
     new.data := jsonb_set(coalesce(new.data,'{}'::jsonb), '{fields,f_sheet}', to_jsonb(new.sheet_no), true);
   end if;
@@ -287,6 +298,8 @@ begin
   if auth.uid() is null then raise exception 'not signed in'; end if;
   select full_name into v_name from public.profiles where id = auth.uid();
   if p_id is null and v_draft is not null then
+    -- two sends of the same draft at once (queue + Send tap) wait for each other
+    perform pg_advisory_xact_lock(hashtext('dwdraft:' || auth.uid()::text || ':' || v_draft));
     select id into p_id from public.sheets
      where created_by = auth.uid() and data->>'draftId' = v_draft
      order by created_at limit 1;

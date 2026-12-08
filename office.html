@@ -4204,6 +4204,11 @@ function dwPlantList(){return dwRBFirst(dwRBNames('plant').filter(v=>!_DW_PLANT_
 let DW_RB_CREW=null;
 const dwK=s=>String(s||'').split('|')[0].trim().toLowerCase().replace(/\s+/g,' ').replace(/[.;:,]+$/,'');
 const dwKN=s=>dwK(s).replace(/tonnes?|tons?/g,'t').replace(/[^a-z0-9]+/g,'');
+const dwTok=s=>new Set(dwK(s).replace(/(\d)\s*(tonnes?|tons?|t)\b/g,'$1t').replace(/\btonnes?\b|\btons?\b/g,'t').replace(/[^a-z0-9.\/]+/g,' ').split(' ').map(w=>w.replace(/^\.+|\.+$/g,'')).filter(w=>w&&(w.length>1||/\d/.test(w))));
+const dwNums=T=>[...T].filter(w=>/\d/.test(w)).sort().join(' ');
+const dwGang=d=>/\bx\s*\d+\s*men\b|\b\d+\s*men\b|\bgang\b/i.test(String(d||''));
+const dwTrade=d=>dwK(d).replace(/^labou?r\s*-\s*/,'').replace(/\s*-\s*per\s+(hour|day|hr)$/,'').trim();
+const dwWordIn=(hay,w)=>new RegExp('(^|[^a-z0-9])'+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'($|[^a-z0-9])').test(hay);
 const dwKT=s=>new Set(dwK(s).replace(/[^a-z0-9.\/ ]/g,' ').split(' ').filter(w=>w.length>2||/\d/.test(w)));
 function dwRBRows(){
   let rows=[];
@@ -4234,12 +4239,18 @@ function dwRBFirst(rb,more){
 function dwRBMatch(sec,text){
   const k=dwK(text);if(!k)return null;const all=dwRBRows(),rows=all.filter(r=>dwRBSec(r)===sec);
   let r=rows.find(x=>dwK(x.desc)===k)||all.find(x=>dwK(x.desc)===k);if(r)return {r,how:'exact'};
-  const n=dwKN(text),A=dwKT(text);let best=null,bs=0;
-  rows.forEach(x=>{const m=dwKN(x.desc);if(!m)return;let sc=0;
-    if(m===n)sc=1;else if(n.length>=4&&m.length>=4&&(m.includes(n)||n.includes(m)))sc=.8;
-    else{const B=dwKT(x.desc);let i=0;A.forEach(w=>{if(B.has(w))i++;});sc=A.size&&B.size?i/(A.size+B.size-i):0;}
-    if(sc>bs){bs=sc;best=x;}});
-  return bs>=.6?{r:best,how:'close'}:null;
+  /* close: whole words only, and any sizes/numbers must agree exactly ("Roller" never
+     becomes "80 Roller", "1.5t" never "15t"). Two equally good lines → no guess. */
+  const A=dwTok(text),An=dwNums(A);if(!A.size)return null;
+  let best=null,bs=0,tie=false;
+  rows.forEach(x=>{const B=dwTok(x.desc);if(!B.size)return;const Bn=dwNums(B);
+    if(An!==Bn)return;
+    let i=0;A.forEach(w=>{if(B.has(w))i++;});
+    const sub=i===Math.min(A.size,B.size)&&i>0;
+    let sc=sub?(A.size===B.size?1:.8):i/(A.size+B.size-i);
+    if(sub&&i<2&&A.size!==B.size)sc=0; /* one shared word ("Sand", "Breaker") is a guess, not a match */
+    if(sc>bs+1e-9){bs=sc;best=x;tie=false;}else if(best&&Math.abs(sc-bs)<1e-9&&dwK(x.desc)!==dwK(best.desc))tie=true;});
+  return bs>=.6&&!tie?{r:best,how:bs===1?'same':'close',sized:An!==''}:null;
 }
 /* labour: the Role picked from the rate book → the lad's own rate-book line ("Matt Wright 1")
    → a per-hour rate-book line for his trade ("Groundworker" → "Labour - Groundworker - per hour") */
@@ -4248,17 +4259,19 @@ function dwLabMatch(name,role){
   if(rk){const r=rows.find(x=>dwK(x.desc)===rk);if(r)return {r,how:'exact'};}
   if(nk){const r=rows.find(x=>{const k=dwK(x.desc);return k===nk||k.replace(/\s*\d+$/,'')===nk;});if(r)return {r,how:'name'};}
   const w=rk.replace(/^labou?r\s*-\s*/,'').replace(/\s*-\s*per\s+(hour|day)$/,'').trim();
-  if(w.length>2){const r=rows.find(x=>!dwPerDay(x)&&!dwIsPerson(x.desc)&&dwK(x.desc).includes(w));if(r)return {r,how:'trade'};}
+  if(w.length>2){const r=rows.find(x=>!dwPerDay(x)&&!dwIsPerson(x.desc)&&!dwGang(x.desc)&&dwWordIn(dwTrade(x.desc),w));if(r)return {r,how:'trade'};}
   return null;
 }
 /* a lad's trade (Team / employees) in the rate book's wording, so pre-filled lines price */
 function dwRoleFor(trade){
   const t=String(trade||'').trim();if(!t)return '';const k=dwK(t);
   const rows=dwRBRows().filter(r=>dwRBSec(r)==='labour'&&!dwPerDay(r)&&!dwIsPerson(r.desc));
-  const r=rows.find(x=>dwK(x.desc)===k)||(k.length>2?rows.find(x=>dwK(x.desc).includes(k)):null);
+  const r=rows.find(x=>dwK(x.desc)===k)||(k.length>2?rows.find(x=>!dwGang(x.desc)&&dwWordIn(dwTrade(x.desc),k)):null);
   return r?r.desc:t;
 }
-const dwRBName=(sec,v)=>{const m=dwRBMatch(sec,v);return m?m.r.desc:v;};
+/* only swap in the rate book's wording when it is clearly the same item: same words, or
+   the same model/size plus the rate book's words ("Hitachi zx19 mini digger" → "Hitachi zx19") */
+const dwRBName=(sec,v)=>{const m=dwRBMatch(sec,v);return m&&(m.how==='exact'||m.how==='same'||(m.how==='close'&&m.sized))?m.r.desc:v;};
 /* Director: price a line from the rate book when its rate is blank (or was filled by us),
    and flag anything the rate book doesn't hold so the office can price it. */
 function dwPriceRow(r,picked){
@@ -4271,10 +4284,16 @@ function dwPriceRow(r,picked){
   const m=t==='labour'?dwLabMatch(dwRowVal(r,'name'),dwRowVal(r,'role')):dwRBMatch(t,label);
   let txt='';
   if(m&&m.r.rate){
+    /* reopened sheet: a rate that already equals the rate book counts as ours, so changing the item re-prices it */
+    if(ri&&!picked&&String(ri.value).trim()&&num(ri.value)===num(m.r.rate))ri.dataset.rb='1';
     if(ri&&(!String(ri.value).trim()||(picked&&ri.dataset.rb==='1'))){ri.value=m.r.rate;ri.dataset.rb='1';}
     if(t==='mat'){const u=r.querySelector('[data-k="unit"]');if(u&&!u.value&&m.r.unit)u.value=m.r.unit;}
     r.classList.add('dw-rbok');
     if(ri&&ri.dataset.rb==='1'&&(m.how!=='exact'||t==='labour'))txt='Rate book: '+m.r.desc+' — £'+dwGbp(m.r.rate)+(m.r.unit?'/'+m.r.unit:'');
+    else if(ri&&ri.dataset.rb!=='1'&&String(ri.value).trim()&&num(ri.value)!==num(m.r.rate))txt='Your rate £'+dwGbp(num(ri.value))+' — rate book says £'+dwGbp(m.r.rate)+(m.r.unit?'/'+m.r.unit:'')+' for '+m.r.desc;
+  }else if(ri&&String(ri.value).trim()&&num(ri.value)>0){
+    r.classList.add('dw-rbok');
+    txt='Not in rate book — priced by hand';
   }else{
     r.classList.add('dw-norb');
     txt=m?'“'+m.r.desc+'” has no rate in the rate book — price it here or on Rates':'Not in rate book — price this line';
@@ -5950,7 +5969,7 @@ function dwDraftGet(k){try{return JSON.parse(localStorage.getItem(dwDPre()+k)||'
 function dwDraftPut(d){d.updated=Date.now();
   try{localStorage.setItem(dwDPre()+d.k,JSON.stringify(d));return true;}
   catch(e){ /* phone storage full: keep the sheet, drop photos that haven't uploaded yet */
-    try{const lite=JSON.parse(JSON.stringify(d));if(lite.data)lite.data.attachments=(lite.data.attachments||[]).filter(a=>a.path);localStorage.setItem(dwDPre()+d.k,JSON.stringify(lite));if(!dwDraftPut.w){dwDraftPut.w=1;toast('Phone storage is full — photos that haven’t uploaded yet aren’t kept in the draft');}return true;}catch(e2){return false;}}}
+    try{const lite=JSON.parse(JSON.stringify(d));lite.lite=1;if(lite.data)lite.data.attachments=(lite.data.attachments||[]).filter(a=>a.path);localStorage.setItem(dwDPre()+d.k,JSON.stringify(lite));if(!dwDraftPut.w){dwDraftPut.w=1;toast('Phone storage is full — keep this sheet open and send it when you have signal, or the photos not yet uploaded will be lost');}return true;}catch(e2){return false;}}}
 function dwDraftDel(k){try{localStorage.removeItem(dwDPre()+k);}catch(e){}}
 function dwDraftSave(ov){
   if(!ov||!ov._did)return null;
@@ -5968,7 +5987,7 @@ function dwTouch(ov,auto){
 function dwBanner(ov,kind,msg,btn,fn){const b=ov.querySelector('[data-dwbanner]');if(!b)return;b.className='dw-banner'+(msg?' show '+(kind||''):'');b.innerHTML='';if(!msg)return;const s=document.createElement('span');s.textContent=msg;b.appendChild(s);if(btn){const x=document.createElement('button');x.type='button';x.className='btn sm ghost';x.textContent=btn;x.addEventListener('click',fn);b.appendChild(x);}}
 function dwDraftsPanel(){
   const ds=dwDrafts();if(!ds.length)return '';
-  const row=d=>`<li class="item"><div class="item-main"><strong>${esc(d.job||'No job picked yet')}</strong>${d.mode==='variation'?' · Variation':''}<div class="sub">${d.date?esc(dwWeekday(d.date).slice(0,3)+' '+fmtD(d.date)):''}${d.sheetId?' · changes to a sent sheet':''} ${d.queued?pill('warn','Waiting for signal'):pill('info','Draft — not sent')}</div></div><div class="item-act"><button type="button" class="btn sm" data-dwdopen="${esc(d.k)}">Open</button>${d.queued?`<button type="button" class="btn sm ghost" data-dwdsend="${esc(d.k)}">Send now</button>`:''}<button type="button" class="btn sm ghost" data-dwddel="${esc(d.k)}">Discard</button></div></li>`;
+  const row=d=>`<li class="item"><div class="item-main"><strong>${esc(d.job||'No job picked yet')}</strong>${d.mode==='variation'?' · Variation':''}<div class="sub">${d.date?esc(dwWeekday(d.date).slice(0,3)+' '+fmtD(d.date)):''}${d.sheetId?' · changes to a sent sheet':''} ${d.err&&d.queued?pill('bad','Not sent — '+String(d.err).slice(0,80)):d.queued?pill('warn','Waiting for signal'):pill('info','Draft — not sent')}</div></div><div class="item-act"><button type="button" class="btn sm" data-dwdopen="${esc(d.k)}">Open</button>${d.queued?`<button type="button" class="btn sm ghost" data-dwdsend="${esc(d.k)}">Send now</button>`:''}<button type="button" class="btn sm ghost" data-dwddel="${esc(d.k)}">Discard</button></div></li>`;
   return `<section class="panel dw-drafts"><div class="panel-h"><h3>Not sent yet <span class="sub">${ds.length}</span></h3><span class="sub">Day works kept on this phone so nothing's lost.</span></div><ul class="items">${ds.map(row).join('')}</ul></section>`;
 }
 const dwRerender=()=>{if(window.__crewRender&&document.body.classList.contains('crew-mode'))window.__crewRender();else if(typeof schedule==='function')schedule();};
@@ -6012,6 +6031,13 @@ async function dwSendDraft(d){
   return (r._direct||!crew)?(r.data&&r.data.id):r.data;
 }
 let dwFlushing=null;
+/* after a send: drop the draft — unless it was changed while sending, then keep the newer
+   bits as unsent changes to that (now sent) sheet so nothing typed meanwhile is lost */
+function dwDraftDone(d,id){
+  const cur=dwDraftGet(d.k);
+  if(cur&&(cur.updated||0)>(d.updated||0)){cur.queued=false;delete cur.err;if(id)cur.sheetId=cur.sheetId||id;if(cur.data)delete cur.data.draftId;dwDraftPut(cur);return false;}
+  dwDraftDel(d.k);return true;
+}
 function dwFlushQueue(force){
   if(dwFlushing)return dwFlushing;
   if(!SB||!DWME.id)return Promise.resolve(0);
@@ -6019,9 +6045,12 @@ function dwFlushQueue(force){
   if(!force&&typeof navigator!=='undefined'&&navigator.onLine===false)return Promise.resolve(0);
   const ov=$('dw-ov');let sent=0;
   dwFlushing=q.reduce((p,d)=>p.then(()=>{
-      if(ov&&ov.classList.contains('show')&&ov._did===d.k){clearTimeout(ov._dt);const cur=dwDraftSave(ov);if(cur)d=cur;}
-      return dwSendDraft(d).then(id=>{dwDraftDel(d.k);sent++;
-        if(ov&&ov._did===d.k){if(id)ov.dataset.id=id;ov._dirty=false;if(ov.classList.contains('show'))dwBanner(ov,'good','Sent to the office ✓');}
+      const open=ov&&ov.classList.contains('show')&&ov._did===d.k;
+      if(open&&ov._sending)return;               // the Send button is already sending this one
+      if(open){clearTimeout(ov._dt);const cur=dwDraftSave(ov);if(cur){d=JSON.parse(JSON.stringify(cur));d.data=dwCollect(ov);d.lite=0;}}
+      else if(d.lite){const cur=dwDraftGet(d.k);if(cur&&!cur.err){cur.err='Phone storage was full — open it, check the photos, then Send';dwDraftPut(cur);}return;}
+      return dwSendDraft(d).then(id=>{dwDraftDone(d,id);sent++;
+        if(ov&&ov._did===d.k){if(id)ov.dataset.id=id;if(!dwDraftGet(d.k))ov._dirty=false;if(ov.classList.contains('show'))dwBanner(ov,'good','Sent to the office ✓');}
       }).catch(x=>{if(x&&!x.net){const cur=dwDraftGet(d.k);if(cur){cur.err=dwErrTxt(x.e)||'error';dwDraftPut(cur);}}});}),Promise.resolve())
     .then(()=>{dwFlushing=null;if(sent){toast(sent===1?'Your saved day works sheet has gone to the office':sent+' saved day works sheets have gone to the office');if(dwRefresh)dwRefresh();dwRerender();}return sent;});
   return dwFlushing;
@@ -6032,6 +6061,8 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 function dwSave(ov){
   if(ov._sending)return;
+  if(dwFlushing){ /* a background re-send is running — wait for it, then send (never two at once) */
+    ov._sending=true;dwFlushing.then(()=>{ov._sending=false;dwSave(ov);},()=>{ov._sending=false;dwSave(ov);});return;}
   const NEW=ov.classList.contains('dw-new'),crew=DWME.role!=='director';
   if(NEW&&crew){const errs=dwValidate(ov,true);if(errs.length){toast('Not sent yet — '+errs[0]);return;}}
   if(!ov._did)ov._did=dwNewId();
@@ -6042,7 +6073,7 @@ function dwSave(ov){
   btns.forEach(b=>{b.disabled=true;b.textContent=NEW&&crew?'Sending…':'Saving…';});ov._sending=true;
   const reset=()=>{ov._sending=false;btns.forEach((b,i)=>{b.disabled=false;b.textContent=lbl[i];});};
   dwSendDraft(d).then(id=>{
-    reset();dwDraftDel(d.k);ov._dirty=false;if(id)ov.dataset.id=id;
+    reset();if(id)ov.dataset.id=id;if(dwDraftDone(d,id))ov._dirty=false;
     if(NEW){dwBanner(ov,'good',crew?'Sent to the office ✓ — they’ve been told':'Saved ✓','Back to jobs',closeDW);toast(crew?'Sent to the office':'Day works sheet saved');}
     else toast('Day works sheet saved');
     if(dwRefresh)dwRefresh();
@@ -6247,7 +6278,7 @@ function openDW(opts){
     return;
   }
   const mode=opts.mode||'dayworks',job=String(opts.project||'').trim().toLowerCase();
-  const dd=dwDrafts().find(x=>!x.sheetId&&x.mode===mode&&x.date===todayISO()&&String(x.job||'').toLowerCase()===job);
+  const dd=dwDrafts().find(x=>!x.sheetId&&!x.queued&&x.mode===mode&&x.date===todayISO()&&String(x.job||'').toLowerCase()===job);
   if(dd){show();dwFromDraft(ov,dd);return;}
   title.textContent=mode==='variation'?'New variation':'New day works sheet';
   if(opts.project){const pe=ov.querySelector('[data-f="f_project"]');if(pe)pe.value=opts.project;}
