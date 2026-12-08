@@ -112,7 +112,7 @@ tr.inactive td{opacity:.55}
 .stats{display:flex;flex-wrap:wrap;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
 .stat{flex:1 1 170px;background:var(--surface);padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .stat .k{font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-.stat .v{font:600 1.55rem/1.2 var(--display)}
+.stat .v{font:600 1.55rem/1.2 var(--display);white-space:nowrap;overflow:hidden}
 .stat.bad .v{color:var(--bad)}
 .paste-btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);text-decoration:none}
 .ph-tools{display:flex;gap:6px;margin-top:4px}
@@ -5569,6 +5569,10 @@ document.addEventListener('click',e=>{const t=e.target;if(t&&t.matches&&t.matche
 const pickDone=()=>{if(!PICK.t)return;PICK.t=0;if(PICK.again){PICK.again=false;setTimeout(()=>{if(document.body.classList.contains('crew-mode')&&window.__crewRender)window.__crewRender();else schedule();},50);}};
 document.addEventListener('change',e=>{if(e.target&&e.target.type==='file')setTimeout(pickDone,0);},true);
 document.addEventListener('cancel',e=>{if(e.target&&e.target.type==='file')pickDone();},true);
+/* Big money figures in the summary tiles shrink to fit their tile on a narrow phone
+   (e.g. £1,234,567 on an iPhone SE) instead of being cut off at the edge. */
+function fitFigures(root){(root||document).querySelectorAll('.stat .v, .fit-fig').forEach(el=>{el.style.fontSize='';if(el.scrollWidth<=el.clientWidth+1)return;let fs=parseFloat(getComputedStyle(el).fontSize)||20;while(el.scrollWidth>el.clientWidth+1&&fs>12){fs-=1;el.style.fontSize=fs+'px';}});}
+addEventListener('resize',()=>{clearTimeout(fitFigures.t);fitFigures.t=setTimeout(()=>fitFigures(document.getElementById('view')),150);});
 function render(){
   if(document.body.classList.contains('crew-mode'))return;
   if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}
@@ -5597,6 +5601,7 @@ function render(){
   const banner=mode==='local'?`<div class="note bad"><strong>Not connected.</strong> This page can't reach the shared data right now. Check your connection and reload.</div>`:'';
   view.innerHTML=mode==='connecting'?`<section class="panel">${empty('Loading your records','Timesheets, quotes, invoices, projects and rates will appear here.')}</section>`:banner+views[ui.tab]()+meetDoneModal()+setStartModal()+certModal()+jobPeekModal();
   sx.forEach(([id,l])=>{const el=$(id);if(el)el.scrollLeft=l;});
+  fitFigures(view);
   // On a phone the week is wider than the screen — when the Schedule opens (or you change week),
   // slide the grid so today's column is fully in view instead of leaving Fri off the edge.
   {const el=$('sx-sched');if(el&&(!sx.some(x=>x[0]==='sx-sched')||ui._sxWeek!==ui.schedWeek)){ui._sxWeek=ui.schedWeek;
