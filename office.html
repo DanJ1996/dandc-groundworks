@@ -93,6 +93,8 @@ tr.inactive td{opacity:.55}
 .bq-fig{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .bq-fig .bq-q{width:5.5em;text-align:right}.bq-fig .bq-u{width:4.5em}.bq-fig .bq-r{width:6.5em;text-align:right}.bq-fig .bq-st{width:auto}.bq-pound{color:var(--muted)}
 .bq-t{margin-left:auto;white-space:nowrap}
+.bq-full{display:none;grid-column:2/4;font-size:.88rem;line-height:1.35;color:var(--ink);white-space:normal;overflow-wrap:anywhere}
+@media (max-width:700px){.bq-full{display:block}}
 .bq-msg{grid-column:2/4;font-size:.82rem;color:#8a6100}.bq-msg.bad{color:#b3402f}
 .bq-sug{border-color:#e0b45a;background:#fff8e6}.bq-norate{border-color:#e3a59b}
 .bq-add{display:flex;gap:8px;margin:10px 0}
@@ -153,6 +155,7 @@ tr.inactive td{opacity:.55}
 .hs-clear{position:absolute;top:6px;right:6px;background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;font-size:.8rem;cursor:pointer}
 .hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hj-time{font-weight:700}
+.item:has(>.chase-box){flex-wrap:wrap}.chase-box{flex:1 0 100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}.chase-msg{margin:0 0 8px;white-space:pre-wrap;font-size:14px}
 .card-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.card-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px}.card-chip .btn{padding:2px 8px;min-height:0}
 .jp-bar{position:relative;height:12px;border-radius:6px;background:var(--line);margin-top:10px;overflow:visible}.jp-fill{display:block;height:100%;border-radius:6px;background:#2e9e5b}.jp-fill.warn{background:#c9892b}.jp-fill.bad{background:#c0392b}.jp-mark{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:2px}.jp-line{margin-top:2px}
 @media (min-width:760px){.hb{max-width:640px}.hb-x input:first-child{max-width:360px}.hr-wrap{max-width:680px}.hp-grid{grid-template-columns:repeat(4,1fr)!important}}
@@ -654,7 +657,7 @@ const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
 const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
-const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings','hire_checks'];
+const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings','hire_checks','inv_chases'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
 let db=null, assets=null, mode='connecting';
@@ -1098,13 +1101,16 @@ views.overview=()=>{
   const g=a=>a.reduce((t,i)=>t+gross(i),0);
   const toSend=inv.filter(i=>i.st==='tosend'||i.st==='late'), awaiting=inv.filter(i=>i.st==='awaiting'||i.st==='overdue'), overdue=inv.filter(i=>i.st==='overdue');
   const nextDue=toQuote.filter(q=>q.due).sort((a,b)=>a.due.localeCompare(b.due))[0];
+  // Cash at a glance: Xero's sent-and-unpaid invoices count alongside the ones logged here.
+  const xS=x=>String(x.status||"").toUpperCase(), xSent=(XERO.rows||[]).filter(x=>(xS(x)==='AUTHORISED'||xS(x)==='SUBMITTED')&&num(x.amount_due)>0), xOver=xSent.filter(x=>x.due_date&&String(x.due_date)<today);
+  const xSum=a=>a.reduce((t,x)=>t+num(x.amount_due),0);
   const stats=`<div class="stats">
     <div class="stat" data-act="tab" data-tab="timesheets" role="button" tabindex="0" title="Open Hours this week"><span class="k">Hours this week</span><span class="v">${hrs(WL.hours)}</span><span class="sub">${money(WL.cost)} labour · w/c ${fmtD(wk)}</span></div>
     <div class="stat" data-act="tab" data-tab="quotes" role="button" tabindex="0" title="Open Enquiries to price"><span class="k">Enquiries to price</span><span class="v">${toQuote.length}</span><span class="sub">${nextDue?'Next due '+fmtD(nextDue.due):'None with a deadline'}${sentQ.length?' · '+sentQ.length+' quoted':''}</span></div>
     <div class="stat" data-act="tab" data-tab="schedule" role="button" tabindex="0" title="Open Site visits"><span class="k">Site visits, next 7 days</span><span class="v">${visits7.length}</span><span class="sub">${visits7.length?'Next '+dayLabel(visits7[0].visitDate,today)+(visits7[0].visitTime?' '+visits7[0].visitTime:''):'None booked'}</span></div>
     <div class="stat" data-act="tab" data-tab="invoices" role="button" tabindex="0" title="Open Invoices to send"><span class="k">Invoices to send</span><span class="v">${money0(g(toSend))}</span><span class="sub">${toSend.length} invoice${toSend.length===1?'':'s'}, inc VAT</span></div>
-    <div class="stat" data-act="tab" data-tab="invoices" role="button" tabindex="0" title="Open Awaiting payment"><span class="k">Awaiting payment</span><span class="v">${money0(g(awaiting))}</span><span class="sub">${awaiting.length} sent, inc VAT</span></div>
-    <div class="stat${overdue.length?' bad':''}" data-act="tab" data-tab="invoices" role="button" tabindex="0" title="Open Overdue"><span class="k">Overdue</span><span class="v">${money0(g(overdue))}</span><span class="sub">${overdue.length?overdue.length+' past terms':'Nothing past terms'}</span></div>
+    <div class="stat" data-act="tab" data-tab="invoices" role="button" tabindex="0" title="Open Awaiting payment"><span class="k">Awaiting payment</span><span class="v">${money0(g(awaiting)+xSum(xSent))}</span><span class="sub">${awaiting.length+xSent.length} sent, inc VAT</span></div>
+    <div class="stat${overdue.length+xOver.length?' bad':''}" data-act="tab" data-tab="invoices" role="button" tabindex="0" title="Open Overdue"><span class="k">Overdue</span><span class="v">${money0(g(overdue)+xSum(xOver))}</span><span class="sub">${overdue.length+xOver.length?(overdue.length+xOver.length)+' past terms — tap to chase':'Nothing past terms'}</span></div>
   </div>`;
   const qByProj={};quotes.forEach(q=>{if(q.projectId)qByProj[q.projectId]=q;});
   const att=[];
@@ -1392,6 +1398,17 @@ views.bin=()=>{
   return head+`<section class="panel"><div class="panel-h"><h3>In the Bin <span class="sub">${jobs.length}</span></h3></div><ul class="items">${jobs.map(row).join('')}</ul></section>`;
 };
 
+/* ---- Payroll sheet: one A4 per week — each lad's hours Mon–Sun, total, rate and gross wages. ---- */
+function payrollPrint(wk){
+  const E=weekEntries(wk),by={};E.rows.filter(r=>!isDirName(r.name)).forEach(r=>{const o=by[r.name]||(by[r.name]={name:r.name,rate:r.rate,d:[0,0,0,0,0,0,0],jobs:{}});o.d[r.d]=(o.d[r.d]||0)+r.h;const j=r.pid==='YARD'?'Yard':r.pid==='DRIVING'?'Driving':projName(r.pid)||'Other';o.jobs[j]=(o.jobs[j]||0)+r.h;});
+  const ppl=Object.values(by).sort((a,b)=>a.name.localeCompare(b.name));if(!ppl.length){toast('No hours this week');return;}
+  const td='padding:7px 8px;border-bottom:1px solid '+HD.line,th=td+';text-align:left;font-size:12px;color:'+HD.muted;
+  const days=[0,1,2,3,4,5,6].map(i=>{const d=parse(addDays(wk,i));return DOW[i]+' '+d.getUTCDate();});
+  let tH=0,tG=0;const rows=ppl.map(o=>{const h=o.d.reduce((a,b)=>a+b,0),g=h*o.rate;tH+=h;tG+=g;
+    return `<tr><td style="${td}"><b>${esc(o.name)}</b><div style="font-size:11px;color:${HD.muted}">${Object.entries(o.jobs).map(([j,x])=>esc(j)+' '+hrs(x)+'h').join(' · ')}</div></td>${o.d.map(x=>`<td style="${td};text-align:center">${x?hrs(x):'<span style="color:#bbb">–</span>'}</td>`).join('')}<td style="${td};text-align:right"><b>${hrs(h)}</b></td><td style="${td};text-align:right">${o.rate?money(o.rate):'<span style="color:#B23A2E">no rate</span>'}</td><td style="${td};text-align:right"><b>${money(g)}</b></td></tr>`;}).join('');
+  const inner=hdWrap(hdHead('PAYROLL — WEEKLY HOURS',`Week commencing ${fmtD(wk,true)} · printed ${fmtD(todayISO(),true)}`)+`<div style="padding:18px 24px"><table style="width:100%;border-collapse:collapse;font:13px Arial,sans-serif;color:${HD.ink}"><thead><tr><th style="${th}">Name</th>${days.map(d=>`<th style="${th};text-align:center">${d}</th>`).join('')}<th style="${th};text-align:right">Hours</th><th style="${th};text-align:right">Rate</th><th style="${th};text-align:right">Gross</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td style="${td}" colspan="8"><b>Total — ${ppl.length} ${ppl.length===1?'person':'people'}</b></td><td style="${td};text-align:right"><b>${hrs(tH)}</b></td><td style="${td}"></td><td style="${td};text-align:right"><b>${money(tG)}</b></td></tr></tfoot></table><p style="font:11px Arial;color:${HD.muted};margin-top:14px">Gross = hours × hourly rate on the Team tab, before tax, NI and pension. Hours from the lads' submitted timesheets (or office-entered sheets where none were submitted).</p></div>`);
+  hireDoc('Payroll w-c '+wk,inner);
+}
 views.timesheets=()=>{
   const wk=ui.week, thisWk=mondayOf(todayISO());
   const sheets=(S.timesheets[wk]||{}).sheets||{};
@@ -1400,7 +1417,7 @@ views.timesheets=()=>{
   const T=weekTotals(wk), ALL=weekAll(wk);
   const prev=(S.timesheets[addDays(wk,-7)]||{}).sheets||{};
   const canCopy=T.hours===0&&Object.values(prev).some(rs=>(rs||[]).some(r=>sum(H(r))>0));
-  const head=`<div class="head"><div class="week"><button type="button" class="btn ghost sm" id="wk-prev" data-act="week" data-d="-7" aria-label="Previous week">‹</button><h2 style="white-space:nowrap">Week of ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" id="wk-next" data-act="week" data-d="7" aria-label="Next week">›</button>${wk!==thisWk?`<button type="button" class="btn ghost sm" data-act="week" data-d="0">This week</button>`:''}</div><div class="item-act">${canCopy?`<button type="button" class="btn sm" data-act="copyWeek">Copy last week</button>`:''}</div></div>`;
+  const head=`<div class="head"><div class="week"><button type="button" class="btn ghost sm" id="wk-prev" data-act="week" data-d="-7" aria-label="Previous week">‹</button><h2 style="white-space:nowrap">Week of ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" id="wk-next" data-act="week" data-d="7" aria-label="Next week">›</button>${wk!==thisWk?`<button type="button" class="btn ghost sm" data-act="week" data-d="0">This week</button>`:''}</div><div class="item-act">${canCopy?`<button type="button" class="btn sm" data-act="copyWeek">Copy last week</button>`:''}${ALL.hours?`<button type="button" class="btn sm ghost" data-act="payrollPdf">Payroll sheet</button>`:''}</div></div>`;
   if(!emps.length)return head+`<section class="panel">${empty('No one on the team yet','Add your employees and their hourly rates, then enter hours per day against each job here.',goBtn('team','Add your team'))}</section>`;
   const opts=cur=>`<option value="">General / not on a job</option><option value="YARD"${cur==='YARD'?' selected':''}>Yard</option><option value="DRIVING"${cur==='DRIVING'?' selected':''}>Driving</option>`+projs.filter(p=>p.status!=='Complete'||p.id===cur).map(p=>`<option value="${p.id}"${p.id===cur?' selected':''}>${esc(p.name)}</option>`).join('');
   const body=emps.map(e=>{
@@ -1898,6 +1915,20 @@ const invFields=(f,i,edit)=>{
   const multi=`<details class="f full inv-multi"${ex.length?' open':''}><summary>Combined invoice — covers more than one job?</summary><div class="form inv-multi-b">${amtF(0,L[0]&&L[0].amt)}${[1,2,3].map(k=>sel(f,'also'+k,'Also covers',(ex[k-1]&&ex[k-1].id)||'',[['','—']].concat(projs.slice(1)),{cls:'wide'})+amtF(k,ex[k-1]&&ex[k-1].amt)).join('')}</div></details>`;
   return fld(f,'number','Invoice no.',i.number,{attrs:'placeholder="INV-0001"'})+sel(f,'projectId','Project',(L[0]&&L[0].id)||'',projs,{cls:'wide'})+multi+fld(f,'client','Client',i.client,{attrs:'list="dl-clients" autocomplete="off" placeholder="Filled from project if blank"'})+fld(f,'desc','For',i.desc,{cls:'wide',attrs:'placeholder="e.g. Valuation 3, Block B foundations"'})+fld(f,'net','Net £',nf(i.net||''),{attrs:'required inputmode="decimal"'})+sel(f,'vat','VAT',i.vat||'std',Object.entries(VAT))+fld(f,'sendBy','Send by',i.sendBy,{type:'date'})+fld(f,'terms','Terms (days)',nf(i.terms??30),{attrs:'inputmode="numeric"'})+(edit?fld(f,'sent','Sent on',i.sent,{type:'date'})+fld(f,'paid','Paid on',i.paid,{type:'date'}):'');
 };
+/* ---- Chase an overdue invoice: pre-written text/email with the number, amount and due date.
+   Phone/email come from the client's enquiry, job or hire record. Chases logged in inv_chases. ---- */
+function chaseContact(name){const k=String(name||'').trim().toLowerCase();if(!k)return {};const hit=x=>{const c=String(x||'').trim().toLowerCase();return c&&(c===k||c.includes(k)||k.includes(c));};
+  const o={};list('quotes').filter(q=>hit(q.client)).forEach(q=>{o.phone=o.phone||q.phone;o.email=o.email||q.email;});
+  list('projects').filter(p=>hit(p.client)).forEach(p=>{o.phone=o.phone||p.phone;o.email=o.email||p.email;});
+  hireBookings().filter(b=>hit(b.customer)).forEach(b=>{o.phone=o.phone||b.phone;});return o;}
+const chaseLog=key=>(S.inv_chases||{})[key]||{};
+function chaseInvBox(key,{number,client,amount,due}){
+  const c=chaseContact(client),first=String(client||'').trim().split(/\s+/)[0]||'';
+  const od=due?dayDiff(todayISO(),due):0;
+  const msg=`Hi${first?' '+first:''}, a quick reminder that invoice ${number||''} for ${money(amount)} was due on ${due?fmtD(due,1):'—'}${od>0?' ('+od+' day'+(od===1?'':'s')+' ago)':''}. Could you let me know when payment will be made? If it's already been paid, thank you and please ignore this. Dan — D&C Groundworks`;
+  const m=encodeURIComponent(msg), L=chaseLog(key);
+  return `<div class="chase-box"><div class="sub" style="margin-bottom:6px">Pre-written chase — edit it in your messages app before sending.</div><p class="chase-msg">${esc(msg)}</p><div class="go">${c.phone?`<a class="btn sm" href="sms:${esc(String(c.phone).replace(/[^\d+]/g,''))}?&body=${m}">Text ${esc(c.phone)}</a>`:''}${c.email?`<a class="btn sm${c.phone?' ghost':''}" href="mailto:${esc(c.email)}?subject=${encodeURIComponent('Invoice '+(number||'')+' — payment reminder')}&body=${m}">Email</a>`:''}<button type="button" class="btn sm ghost" data-act="chaseCopy" data-msg="${esc(msg)}">Copy text</button><button type="button" class="btn sm ghost" data-act="chaseLog" data-key="${esc(key)}">Log as chased</button></div>${!c.phone&&!c.email?'<div class="sub" style="margin-top:6px">No phone or email on file for this client — copy the text and send it yourself.</div>':''}${(L.at||[]).length?`<div class="sub" style="margin-top:6px">Chased ${L.at.map(d=>fmtD(d)).join(', ')}</div>`:''}</div>`;
+}
 views.invoices=()=>{
   const today=todayISO(), month=today.slice(0,7);
   const inv=list('invoices').map(i=>({...i,st:invState(i,today)}));
@@ -1934,7 +1965,7 @@ views.invoices=()=>{
     const href=xHref(x);
     const subs=[x.date?fmtD(x.date):'',(x.ref&&x.ref!==x.number)?esc(x.ref):'',linked?'Linked to '+esc(linked):''].filter(Boolean).join(' · ');
     return `<li class="item"><div class="item-main"><strong>${esc(x.number||x.ref||'—')}</strong>${x.contact?' · '+esc(x.contact):''}${subs?`<div class="sub">${subs}</div>`:''}${editing?(()=>{const L=xLinks(x);const rows=L.concat([{id:'',amt:null}]).map((l,k)=>`<div class="xl-row"><select data-xl-p aria-label="Job ${k+1}">${projOpts(l.id)}</select><input data-xl-a inputmode="decimal" placeholder="£ ex VAT (optional)" value="${l.amt!=null?esc(String(l.amt)):''}" aria-label="Amount for job ${k+1}"></div>`).join('');
-      return `<div class="xlinks"><div class="sub">One job, or several if this is a combined invoice. Leave the £ blank to split it evenly.</div>${rows}<div class="go"><button type="button" class="btn sm" data-act="xlinkSave" data-ref="${esc(x.ref)}">Save</button><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">Cancel</button></div></div>`;})():''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${num(x.amount_due)>0?`<span class="sub">${money(num(x.amount_due))} due${x.paid_date?' · part-paid '+fmtD(x.paid_date):''}${x.due_date&&String(x.due_date)<todayISO()?' · overdue':''}</span>`:x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Close':x.project_id?(xLinks(x).length>1?'Change jobs':'Change job'):'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}</div></li>`;
+      return `<div class="xlinks"><div class="sub">One job, or several if this is a combined invoice. Leave the £ blank to split it evenly.</div>${rows}<div class="go"><button type="button" class="btn sm" data-act="xlinkSave" data-ref="${esc(x.ref)}">Save</button><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">Cancel</button></div></div>`;})():''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${num(x.amount_due)>0?`<span class="sub">${money(num(x.amount_due))} due${x.paid_date?' · part-paid '+fmtD(x.paid_date):''}${x.due_date&&String(x.due_date)<todayISO()?' · overdue':''}</span>`:x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Close':x.project_id?(xLinks(x).length>1?'Change jobs':'Change job'):'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}${num(x.amount_due)>0&&x.due_date&&String(x.due_date)<todayISO()?`<button type="button" class="btn sm${ui.chase==='x:'+x.ref?' ghost':''}" data-act="chaseOpen" data-k="x:${esc(x.ref)}">${ui.chase==='x:'+x.ref?'Close':'Chase'}${(chaseLog('x:'+x.ref).at||[]).length?' ('+chaseLog('x:'+x.ref).at.length+')':''}</button>`:''}</div>${ui.chase==='x:'+x.ref?chaseInvBox('x:'+x.ref,{number:x.number||x.ref,client:x.contact,amount:num(x.amount_due),due:x.due_date}):''}</li>`;
   };
   const xLinked=XERO.rows.filter(x=>x.project_id);
   const xFind=String(ui.xfind||'').trim().toLowerCase();
@@ -1969,7 +2000,7 @@ views.invoices=()=>{
     const act=i.st==='paid'?`<button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="">Not paid</button>`
       :i.sent?`<button type="button" class="btn sm" id="ip-${i.id}" data-act="invSet" data-id="${i.id}" data-k="paid" data-v="today">Mark paid</button><button type="button" class="btn sm ghost" id="iu-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="">Not sent</button>`
       :`<button type="button" class="btn sm" id="is-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="today">Mark sent</button>`;
-    return `<li class="item" data-inv="${esc(i.id)}"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div>${stepBarHTML(['To send','Sent','Paid'],i.st==='paid'?2:(i.st==='awaiting'||i.st==='overdue')?1:0,i.st==='paid')}</div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div></li>`;
+    return `<li class="item" data-inv="${esc(i.id)}"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div>${stepBarHTML(['To send','Sent','Paid'],i.st==='paid'?2:(i.st==='awaiting'||i.st==='overdue')?1:0,i.st==='paid')}</div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}${i.st==='overdue'?`<button type="button" class="btn sm${ui.chase==='i:'+i.id?' ghost':''}" data-act="chaseOpen" data-k="i:${esc(i.id)}">${ui.chase==='i:'+i.id?'Close':'Chase'}${(chaseLog('i:'+i.id).at||[]).length?' ('+chaseLog('i:'+i.id).at.length+')':''}</button>`:''}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div>${ui.chase==='i:'+i.id?chaseInvBox('i:'+i.id,{number:i.number,client:i.client,amount:gross(i),due:addDays(i.sent,termsOf(i))}):''}</li>`;
   };
   const sec=(title,rows,emptyT,emptyD)=>`<section class="panel"><div class="panel-h"><h3>${title}</h3><span class="sub">${rows.length?money(rows.reduce((t,i)=>t+num(i.net),0))+' net':''}</span></div>${rows.length?`<ul class="items">${rows.map(row).join('')}</ul>`:empty(emptyT,emptyD)}</section>`;
   const headHtml=`<div class="head"><div><h2>Invoices</h2><p class="sub">What needs sending, what has been sent, and what has been paid.</p></div></div>`;
@@ -2639,6 +2670,10 @@ const actions={
   xeroConnect(){const u=(window.DW_CONFIG||{}).SUPABASE_URL;if(u)location.href=u+'/functions/v1/xero-oauth?start=1';},
   xeroSync(){xeroSyncNow();},
   // Open/close the little "link this invoice to a job" picker on a Xero row.
+  payrollPdf(){payrollPrint(ui.week);},
+  chaseOpen(d){ui.chase=ui.chase===d.k?null:d.k;},
+  chaseCopy(d){try{navigator.clipboard.writeText(d.msg);toast('Copied — paste it into a text or email');}catch(e){toast('Couldn\'t copy on this device');}},
+  chaseLog(d){const L=chaseLog(d.key);write('inv_chases',d.key,'set',{at:(L.at||[]).concat([todayISO()])});toast('Chase logged');},
   xeroLink(d){ui.xlink=ui.xlink===d.ref?null:d.ref;},
   xlinkSave(d,el){if(!SB){toast('Not connected — try again');return;}const box=el.closest('.xlinks');if(!box)return;const seen={};
     const L=[...box.querySelectorAll('.xl-row')].map(r=>{const id=r.querySelector('[data-xl-p]').value;const a=r.querySelector('[data-xl-a]').value.trim();return {id,amt:a?num(a):null};}).filter(l=>l.id&&!seen[l.id]&&(seen[l.id]=1));
@@ -4964,7 +4999,7 @@ function boqBox(p){
   const rows=items.map(it=>{
     if(it.kind==='head')return `<div class="bq-row bq-head"><span class="bq-n">${nums[it.id]}</span>${inp(it,'desc','bq-desc','placeholder="Section heading, e.g. Site strip"')}${acts(it)}</div>`;
     const priced=!it.st||it.st==='ps',noRate=priced&&!num(it.rate)&&(it.desc||'').trim();
-    return `<div class="bq-row bq-item${it.sug?' bq-sug':''}${noRate?' bq-norate':''}"><span class="bq-n">${nums[it.id]}</span>${inp(it,'desc','bq-desc','list="dl-rb" placeholder="Description — pick from your rate book or type your own"')}${acts(it)}
+    return `<div class="bq-row bq-item${it.sug?' bq-sug':''}${noRate?' bq-norate':''}"><span class="bq-n">${nums[it.id]}</span>${inp(it,'desc','bq-desc','list="dl-rb" placeholder="Description — pick from your rate book or type your own"')}${acts(it)}${String(it.desc||'').length>28?`<div class="bq-full">${esc(it.desc)}</div>`:''}
       <div class="bq-fig">${inp(it,'qty','bq-q','inputmode="decimal" placeholder="Qty"')}${inp(it,'unit','bq-u','placeholder="Unit" list="dl-units"')}<span class="bq-pound">£</span>${inp(it,'rate','bq-r','inputmode="decimal" placeholder="Rate"')}<select class="bq-st" data-chg="bq" data-id="${p.id}" data-i="${esc(it.id)}" data-k="st" aria-label="Status">${opt(it.st)}</select><b class="bq-t">${priced?money(bqLine(it)):esc(BQ_LBL[it.st]||'')}</b></div>
       ${it.sug?`<div class="bq-msg">Rate suggested from “${esc(it.sugFrom||'')}” — check it</div>`:noRate?'<div class="bq-msg bad">No rate — this line is pricing at £0</div>':''}</div>`;}).join('');
   const nSug=items.filter(i=>i.sug).length,nNo=items.filter(i=>i.kind==='item'&&bqPriced(i)&&!num(i.rate)&&(i.desc||'').trim()).length;
