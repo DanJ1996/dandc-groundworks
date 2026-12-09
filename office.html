@@ -1060,7 +1060,8 @@ const gangOf=k=>GANGS.find(g=>g.k===k);
 /* ---- Who's on which job. A job's crew = its ticked lads (p.crew, profile ids) if any are ticked,
    otherwise the lads whose Team-tab gang matches the job's gang. A one-day move (crew_moves,
    doc "<date>__<uid>") overrides everything for that lad on that day: another job, or off. ---- */
-const crewLads=()=>PEOPLE.filter(x=>x.role!=='director'&&x.full_name).slice().sort((a,b)=>a.full_name.localeCompare(b.full_name));
+/* everyone who can go on a job — directors too (Daniel and Chris work on site) */
+const crewLads=()=>PEOPLE.filter(x=>x.full_name).slice().sort((a,b)=>a.full_name.localeCompare(b.full_name));
 const ladName=uid=>((PEOPLE.find(x=>x.id===uid)||{}).full_name)||'';
 const ladFirst=uid=>ladName(uid).split(' ')[0]||'';
 const ladGang=uid=>{const n=ladName(uid).trim().toLowerCase();if(!n)return '';const e=Object.values(S.employees||{}).find(x=>x&&(x.name||'').trim().toLowerCase()===n);return (e&&e.gang)||'';};

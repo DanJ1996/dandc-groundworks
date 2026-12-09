@@ -370,3 +370,24 @@ create trigger sheets_push
   after insert on public.sheets
   for each row
   execute function public.push_on_sheet();
+
+-- ---------- 9) directors on jobs too ----------
+-- Daniel and Chris work on site, so a director's gang on the Team tab counts
+-- for "who's on this job" (the evening crew alert still only goes to crew).
+create or replace function public.crew_gang_of(p_uid uuid)
+returns text
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select e.data->>'gang'
+      from public.profiles p
+      join public.office_docs e
+        on e.collection = 'employees'
+       and lower(trim(e.data->>'name')) = lower(trim(p.full_name))
+     where p.id = p_uid
+       and coalesce(trim(p.full_name),'') <> ''
+       and coalesce(e.data->>'active','') <> 'false'
+       and coalesce(e.data->>'gang','') <> ''
+     order by e.doc_id
+     limit 1), '')
+$$;
+revoke all on function public.crew_gang_of(uuid) from public, anon, authenticated;

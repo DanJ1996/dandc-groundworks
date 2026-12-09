@@ -185,7 +185,6 @@ language sql stable security definer set search_path = public as $$
         on e.collection = 'employees'
        and lower(trim(e.data->>'name')) = lower(trim(p.full_name))
      where p.id = p_uid
-       and coalesce(p.role,'') <> 'director'
        and coalesce(trim(p.full_name),'') <> ''
        and coalesce(e.data->>'active','') <> 'false'
        and coalesce(e.data->>'gang','') <> ''
