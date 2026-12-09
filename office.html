@@ -1929,7 +1929,7 @@ views.projects=()=>{
   const priceSec=projSec('projPrice','Pricing &amp; tenders',priceP);
   const interimSec=interim.length?dropSec('interimProjects','Interim — part invoiced','<span class="sub">'+interim.length+' on the go</span>',`<ul class="items">${interim.map(q=>projRow(q,'interim')).join('')}</ul>`):'';
   const doneSec=done.length?dropSec('doneProjects','Completed','<span class="sub">'+done.length+' finished</span>',`<ul class="items">${done.map(q=>projRow(q,'done')).join('')}</ul>`):'';
-  return `<div class="head"><div><h2>Jobs</h2><p class="sub">Open a job to price it off the rate card and attach its documents.</p></div></div>${fold('newJob','+ New job',add,!list('projects').length)}${active.length?liveSec+readySec+priceSec:`<section class="panel"><div class="panel-h"><h3>Current projects</h3></div>${empty('No active projects','Add one above, or use Price it on a quote request.')}</section>`}${projTotal>0?`<section class="panel"><div class="listfoot"><span>Total — all current jobs</span><strong>${money(projTotal)} <span class="sub">${money(projTotal*1.2)} inc VAT</span></strong></div></section>`:''}${interimSec}${doneSec}`;
+  return `<div class="head"><div><h2>Jobs</h2><p class="sub">Open a job to price it off the rate card and attach its documents.</p></div><div class="item-act"><button type="button" class="btn sm ghost" data-act="socialOpen" data-id="">📸 Make a post</button></div></div>${fold('newJob','+ New job',add,!list('projects').length)}${active.length?liveSec+readySec+priceSec:`<section class="panel"><div class="panel-h"><h3>Current projects</h3></div>${empty('No active projects','Add one above, or use Price it on a quote request.')}</section>`}${projTotal>0?`<section class="panel"><div class="listfoot"><span>Total — all current jobs</span><strong>${money(projTotal)} <span class="sub">${money(projTotal*1.2)} inc VAT</span></strong></div></section>`:''}${interimSec}${doneSec}`;
 };
 
 function vProject(p){
@@ -3115,7 +3115,7 @@ const actions={
     ui.boqScan=null;ui.appEdit=null;delete ui.drafts.appAdd;toast('Application '+n+' added from your BOQ');},
   appEditAsk(d){ui.appEdit=d.a;delete ui.drafts.appEdit;ui.focusNext='appEdit-date';},
   appEditCancel(){ui.appEdit=null;delete ui.drafts.appEdit;},
-  socialOpen(d){socialOpen(d.id);},
+  socialOpen(d){socialOpen(d.id||'');},
   certOpen(d){ui.cert={pid:d.id,aid:d.a};},
   certClose(){ui.cert=null;},
   certPdf(){const c=ui.cert;if(!c)return;const p=S.projects[c.pid];if(!p)return;const d=certModel(p,c.aid);if(d)certPrint(d);},
@@ -4095,7 +4095,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:8,d:'9 Dec 2026',items:[
-    {who:'director',t:'Share to socials: on any job, tap Make a post, pick photos from its documents and day works sheets, and you get a ready Instagram or LinkedIn caption. One tap shares to your phone \u2014 never any prices, client names or addresses.'},
+    {who:'director',t:'Share to socials: tap \ud83d\udcf8 Make a post on Jobs (or on a job). Add photos straight from your camera roll and/or pick a job to pull in its day works and document photos \u2014 you get a ready Instagram or LinkedIn caption. One tap shares to your phone \u2014 never any prices, client names or addresses.'},
     {who:'director',t:'Day works: the new sheet fills itself in — job, client, site, sheet number and the lads on that job, priced from your rate book. Tap plant on site and last sheet\u2019s materials to add them, or copy the last sheet. Drafts are kept on the phone and send when there\u2019s signal.'},
     {who:'director',t:'Day works trial: on Team, pick who gets the new sheet (e.g. Matt) — it asks you after 7 days whether to keep it.'},
     {who:'director',t:'Schedule: you and Chris now show in Lads on this job, so you can be put on jobs like the lads. The 7:30pm where-tomorrow alert is switched off for everyone.'},
@@ -5414,12 +5414,15 @@ function socCaption(plat,c){
     +'Groundworks, civils & plant hire — message us for a quote.\n\n'
     +tags.concat(['#digger','#plantlife','#excavator']).filter((t,i,a)=>a.indexOf(t)===i).join(' ');
 }
-function socialOpen(pid){
-  const p=S.projects[pid];if(!p)return;
+const SOC_PHONE=[];   // photos picked from the phone for this post (not uploaded anywhere)
+function socialOpen(pid,keep){
+  const p=(pid&&S.projects[pid])||{name:'',site:'',status:''};
   const old=document.getElementById('socov');if(old)old.remove();
+  if(!keep)SOC_PHONE.length=0;
+  const jobs=list('projects').filter(x=>x&&x.name&&!/^(pricing|quoted)$/i.test(x.status||'')&&!x.binned).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
   const {town,county}=socPlace(p.site);
   const st={items:[],sel:[],blob:{},plat:'ig',note:'',cap:{ig:null,li:null},loading:true,
-    texts:[p.name||'',...(p.variations||[]).map(v=>v&&v.d||'')],done:/complete|finished|invoiced/i.test(p.status||'')};
+    texts:[pid?p.name||'':'',...(p.variations||[]).map(v=>v&&v.d||'')],done:/complete|finished|invoiced/i.test(p.status||'')};
   const ov=document.createElement('div');ov.id='socov';
   ov.innerHTML='<style>#socov{position:fixed;inset:0;z-index:400;background:#f4f1ec;display:flex;flex-direction:column;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#1d2b3a}'
     +'#socov .sb{background:#273E57;color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:10px}'
@@ -5440,8 +5443,9 @@ function socialOpen(pid){
     +'#socov .ft{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}'
     +'#socov .ft button{flex:1;max-width:360px;padding:13px;border-radius:10px;border:0;font:600 16px Arial;cursor:pointer;background:#273E57;color:#fff}#socov .ft button:disabled{opacity:.5}'
     +'#socov .ft .cp{flex:0 0 auto;background:#e9e3da;color:#273E57}</style>'
-    +'<div class="sb"><button type="button" data-sx aria-label="Back">←</button><b>Share to socials · '+esc(p.name||'Job')+'</b></div>'
-    +'<div class="bd"><h4>1 · Pick photos <span data-scount></span></h4><div data-sgrid><p class="hint">Finding this job’s photos…</p></div>'
+    +'<div class="sb"><button type="button" data-sx aria-label="Back">←</button><b>Share to socials'+(pid?' · '+esc(p.name):'')+'</b></div>'
+    +'<div class="bd"><h4>Which job? (optional)</h4><select data-sjob aria-label="Job" style="width:100%;box-sizing:border-box;border:1px solid #c9c2b6;border-radius:8px;padding:10px;font:16px -apple-system,Arial,sans-serif;background:#fff;color:#1d2b3a"><option value="">No job — just my own photos</option>'+jobs.map(j=>'<option value="'+esc(j.id)+'"'+(j.id===pid?' selected':'')+'>'+esc(j.name)+'</option>').join('')+'</select><p class="hint">Picking a job adds its photos and fills in the type of work and the town.</p>'
+    +'<h4>1 · Pick photos <span data-scount></span></h4><div data-sgrid><p class="hint">Finding photos…</p></div>'
     +'<h4>2 · Where are you posting?</h4><div class="tg"><button type="button" data-splat="ig" class="on">Instagram</button><button type="button" data-splat="li">LinkedIn</button></div>'
     +'<h4>3 · Anything to add? (optional)</h4><input data-snote placeholder="e.g. Tight access, all dug out by hand" maxlength="200">'
     +'<h4>4 · Caption</h4><textarea data-scap aria-label="Caption"></textarea>'
@@ -5459,11 +5463,13 @@ function socialOpen(pid){
     it.url().then(u=>{if(!u)throw 0;return fetch(u);}).then(r=>{if(!r.ok)throw 0;return r.blob();})
       .then(b=>{st.blob[it.key]=b;upd();},()=>{st.blob[it.key]='err';st.sel=st.sel.filter(k=>k!==it.key);toast('Couldn’t get that photo — check your signal and try again');setTimeout(()=>{if(st.blob[it.key]==='err')delete st.blob[it.key];},100);upd();});};
   const drawGrid=()=>{
-    if(!st.items.length){grid.innerHTML='<p class="hint">No photos found. It looks in this job’s <b>Documents</b> and its <b>day works sheets</b> ('+(st.nSheets?st.nSheets+' sheet'+(st.nSheets>1?'s':'')+' found, none with photos':'none found — if the sheets are under a different name, open Day works and use “Link to a project…” on that folder')+').</p>';return;}
-    grid.innerHTML='<div class="gr">'+st.items.map(it=>'<button type="button" class="ph" data-sk="'+esc(it.key)+'"><img alt="" loading="lazy"><i></i>'+(it.date?'<small>'+esc(fmtD(it.date,true))+'</small>':'')+'</button>').join('')+'</div>';
+    const add='<label class="ph" style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:2px dashed #9aa6b2;color:#273E57;font:600 13px Arial;text-align:center;gap:4px"><span style="font-size:26px;line-height:1">＋</span>From your phone<input type="file" accept="image/*" multiple data-sfile hidden></label>';
+    if(!st.items.length&&!pid){grid.innerHTML='<div class="gr">'+add+'</div>';upd();return;}
+    if(!st.items.length){grid.innerHTML='<div class="gr">'+add+'</div><p class="hint">No job photos found. It looks in this job’s <b>Documents</b> and its <b>day works sheets</b> ('+(st.nSheets?st.nSheets+' sheet'+(st.nSheets>1?'s':'')+' found, none with photos':'none found — if the sheets are under a different name, open Day works and use “Link to a project…” on that folder')+').</p>';return;}
+    grid.innerHTML='<div class="gr">'+add+st.items.map(it=>'<button type="button" class="ph" data-sk="'+esc(it.key)+'"><img alt="" loading="lazy"><i></i>'+(it.date?'<small>'+esc(fmtD(it.date,true))+'</small>':'')+'</button>').join('')+'</div>';
     st.items.forEach(it=>{const img=grid.querySelector('[data-sk="'+CSS.escape(it.key)+'"] img');it.url().then(u=>{if(u&&img)img.src=u;});});upd();};
   ov.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!ov.contains(t))return;
-    if(t.hasAttribute('data-sx')){ov.remove();return;}
+    if(t.hasAttribute('data-sx')){ov.remove();SOC_PHONE.length=0;return;}
     if(t.dataset.sk){const k=t.dataset.sk,i=st.sel.indexOf(k);if(i>=0)st.sel.splice(i,1);else{if(st.sel.length>=10){toast('10 photos max — Instagram takes up to 10');return;}st.sel.push(k);getBlob(st.items.find(x=>x.key===k));}upd();return;}
     if(t.dataset.splat){st.cap[st.plat]=cap.value;st.plat=t.dataset.splat;ov.querySelectorAll('[data-splat]').forEach(b=>b.classList.toggle('on',b===t));showCap();return;}
     if(t.hasAttribute('data-scopy')){socCopy(cap.value).then(ok=>toast(ok?'Caption copied — paste it into your post':'Couldn’t copy — select the caption and copy it'));return;}
@@ -5475,6 +5481,12 @@ function socialOpen(pid){
       if(can)navigator.share({files,text}).then(()=>{toast((st.plat==='ig'?'Instagram doesn’t carry the caption across — it’s copied, so long-press the caption box and Paste':'Shared — the caption is also copied if you need to paste it'),9000);}).catch(x=>{if(!x||x.name!=='AbortError')down();});
       else down();return;}
   });
+  $('[data-sjob]').addEventListener('change',e=>socialOpen(e.target.value,true));
+  ov.addEventListener('change',e=>{const t=e.target;if(!t.hasAttribute||!t.hasAttribute('data-sfile'))return;
+    const fs=[...(t.files||[])].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));t.value='';
+    fs.forEach(f=>{const key='p:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const u=URL.createObjectURL(f);
+      const it={key,date:'',phone:1,url:()=>Promise.resolve(u)};SOC_PHONE.unshift(it);st.items.unshift(it);st.blob[key]=f;it.blob=f;if(st.sel.length<10)st.sel.push(key);});
+    if(fs.length)drawGrid();});
   $('[data-snote]').addEventListener('input',e=>{st.note=e.target.value;st.cap={ig:null,li:null};showCap();});
   cap.addEventListener('input',()=>{st.cap[st.plat]=cap.value;});
   showCap();
@@ -5484,7 +5496,8 @@ function socialOpen(pid){
   // day works sheets filed under this job: its linked Dayworks folder (p.dwJob) or its own name
   const keys=new Set([dwKey(p),String(p.name||'').trim().toLowerCase()].filter(Boolean));
   const ids=(DWDATA.sheets||[]).filter(x=>keys.has(String(x.project||'').trim().toLowerCase())).slice(0,60).map(x=>x.id);
-  const fin=()=>{items.sort((a,b)=>String(b.date).localeCompare(String(a.date)));st.items=items;st.loading=false;drawGrid();showCap();};
+  const fin=()=>{items.sort((a,b)=>String(b.date).localeCompare(String(a.date)));SOC_PHONE.forEach(it=>{st.blob[it.key]=it.blob;});st.items=SOC_PHONE.concat(items);st.sel=SOC_PHONE.map(x=>x.key).slice(0,10);st.loading=false;drawGrid();showCap();};
+  if(!pid){fin();return;}
   st.nSheets=ids.length;
   if(!ids.length||!SB){fin();return;}
   SB.from('sheets').select('id,work_date,data').in('id',ids).then(r=>{
