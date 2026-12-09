@@ -318,6 +318,8 @@ body.cam-open{overflow:hidden}
 .xc-t{min-width:0}
 .xc-title{font-family:var(--font-head,inherit);font-weight:700;font-size:1.15rem;letter-spacing:.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xc-when{font-size:.85rem;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xc-note{font-size:.88rem;line-height:1.35;margin-top:6px;opacity:.95;overflow-wrap:anywhere}
+.xc-top{align-items:flex-start}
 .xc-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .xc-box{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 4px 6px;text-align:center;min-width:0}
 .xc-box b{display:block;font-size:1.7rem;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:.5px}
@@ -1137,7 +1139,7 @@ function cdownHtml(c,go){
   const t=cdTime(c);const tm=t?(()=>{const [H,M]=t.split(':').map(Number);return ((H%12)||12)+(M?':'+String(M).padStart(2,'0'):'')+(H<12?'am':'pm');})():'';
   const when=[cdFull(c.from),tm,c.place].filter(Boolean).map(esc).join(' · ');
   const box=(v,u,l)=>`<div class="xc-box"><b data-u="${u}">${u==='d'?v:String(v).padStart(2,'0')}</b><span>${l}</span></div>`;
-  return `<section class="xc${xmas?' xmas':''}" data-cdown="${at}"${go||''}><div class="xc-top"><span class="xc-ic" aria-hidden="true">${xmas?'🎄':'🎉'}</span><div class="xc-t"><div class="xc-title">${esc(c.title||'Works do')}</div><div class="xc-when">${when}</div></div></div>`
+  return `<section class="xc${xmas?' xmas':''}" data-cdown="${at}"${go||''}><div class="xc-top"><span class="xc-ic" aria-hidden="true">${xmas?'🎄':'🎉'}</span><div class="xc-t"><div class="xc-title">${esc(c.title||'Works do')}</div><div class="xc-when">${when}</div>${c.note?`<div class="xc-note">${esc(c.note)}</div>`:''}</div></div>`
     +`<div class="xc-grid" aria-live="off">${box(d,'d',d===1?'day':'days')}${box(h,'h','hrs')}${box(m,'m','mins')}${box(sec,'s','secs')}</div><div class="xc-now">It\u2019s here — have a good one! 🥂</div></section>`;
 }
 function cdownTick(){
