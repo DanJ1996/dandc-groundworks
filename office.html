@@ -5365,54 +5365,72 @@ function docWin(){
   ov.querySelector('[data-dvback]').addEventListener('click',()=>w.close());
   return w;
 }
-/* ===== Share to socials — pick a job's photos, get a ready Instagram / LinkedIn post =====
-   Photos come from the job's Documents and its day works sheets. The caption only ever names the
-   kind of work and the town: never prices, the client's name or the street address. */
+/* ===== Share to socials — pick photos, get a ready Instagram / LinkedIn post =====
+   Photos come from the phone/computer and (if a job is picked) the job's Documents and day works
+   sheets. The caption only ever names the kind of work and the town: never prices, the client's
+   name or the street address. Instagram copy talks to homeowners & local builders; LinkedIn copy
+   talks to main contractors, housebuilders and developers. */
 const SOC_WORK=[
-  [/demoli|knock(ed|ing)? down/i,'demolition','#demolition'],
-  [/excavat|dig(ging)? out|dug out|muck ?away|cart away|reduce level|strip(ped)? site/i,'excavation','#excavation'],
-  [/drain|soakaway|sewer|manhole|inspection chamber|gull(y|ies)/i,'drainage','#drainage'],
-  [/footing|foundation/i,'foundations','#foundations'],
-  [/slab|concrete|pour(ed)?\b/i,'concrete work','#concrete'],
-  [/driveway|drive way/i,'a new driveway','#driveway'],
-  [/block pav|paving|patio|flag/i,'paving','#paving'],
-  [/kerb/i,'kerbing','#kerbing'],
-  [/tarmac|asphalt|bitmac/i,'tarmac','#tarmac'],
-  [/retaining wall|gabion/i,'a retaining wall','#retainingwall'],
-  [/site clear|clearance|clear(ed)? (the )?site/i,'site clearance','#siteclearance'],
-  [/duct/i,'ducting','#utilities'],
-  [/sub-?base|type 1|hardcore/i,'sub-base','#subbase'],
-  [/soil|turf|landscap|level(led|ing)? (and|&) tidy/i,'landscaping','#landscaping'],
+  // [match, short name, service phrase (search-friendly), hashtags]
+  [/demoli|knock(ed|ing)? down/i,'demolition','demolition and site clearance',['#demolition','#demolitioncontractor']],
+  [/excavat|dig(ging)? out|dug out|muck ?away|cart away|reduce level|strip(ped)? site/i,'excavation','excavation and muck away',['#excavation','#muckaway']],
+  [/drain|soakaway|sewer|manhole|inspection chamber|gull(y|ies)/i,'drainage','drainage installation',['#drainage','#drainagecontractor']],
+  [/footing|foundation/i,'foundations','foundations and footings',['#foundations','#footings']],
+  [/slab|concrete|pour(ed)?\b/i,'concrete','concrete slabs and bases',['#concrete','#concreteslab']],
+  [/driveway|drive way/i,'driveway','driveway construction',['#driveway','#newdriveway']],
+  [/block pav|paving|patio|flag/i,'paving','paving and patios',['#paving','#blockpaving']],
+  [/kerb/i,'kerbing','kerbing',['#kerbing']],
+  [/tarmac|asphalt|bitmac/i,'tarmac','tarmac surfacing',['#tarmac','#surfacing']],
+  [/retaining wall|gabion/i,'retaining wall','retaining walls',['#retainingwall']],
+  [/site clear|clearance|clear(ed)? (the )?site/i,'site clearance','site clearance',['#siteclearance']],
+  [/duct/i,'ducting','service ducting',['#utilities']],
+  [/sub-?base|type 1|hardcore/i,'sub-base','sub-base and hardstanding',['#hardstanding']],
+  [/soil|turf|landscap|level(led|ing)? (and|&) tidy/i,'landscaping','soft landscaping and levelling',['#landscaping']],
 ];
 const SOC_COUNTY=/^(dorset|hampshire|wiltshire|somerset|devon|west sussex|isle of wight)$/i;
+const SOC_HANTS=/^(new milton|barton on sea|lymington|milford on sea|ringwood|fordingbridge|brockenhurst|lyndhurst|sway|totton|romsey|southampton|ashley|bransgore|burley|st leonards|st ives)$/i;
+const SOC_DORSET=/^(christchurch|bournemouth|poole|highcliffe|mudeford|ferndown|wimborne|verwood|wareham|swanage|dorchester|weymouth|blandford|west moors|broadstone|burton|walkford|hurn|parkstone|boscombe|southbourne)$/i;
 const socTitle=s=>String(s||'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
 function socPlace(site){
   const parts=String(site||'').split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
   const pc=/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i;
-  const county=parts.find(s=>SOC_COUNTY.test(s))||'';
+  let county=parts.find(s=>SOC_COUNTY.test(s))||'';
   const ok=parts.filter(s=>!pc.test(s)&&!/\d/.test(s)&&!SOC_COUNTY.test(s)&&!/ [-–] /.test(s)&&!/\b(road|rd|lane|ln|street|st|avenue|ave|close|drive|way|crescent|court|place|gardens|hill|cottage|house|farm|park|plot|site|unit|barn|lodge|view|mews|row)\b/i.test(s));
-  return {town:ok.length?socTitle(ok[ok.length-1]):'',county:county?socTitle(county):''};
+  const town=ok.length?socTitle(ok[ok.length-1]):'';
+  if(!county&&town)county=SOC_HANTS.test(town)?'Hampshire':SOC_DORSET.test(town)?'Dorset':'';
+  return {town,county:county?socTitle(county):''};
 }
 function socWorks(texts){const t=texts.join(' \n ');return SOC_WORK.filter(w=>w[0].test(t));}
 const socList=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const socTag=s=>'#'+String(s||'').replace(/[^a-z0-9]/gi,'').toLowerCase();
 function socCaption(plat,c){
-  const w=c.works.slice(0,3),what=w.length?socList(w.map(x=>x[1])):'groundworks',town=c.town,done=c.done;
-  const where=town?' in '+town:'';const Cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-  const tags=[...new Set(['#groundworks','#civils','#construction',...c.works.map(x=>x[2]),...(town?['#'+town.replace(/[^a-z0-9]/gi,'').toLowerCase()]:[]),'#christchurch','#dorset','#hampshire'])];
-  const note=(c.note||'').trim();
+  const w=c.works.slice(0,3),town=c.town,county=c.county,done=c.done,note=(c.note||'').trim();
+  const svc=w.length===1?w[0][2]:w.length?socList(w.map(x=>x[1])):'groundworks';
+  const shortW=w.length?socList(w.map(x=>x[1])):'groundworks';
+  const area=county||'Dorset & Hampshire',where=town?town+(county?', '+county:''):area;
+  const Cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
   if(plat==='li'){
-    return (done?'Job complete: ':'On site this week: ')+what+(town?' at a site in '+town:'')+'.\n\n'
+    const tags=['#Groundworks','#CivilEngineering','#ConstructionUK',...(county?['#'+county]:['#Dorset','#Hampshire']),...w.slice(0,2).map(x=>'#'+x[3][0].slice(1).replace(/^./,m=>m.toUpperCase()))];
+    return (done?'✅ Project complete':'🚧 On site now')+': '+Cap(svc)+(town?' | '+where:'')+'\n\n'
       +(note?note+'\n\n':'')
-      +(done?'Thanks to our team on site for a safe, tidy job — and to the client for having us.':'Good progress from the team — more to follow.')+'\n\n'
-      +'D&C Groundworks & Civils Ltd — groundworks, civils and plant hire across Dorset and Hampshire.\n🌐 dandcgroundworks.com\n\n'
-      +tags.slice(0,6).map(t=>t.replace(/^#(.)/,(m,a)=>'#'+a.toUpperCase())).join(' ');
+      +(done?'Our team has completed '+svc+' on a project'+(town?' in '+town:'')+'. Delivered safely, on programme and with the site left clean and ready for the next trade.'
+            :'Our team is on site delivering '+svc+(town?' in '+town:'')+'. Progressing safely and to programme, with the next stages to follow.')+'\n\n'
+      +'D&C Groundworks & Civils is a groundworks and civil engineering contractor based in Christchurch, working with main contractors, housebuilders, developers and commercial clients across Dorset and Hampshire. With our own experienced team and plant, we can mobilise quickly and keep your programme moving.\n\n'
+      +'What we do: groundworks · drainage · foundations · excavation & muck away · driveways & hardstanding · plant hire.\n\n'
+      +'Got a project coming up and need a reliable groundworks partner? Message us or visit dandcgroundworks.com\n\n'
+      +[...new Set(tags)].slice(0,6).join(' ');
   }
-  return Cap(what)+where+(done?' — job done ✅':' — on site 🚜')+'\n\n'
+  const tags=[...new Set(['#groundworks','#groundworkers','#groundworkscontractor','#civilengineering','#construction','#ukconstruction',
+    ...c.works.flatMap(x=>x[3]),...(town?[socTag(town)]:[]),...(county?[socTag(county),socTag(county+'business')]:['#dorset','#hampshire']),
+    '#christchurch','#bournemouth','#newforest','#digger','#excavator','#plantlife'])].slice(0,25);
+  return (done?'Another job done in '+(town||area)+' ✅':'On site in '+(town||area)+' 🚜')+'\n'
+    +Cap(shortW)+(done?' — finished and left tidy.':' — cracking on.')+'\n\n'
     +(note?note+'\n\n':'')
-    +(done?'Another one finished by the D&C team.':'Cracking on with this one — more to follow.')+'\n\n'
-    +(town?'📍 '+town+(c.county?', '+c.county:'')+'\n':'')
-    +'Groundworks, civils & plant hire — message us for a quote.\n\n'
-    +tags.concat(['#digger','#plantlife','#excavator']).filter((t,i,a)=>a.indexOf(t)===i).join(' ');
+    +(done?'From start to finish our team handled the '+svc+(town?' on this job in '+town:'')+'.':'Our team is on site carrying out '+svc+(town?' in '+town:'')+'.')+'\n\n'
+    +'🏡 Planning an extension, new driveway, drainage or site prep? We’re a local groundworks contractor covering '+(town?town+', ':'')+'Christchurch, Bournemouth, the New Forest and across Dorset & Hampshire — working for homeowners, builders and developers.\n\n'
+    +'📩 Message us for a quote or visit dandcgroundworks.com\n'
+    +'📍 '+where+'\n\n'
+    +tags.join(' ');
 }
 const SOC_PHONE=[];   // photos picked from the phone for this post (not uploaded anywhere)
 function socialOpen(pid,keep){
@@ -5429,8 +5447,9 @@ function socialOpen(pid,keep){
     +'#socov .sb{background:#273E57;color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:10px}'
     +'#socov .sb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}'
     +'#socov .sb button{background:transparent;color:#fff;border:0;font:600 28px/1 Arial;padding:4px 10px;cursor:pointer}'
-    +'#socov .bd{flex:1;overflow:auto;padding:14px 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto;box-sizing:border-box}'
-    +'#socov h4{margin:16px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#5d6b78}'
+    +'#socov .bd{flex:1;overflow:auto;padding:14px 14px calc(96px + env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto;box-sizing:border-box}'
+    +'#socov h4{margin:16px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#5d6b78;display:flex;align-items:center;gap:8px}'
+    +'#socov h4 button{margin-left:auto;text-transform:none;letter-spacing:0;border:1px solid #c9c2b6;background:#fff;border-radius:6px;padding:4px 10px;font:600 13px Arial;color:#273E57;cursor:pointer}'
     +'#socov .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}'
     +'#socov .ph{position:relative;aspect-ratio:1;border:0;padding:0;background:#ddd;border-radius:8px;overflow:hidden;cursor:pointer}'
     +'#socov .ph img{width:100%;height:100%;object-fit:cover;display:block}'
@@ -5439,28 +5458,32 @@ function socialOpen(pid,keep){
     +'#socov .ph small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);color:#fff;font-size:11px;padding:2px 4px;text-align:left}'
     +'#socov .tg{display:flex;gap:6px;margin-top:4px}#socov .tg button{flex:1;padding:10px;border-radius:8px;border:1px solid #c9c2b6;background:#fff;font:600 15px Arial;color:#273E57;cursor:pointer}'
     +'#socov .tg button.on{background:#273E57;color:#fff;border-color:#273E57}'
-    +'#socov input,#socov textarea{width:100%;box-sizing:border-box;border:1px solid #c9c2b6;border-radius:8px;padding:10px;font:16px -apple-system,Arial,sans-serif;background:#fff;color:#1d2b3a}'
-    +'#socov textarea{min-height:240px;line-height:1.4}#socov .hint{font-size:13px;color:#5d6b78;margin:6px 0 0}'
+    +'#socov input,#socov textarea,#socov select{width:100%;box-sizing:border-box;border:1px solid #c9c2b6;border-radius:8px;padding:10px;font:16px -apple-system,Arial,sans-serif;background:#fff;color:#1d2b3a}'
+    +'#socov textarea{min-height:260px;line-height:1.4}#socov .hint{font-size:13px;color:#5d6b78;margin:6px 0 0}'
     +'#socov .ft{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}'
-    +'#socov .ft button{flex:1;max-width:360px;padding:13px;border-radius:10px;border:0;font:600 16px Arial;cursor:pointer;background:#273E57;color:#fff}#socov .ft button:disabled{opacity:.5}'
-    +'#socov .ft .cp{flex:0 0 auto;background:#e9e3da;color:#273E57}#socov .ft a{flex:0 0 auto;display:none;align-items:center;padding:13px 16px;border-radius:10px;background:#e9e3da;color:#273E57;font:600 15px Arial;text-decoration:none}#socov.desk .ft a{display:flex}'
+    +'#socov .ft button{flex:1;max-width:340px;padding:13px 8px;border-radius:10px;border:0;font:600 16px Arial;cursor:pointer;color:#fff}#socov .ft button:disabled{opacity:.45;cursor:default}'
+    +'#socov .ft [data-spost=ig]{background:linear-gradient(45deg,#f09433,#dc2743 50%,#bc1888)}#socov .ft [data-spost=li]{background:#0a66c2}'
     +'#socov .gr.drag{outline:3px dashed #2f7d4f;outline-offset:4px;border-radius:8px}@media(min-width:900px){#socov .gr{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}</style>'
     +'<div class="sb"><button type="button" data-sx aria-label="Back">←</button><b>Share to socials'+(pid?' · '+esc(p.name):'')+'</b></div>'
-    +'<div class="bd"><h4>Which job? (optional)</h4><select data-sjob aria-label="Job" style="width:100%;box-sizing:border-box;border:1px solid #c9c2b6;border-radius:8px;padding:10px;font:16px -apple-system,Arial,sans-serif;background:#fff;color:#1d2b3a"><option value="">No job — just my own photos</option>'+jobs.map(j=>'<option value="'+esc(j.id)+'"'+(j.id===pid?' selected':'')+'>'+esc(j.name)+'</option>').join('')+'</select><p class="hint">Picking a job adds its photos and fills in the type of work and the town.</p>'
+    +'<div class="bd"><h4>Which job? (optional)</h4><select data-sjob aria-label="Job"><option value="">No job — just my own photos</option>'+jobs.map(j=>'<option value="'+esc(j.id)+'"'+(j.id===pid?' selected':'')+'>'+esc(j.name)+'</option>').join('')+'</select><p class="hint">Picking a job adds its photos and fills in the type of work and the town.</p>'
     +'<h4>1 · Pick photos <span data-scount></span></h4><div data-sgrid><p class="hint">Finding photos…</p></div>'
-    +'<h4>2 · Where are you posting?</h4><div class="tg"><button type="button" data-splat="ig" class="on">Instagram</button><button type="button" data-splat="li">LinkedIn</button></div>'
-    +'<h4>3 · Anything to add? (optional)</h4><input data-snote placeholder="e.g. Tight access, all dug out by hand" maxlength="200">'
-    +'<h4>4 · Caption</h4><textarea data-scap aria-label="Caption"></textarea>'
-    +'<p class="hint">Change anything you like. It never includes prices, the client’s name or the address — just the work and the town. Check the client is happy for their site to be shown.</p></div>'
-    +'<div class="ft"><button type="button" class="cp" data-scopy>Copy caption</button><button type="button" data-sshare disabled>Pick some photos</button><a data-sopen href="https://www.instagram.com/" target="_blank" rel="noopener">Open Instagram ↗</a></div>';
+    +'<h4>2 · Anything to add? (optional)</h4><input data-snote placeholder="e.g. Tight access, all dug out by hand" maxlength="200">'
+    +'<h4>3 · Captions <button type="button" data-scopy>Copy</button></h4><div class="tg"><button type="button" data-splat="ig" class="on">Instagram</button><button type="button" data-splat="li">LinkedIn</button></div>'
+    +'<textarea data-scap aria-label="Caption" style="margin-top:8px"></textarea>'
+    +'<p class="hint">Each one is written for who reads it — Instagram for homeowners and local builders, LinkedIn for contractors and developers. Change anything you like. It never includes prices, the client’s name or the address. Check the client is happy for their site to be shown.</p>'
+    +'<p class="hint" data-shelp>'+(desk?'<b>Post to LinkedIn</b> opens LinkedIn with the caption filled in and downloads the photos to add. <b>Post to Instagram</b> downloads the photos, copies the caption and opens Instagram — click Create, add the photos and paste.':'Tap <b>Post to Instagram</b> or <b>Post to LinkedIn</b>, then pick that app in the share menu. The caption is copied too — if it’s not already there, long-press the caption box and Paste.')+'</p></div>'
+    +'<div class="ft"><button type="button" data-spost="ig" disabled>Post to Instagram</button><button type="button" data-spost="li">Post to LinkedIn</button></div>';
   if(desk)ov.classList.add('desk');
   document.body.appendChild(ov);
-  const $=s=>ov.querySelector(s),grid=$('[data-sgrid]'),cap=$('[data-scap]'),shareB=$('[data-sshare]');
-  const gen=()=>socCaption(st.plat,{works:socWorks(st.texts),town,county,done:st.done,note:st.note});
-  const showCap=()=>{cap.value=st.cap[st.plat]!=null?st.cap[st.plat]:gen();};
+  const $=s=>ov.querySelector(s),grid=$('[data-sgrid]'),cap=$('[data-scap]');
+  const gen=pl=>socCaption(pl,{works:socWorks(st.texts),town,county,done:st.done,note:st.note});
+  const capFor=pl=>pl===st.plat?cap.value:(st.cap[pl]!=null?st.cap[pl]:gen(pl));
+  const showCap=()=>{cap.value=st.cap[st.plat]!=null?st.cap[st.plat]:gen(st.plat);};
   const ready=()=>st.sel.every(k=>st.blob[k]&&st.blob[k]!=='busy'&&st.blob[k]!=='err');
-  const upd=()=>{const n=st.sel.length;$('[data-scount]').textContent=n?'('+n+' picked'+(n>=10?' — 10 max':'')+')':'';
-    shareB.disabled=!n||!ready();shareB.textContent=!n?'Pick some photos':!ready()?'Getting photos…':(desk?'Download '+n+' photo'+(n>1?'s':'')+' + copy caption':'Share '+n+' photo'+(n>1?'s':'')+' + caption');
+  const upd=()=>{const n=st.sel.length,r=ready();$('[data-scount]').textContent=n?'('+n+' picked'+(n>=10?' — 10 max':'')+')':'';
+    const ig=$('[data-spost=ig]'),li=$('[data-spost=li]');
+    ig.disabled=!n||!r;ig.textContent=!r?'Getting photos…':'Post to Instagram';
+    li.disabled=!r;li.textContent=!r?'Getting photos…':'Post to LinkedIn';
     grid.querySelectorAll('[data-sk]').forEach(b=>{const i=st.sel.indexOf(b.dataset.sk);b.classList.toggle('on',i>=0);b.querySelector('i').textContent=i>=0?i+1:'';});};
   const getBlob=it=>{if(st.blob[it.key])return;st.blob[it.key]='busy';upd();
     it.url().then(u=>{if(!u)throw 0;return fetch(u);}).then(r=>{if(!r.ok)throw 0;return r.blob();})
@@ -5468,21 +5491,35 @@ function socialOpen(pid,keep){
   const drawGrid=()=>{
     const add='<label class="ph" style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:2px dashed #9aa6b2;color:#273E57;font:600 13px Arial;text-align:center;gap:4px"><span style="font-size:26px;line-height:1">＋</span>'+(desk?'From your computer<small style="position:static;background:none;color:#5d6b78;font-weight:400;padding:0;text-align:center">or drag photos here</small>':'From your phone')+'<input type="file" accept="image/*" multiple data-sfile hidden></label>';
     if(!st.items.length&&!pid){grid.innerHTML='<div class="gr">'+add+'</div>';upd();return;}
-    if(!st.items.length){grid.innerHTML='<div class="gr">'+add+'</div><p class="hint">No job photos found. It looks in this job’s <b>Documents</b> and its <b>day works sheets</b> ('+(st.nSheets?st.nSheets+' sheet'+(st.nSheets>1?'s':'')+' found, none with photos':'none found — if the sheets are under a different name, open Day works and use “Link to a project…” on that folder')+').</p>';return;}
+    if(!st.items.length){grid.innerHTML='<div class="gr">'+add+'</div><p class="hint">No job photos found. It looks in this job’s <b>Documents</b> and its <b>day works sheets</b> ('+(st.nSheets?st.nSheets+' sheet'+(st.nSheets>1?'s':'')+' found, none with photos':'none found — if the sheets are under a different name, open Day works and use “Link to a project…” on that folder')+').</p>';upd();return;}
     grid.innerHTML='<div class="gr">'+add+st.items.map(it=>'<button type="button" class="ph" data-sk="'+esc(it.key)+'"><img alt="" loading="lazy"><i></i>'+(it.date?'<small>'+esc(fmtD(it.date,true))+'</small>':'')+'</button>').join('')+'</div>';
     st.items.forEach(it=>{const img=grid.querySelector('[data-sk="'+CSS.escape(it.key)+'"] img');it.url().then(u=>{if(u&&img)img.src=u;});});upd();};
+  const files=()=>st.sel.map((k,i)=>{const b=st.blob[k],ext=/png/.test(b.type)?'png':'jpg';return new File([b],'dandc-'+(i+1)+'.'+ext,{type:b.type||'image/jpeg'});});
+  const download=fs=>fs.forEach((f,i)=>setTimeout(()=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);},i*250));
+  const post=pl=>{
+    const text=capFor(pl),fs=files(),name=pl==='li'?'LinkedIn':'Instagram';
+    if(pl==='ig'&&!fs.length){toast('Pick at least one photo for Instagram');return;}
+    socCopy(text);
+    if(desk){
+      const url=pl==='li'?'https://www.linkedin.com/feed/?shareActive=true&text='+encodeURIComponent(text):'https://www.instagram.com/';
+      const w=window.open(url,'_blank');try{if(w)w.opener=null;}catch(x){}
+      if(fs.length)download(fs);
+      toast(pl==='li'?(fs.length?'LinkedIn is open with your caption — click the photo icon and add the '+fs.length+' photo'+(fs.length>1?'s':'')+' from Downloads':'LinkedIn is open with your caption ready to post')
+        :'Photos downloaded and caption copied — on Instagram click Create, add the photos from Downloads, then paste the caption',12000);
+      if(!w)toast('Your browser blocked the new tab — allow pop-ups for this site, then try again',9000);
+      return;}
+    let can=false;try{can=!!(navigator.canShare&&navigator.canShare(fs.length?{files:fs}:{text}));}catch(x){}
+    const data=fs.length?(pl==='ig'?{files:fs}:{files:fs,text}):{text};
+    if(can)navigator.share(data).then(()=>toast('Caption copied — if it isn’t in the post already, long-press the caption box in '+name+' and Paste',9000))
+      .catch(x=>{if(!x||x.name!=='AbortError'){if(fs.length)download(fs);toast('Photos saved and caption copied — open '+name+', add the photos and paste',9000);}});
+    else{if(fs.length)download(fs);if(pl==='li')window.open('https://www.linkedin.com/feed/?shareActive=true&text='+encodeURIComponent(text),'_blank');toast('Photos saved and caption copied — open '+name+', add the photos and paste',9000);}
+  };
   ov.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!ov.contains(t))return;
     if(t.hasAttribute('data-sx')){ov.remove();SOC_PHONE.length=0;return;}
     if(t.dataset.sk){const k=t.dataset.sk,i=st.sel.indexOf(k);if(i>=0)st.sel.splice(i,1);else{if(st.sel.length>=10){toast('10 photos max — Instagram takes up to 10');return;}st.sel.push(k);getBlob(st.items.find(x=>x.key===k));}upd();return;}
-    if(t.dataset.splat){st.cap[st.plat]=cap.value;st.plat=t.dataset.splat;ov.querySelectorAll('[data-splat]').forEach(b=>b.classList.toggle('on',b===t));const o=$('[data-sopen]');o.href=st.plat==='li'?'https://www.linkedin.com/feed/?shareActive=true':'https://www.instagram.com/';o.textContent='Open '+(st.plat==='li'?'LinkedIn':'Instagram')+' ↗';showCap();return;}
-    if(t.hasAttribute('data-scopy')){socCopy(cap.value).then(ok=>toast(ok?'Caption copied — paste it into your post':'Couldn’t copy — select the caption and copy it'));return;}
-    if(t.hasAttribute('data-sshare')){if(!ready()||!st.sel.length)return;
-      const text=cap.value;const files=st.sel.map((k,i)=>{const b=st.blob[k],ext=/png/.test(b.type)?'png':'jpg';return new File([b],'dandc-'+(i+1)+'.'+ext,{type:b.type||'image/jpeg'});});
-      socCopy(text);
-      const down=()=>{files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);});toast('Photos downloaded and caption copied — tap Open '+(st.plat==='li'?'LinkedIn':'Instagram')+', start a new post, add the photos from Downloads and paste the caption',12000);};
-      let can=false;if(!desk)try{can=!!(navigator.canShare&&navigator.canShare({files}));}catch(x){}
-      if(can)navigator.share({files,text}).then(()=>{toast((st.plat==='ig'?'Instagram doesn’t carry the caption across — it’s copied, so long-press the caption box and Paste':'Shared — the caption is also copied if you need to paste it'),9000);}).catch(x=>{if(!x||x.name!=='AbortError')down();});
-      else down();return;}
+    if(t.dataset.splat){st.cap[st.plat]=cap.value;st.plat=t.dataset.splat;ov.querySelectorAll('[data-splat]').forEach(b=>b.classList.toggle('on',b===t));showCap();return;}
+    if(t.hasAttribute('data-scopy')){socCopy(cap.value).then(ok=>toast(ok?(st.plat==='li'?'LinkedIn':'Instagram')+' caption copied':'Couldn’t copy — select the caption and copy it'));return;}
+    if(t.dataset.spost){if(t.disabled)return;post(t.dataset.spost);return;}
   });
   $('[data-sjob]').addEventListener('change',e=>socialOpen(e.target.value,true));
   const addFiles=list=>{
