@@ -596,6 +596,8 @@ table.grid{border-collapse:collapse;width:100%}
 .jlabel.jobl{display:flex;flex-direction:column;justify-content:center;gap:1px;font-size:.76rem;-webkit-line-clamp:none}
 .jl-name{font-weight:600;line-height:1.2;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:break-word;word-break:normal}
 .jl-sub{color:var(--muted);font-weight:500;font-size:.7rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sched.gantt tr.crewrow .jseg{height:56px}
+.sched.gantt tr.crewrow .jl-name{-webkit-line-clamp:1;white-space:nowrap;text-overflow:ellipsis;display:block}
 .jl-crew{display:block;font-weight:600;font-size:.68rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.85}.jl-crew.none{font-weight:500;font-style:italic;opacity:.6}
 .crew-ticks{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.crew-ticks .ct{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;font-size:.9rem;cursor:pointer;background:var(--surface)}.crew-ticks .ct.on{border-color:var(--accent);background:var(--sunk);font-weight:600}.crew-ticks input{width:auto;margin:0}
 .mv-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px}.mv-row select{width:auto;max-width:100%;min-width:0;flex:1 1 160px}
@@ -624,6 +626,8 @@ body.jdrag .jbin.hot{border-style:solid;border-color:#b23b2c;background:color-mi
 /* Desktop only: give the schedule a bit more room so the days and job bars read clearer. */
 @media(min-width:900px){
   .sched.gantt .jseg{height:56px}
+  .sched.gantt tr.crewrow .jseg{height:72px}
+  .sched.gantt tr.crewrow .jl-name{-webkit-line-clamp:2;white-space:normal;display:-webkit-box}
   .sched.gantt .jlabel{font-size:.92rem;-webkit-line-clamp:3}
   .sched.gantt .jlabel.jobl{font-size:.86rem}
   .sched.gantt .jl-sub{font-size:.74rem}
@@ -1366,7 +1370,7 @@ views.schedule=()=>{
         const lead=leadOf(sp.p.gang);
         const noteBit=(isCs&&sp.vi==null&&sp.p.notes)?esc(noteSnip(sp.p.notes)):'';
         const _l=ladsOnJobDay(sp.p,sp.p.id,days[i].day).map(ladFirst).filter(Boolean),_lp=i>0?ladsOnJobDay(sp.p,sp.p.id,days[i-1].day).map(ladFirst).filter(Boolean):null;
-        const crewBit=(isCs||!_lp||_l.join()!==_lp.join())&&_l.length?'<span class="jl-crew">'+esc(_l.join(', '))+'</span>':(!_l.length&&isCs&&crewLads().length?'<span class="jl-crew none">nobody on it</span>':'');
+        const crewBit=_l.length?'<span class="jl-crew">'+esc(_l.join(', '))+'</span>':(!_l.length&&isCs&&crewLads().length?'<span class="jl-crew none">nobody on it</span>':'');
         const subTxt=[lead?esc(lead):'',noteBit].filter(Boolean).join(' — ');
         const subLine=subTxt?`<span class="jl-sub">${subTxt}</span>`:'';
         seg=`<div class="jseg${isCs?' l':''}${isCe?' r':''}${sp.vi!=null?' ret':''}" style="--c:${shadeFor(sp.p.id)}"><span class="jlabel jobl"><span class="jl-name">${isCs&&contL?'‹ ':''}${retChip}${esc(sp.p.name||'')}${isCe&&contR?' ›':''}</span>${subLine}${crewBit}</span>${grip}</div>`;
@@ -1380,7 +1384,7 @@ views.schedule=()=>{
       }
       cells+=`<td class="jcell ${we?'we':''}${days[i].isT?' today':''}"${data}>${seg}</td>`;
     }
-    return `<tr class="jobrow lanerow">${cells}</tr>`;
+    return `<tr class="jobrow lanerow${cells.indexOf('jl-crew')>=0?' crewrow':''}">${cells}</tr>`;
   };
   const laneKeys=GANGS.map(g=>g.k).concat(['']);   // gangs in order, then the "no gang" lane last
   const byGang={};jobs.forEach(j=>{const k=gangOf(j.p.gang)?j.p.gang:'';(byGang[k]=byGang[k]||[]).push(j);});
