@@ -4047,7 +4047,7 @@ const WHATSNEW=[
   {v:8,d:'9 Dec 2026',items:[
     {who:'director',t:'Day works: the new sheet fills itself in — job, client, site, sheet number and the lads on that job, priced from your rate book. Tap plant on site and last sheet\u2019s materials to add them, or copy the last sheet. Drafts are kept on the phone and send when there\u2019s signal.'},
     {who:'director',t:'Day works trial: on Team, pick who gets the new sheet (e.g. Matt) — it asks you after 7 days whether to keep it.'},
-    {who:'director',t:'Schedule: you and Chris now show in Lads on this job, so you can be put on jobs like the lads — and you get the 7:30pm where-tomorrow alert too.'},
+    {who:'director',t:'Schedule: you and Chris now show in Lads on this job, so you can be put on jobs like the lads. The 7:30pm where-tomorrow alert is switched off for everyone.'},
     {who:'crew',t:'Day works (if you\u2019re on the new sheet): your job, site, sheet number and who\u2019s on with you are filled in for you. Tap to add plant and materials, add photos, and if there\u2019s no signal it sends by itself later.'},
   ]},
   {v:7,d:'8 Dec 2026',items:[
@@ -4056,7 +4056,7 @@ const WHATSNEW=[
     {who:'director',t:'Hire: Latest from site (newest photos first), a 14-day availability strip per machine with double-booking warnings, and service-due reminders by hours on Rates.'},
     {who:'director',t:'Today: your numbers are now at the top, and Open on each to-do takes you straight to that enquiry, job, invoice or booking.'},
     {who:'crew',t:'Reminders from the office (like a test date) now show at the top of your app — tap Got it once you\u2019ve read one.'},
-    {who:'crew',t:'Tap 🔔 Turn on alerts to get reminders on your phone, plus a 7:30pm heads-up of where you\u2019re working tomorrow.'},
+    {who:'crew',t:'Tap 🔔 Turn on alerts to get reminders from the office on your phone.'},
   ]},
   {v:6,d:'8 Dec 2026',items:[
     {who:'director',t:'Jobs: every live job now shows its profit so far — price vs what\u2019s been spent (labour + other costs you add on the job page), how far through it is, and the margin it\u2019s heading for.'},
@@ -6947,7 +6947,7 @@ render();
       try{
         const sub=(await PUSH.reg.pushManager.getSubscription())||await PUSH.reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey()});
         const ok=await pushSave(sub);PUSH.state=ok?'on':'off';render();
-        toast(ok?'Alerts on — you’ll get reminders from the office and where you’re working tomorrow':'Alerts on here, but the office still needs to finish setting them up');
+        toast(ok?'Alerts on — you’ll get reminders from the office':'Alerts on here, but the office still needs to finish setting them up');
       }catch(e){PUSH.state='off';render();toast('Could not turn alerts on: '+((e&&e.message)||'unknown error'));}
     };
     const cPushOff=async()=>{try{const sub=PUSH.reg&&await PUSH.reg.pushManager.getSubscription();if(sub){await sb.from('push_subs').delete().eq('endpoint',sub.endpoint);await sub.unsubscribe();}}catch(e){}PUSH.state='off';render();toast('Alerts off on this phone');};
@@ -6963,7 +6963,7 @@ render();
       const today=todayISO(),up=cS.notices.filter(n=>n.date>=today),ctl=cPushCtl();
       if(!up.length){
         if(cui.tab!==CTABS[0][0]||!ctl||PUSH.state==='on')return '';
-        return `<section class="panel cn-strip"><div class="panel-b cn-alerts"><span class="sub">Get a ping for reminders from the office and where you’re working tomorrow.</span>${ctl}</div></section>`;
+        return `<section class="panel cn-strip"><div class="panel-b cn-alerts"><span class="sub">Get a ping for reminders from the office.</span>${ctl}</div></section>`;
       }
       up.forEach(n=>{if(!cS.acks[n.id]&&!cnSeenSent.has(n.id)){cnSeenSent.add(n.id);ackNotice(n.id,false);}});
       const card=n=>{const a=cS.acks[n.id],all=String(n.id).startsWith('all__');

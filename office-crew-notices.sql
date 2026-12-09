@@ -401,7 +401,8 @@ begin
       select p.id, p.full_name, public.crew_gang_of(p.id) as gang,
              exists (select 1 from public.office_docs m
                       where m.collection = 'crew_moves' and m.doc_id = t || '__' || p.id::text) as moved
-        from public.profiles p   -- directors too: they're on site as well
+        from public.profiles p
+       where false   -- switched off (Dec 2026): nobody gets the 7:30pm where-tomorrow alert
     ),
     work as (
       -- jobs on the schedule (main dates + return visits), or his move
