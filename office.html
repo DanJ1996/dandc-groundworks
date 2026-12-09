@@ -6198,7 +6198,8 @@ async function dwPrefillNew(ov,opts){
     const mine=(typeof ladDay==='function'&&DWME.id)?ladDay(DWME.id,t).jobs.filter(p=>nm(p)):[];
     const pick=mine.length===1?mine[0]:live.length===1?live[0]:null;
     if(pick)job=nm(pick);
-    else dwTodayJobs(ov,[...new Set([...mine,...live].map(nm))]);
+    else if(mine.length||live.length)dwTodayJobs(ov,[...new Set([...mine,...live].map(nm))]);
+    else dwTodayJobs(ov,[...new Set(list('projects').filter(p=>p.status!=='Complete'&&!p.binned&&nm(p)).sort((a,b)=>String(b.startDate||'').localeCompare(String(a.startDate||''))).map(nm))],'Live jobs:');
   }catch(e){}}
   if(!job&&DWME.role!=='director'&&SB){
     fill();   // paint now, then look up where he's booked today
@@ -6215,10 +6216,10 @@ function dwLocalLads(job,day){try{
   const emp=n=>Object.values(S.employees||{}).find(e=>e&&(e.name||'').trim().toLowerCase()===String(n||'').trim().toLowerCase());
   return ladsOnJobDay(p,p.id,day).map(u=>{const n=ladName(u);const e=emp(n);return n?{name:n,trade:(e&&e.role)||'',hours:null,booked:true}:null;}).filter(Boolean);
 }catch(e){return null;}}
-function dwTodayJobs(ov,names){
+function dwTodayJobs(ov,names,label){
   const box=ov.querySelector('[data-dwtoday]');if(!box)return;box.innerHTML='';
   const pe=ov.querySelector('[data-f="f_project"]');if(!names.length||!pe||pe.value)return;
-  const lab=document.createElement('span');lab.textContent='On today:';box.appendChild(lab);
+  const lab=document.createElement('span');lab.textContent=label||'On today:';box.appendChild(lab);
   names.slice(0,8).forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;
     b.addEventListener('click',()=>{pe.value=n;box.innerHTML='';pe.dispatchEvent(new Event('change',{bubbles:true}));dwTouch(ov);});box.appendChild(b);});
   pe.addEventListener('change',()=>{if(pe.value)box.innerHTML='';},{once:true});
