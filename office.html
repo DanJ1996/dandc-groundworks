@@ -5423,6 +5423,7 @@ function socialOpen(pid,keep){
   const {town,county}=socPlace(p.site);
   const st={items:[],sel:[],blob:{},plat:'ig',note:'',cap:{ig:null,li:null},loading:true,
     texts:[pid?p.name||'':'',...(p.variations||[]).map(v=>v&&v.d||'')],done:/complete|finished|invoiced/i.test(p.status||'')};
+  const desk=!isPhoneUA();
   const ov=document.createElement('div');ov.id='socov';
   ov.innerHTML='<style>#socov{position:fixed;inset:0;z-index:400;background:#f4f1ec;display:flex;flex-direction:column;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#1d2b3a}'
     +'#socov .sb{background:#273E57;color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:10px}'
@@ -5442,7 +5443,8 @@ function socialOpen(pid,keep){
     +'#socov textarea{min-height:240px;line-height:1.4}#socov .hint{font-size:13px;color:#5d6b78;margin:6px 0 0}'
     +'#socov .ft{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}'
     +'#socov .ft button{flex:1;max-width:360px;padding:13px;border-radius:10px;border:0;font:600 16px Arial;cursor:pointer;background:#273E57;color:#fff}#socov .ft button:disabled{opacity:.5}'
-    +'#socov .ft .cp{flex:0 0 auto;background:#e9e3da;color:#273E57}</style>'
+    +'#socov .ft .cp{flex:0 0 auto;background:#e9e3da;color:#273E57}#socov .ft a{flex:0 0 auto;display:none;align-items:center;padding:13px 16px;border-radius:10px;background:#e9e3da;color:#273E57;font:600 15px Arial;text-decoration:none}#socov.desk .ft a{display:flex}'
+    +'#socov .gr.drag{outline:3px dashed #2f7d4f;outline-offset:4px;border-radius:8px}@media(min-width:900px){#socov .gr{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}</style>'
     +'<div class="sb"><button type="button" data-sx aria-label="Back">←</button><b>Share to socials'+(pid?' · '+esc(p.name):'')+'</b></div>'
     +'<div class="bd"><h4>Which job? (optional)</h4><select data-sjob aria-label="Job" style="width:100%;box-sizing:border-box;border:1px solid #c9c2b6;border-radius:8px;padding:10px;font:16px -apple-system,Arial,sans-serif;background:#fff;color:#1d2b3a"><option value="">No job — just my own photos</option>'+jobs.map(j=>'<option value="'+esc(j.id)+'"'+(j.id===pid?' selected':'')+'>'+esc(j.name)+'</option>').join('')+'</select><p class="hint">Picking a job adds its photos and fills in the type of work and the town.</p>'
     +'<h4>1 · Pick photos <span data-scount></span></h4><div data-sgrid><p class="hint">Finding photos…</p></div>'
@@ -5450,20 +5452,21 @@ function socialOpen(pid,keep){
     +'<h4>3 · Anything to add? (optional)</h4><input data-snote placeholder="e.g. Tight access, all dug out by hand" maxlength="200">'
     +'<h4>4 · Caption</h4><textarea data-scap aria-label="Caption"></textarea>'
     +'<p class="hint">Change anything you like. It never includes prices, the client’s name or the address — just the work and the town. Check the client is happy for their site to be shown.</p></div>'
-    +'<div class="ft"><button type="button" class="cp" data-scopy>Copy caption</button><button type="button" data-sshare disabled>Pick some photos</button></div>';
+    +'<div class="ft"><button type="button" class="cp" data-scopy>Copy caption</button><button type="button" data-sshare disabled>Pick some photos</button><a data-sopen href="https://www.instagram.com/" target="_blank" rel="noopener">Open Instagram ↗</a></div>';
+  if(desk)ov.classList.add('desk');
   document.body.appendChild(ov);
   const $=s=>ov.querySelector(s),grid=$('[data-sgrid]'),cap=$('[data-scap]'),shareB=$('[data-sshare]');
   const gen=()=>socCaption(st.plat,{works:socWorks(st.texts),town,county,done:st.done,note:st.note});
   const showCap=()=>{cap.value=st.cap[st.plat]!=null?st.cap[st.plat]:gen();};
   const ready=()=>st.sel.every(k=>st.blob[k]&&st.blob[k]!=='busy'&&st.blob[k]!=='err');
   const upd=()=>{const n=st.sel.length;$('[data-scount]').textContent=n?'('+n+' picked'+(n>=10?' — 10 max':'')+')':'';
-    shareB.disabled=!n||!ready();shareB.textContent=!n?'Pick some photos':ready()?'Share '+n+' photo'+(n>1?'s':'')+' + caption':'Getting photos…';
+    shareB.disabled=!n||!ready();shareB.textContent=!n?'Pick some photos':!ready()?'Getting photos…':(desk?'Download '+n+' photo'+(n>1?'s':'')+' + copy caption':'Share '+n+' photo'+(n>1?'s':'')+' + caption');
     grid.querySelectorAll('[data-sk]').forEach(b=>{const i=st.sel.indexOf(b.dataset.sk);b.classList.toggle('on',i>=0);b.querySelector('i').textContent=i>=0?i+1:'';});};
   const getBlob=it=>{if(st.blob[it.key])return;st.blob[it.key]='busy';upd();
     it.url().then(u=>{if(!u)throw 0;return fetch(u);}).then(r=>{if(!r.ok)throw 0;return r.blob();})
       .then(b=>{st.blob[it.key]=b;upd();},()=>{st.blob[it.key]='err';st.sel=st.sel.filter(k=>k!==it.key);toast('Couldn’t get that photo — check your signal and try again');setTimeout(()=>{if(st.blob[it.key]==='err')delete st.blob[it.key];},100);upd();});};
   const drawGrid=()=>{
-    const add='<label class="ph" style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:2px dashed #9aa6b2;color:#273E57;font:600 13px Arial;text-align:center;gap:4px"><span style="font-size:26px;line-height:1">＋</span>From your phone<input type="file" accept="image/*" multiple data-sfile hidden></label>';
+    const add='<label class="ph" style="display:flex;flex-direction:column;align-items:center;justify-content:center;background:#fff;border:2px dashed #9aa6b2;color:#273E57;font:600 13px Arial;text-align:center;gap:4px"><span style="font-size:26px;line-height:1">＋</span>'+(desk?'From your computer<small style="position:static;background:none;color:#5d6b78;font-weight:400;padding:0;text-align:center">or drag photos here</small>':'From your phone')+'<input type="file" accept="image/*" multiple data-sfile hidden></label>';
     if(!st.items.length&&!pid){grid.innerHTML='<div class="gr">'+add+'</div>';upd();return;}
     if(!st.items.length){grid.innerHTML='<div class="gr">'+add+'</div><p class="hint">No job photos found. It looks in this job’s <b>Documents</b> and its <b>day works sheets</b> ('+(st.nSheets?st.nSheets+' sheet'+(st.nSheets>1?'s':'')+' found, none with photos':'none found — if the sheets are under a different name, open Day works and use “Link to a project…” on that folder')+').</p>';return;}
     grid.innerHTML='<div class="gr">'+add+st.items.map(it=>'<button type="button" class="ph" data-sk="'+esc(it.key)+'"><img alt="" loading="lazy"><i></i>'+(it.date?'<small>'+esc(fmtD(it.date,true))+'</small>':'')+'</button>').join('')+'</div>';
@@ -5471,22 +5474,27 @@ function socialOpen(pid,keep){
   ov.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!ov.contains(t))return;
     if(t.hasAttribute('data-sx')){ov.remove();SOC_PHONE.length=0;return;}
     if(t.dataset.sk){const k=t.dataset.sk,i=st.sel.indexOf(k);if(i>=0)st.sel.splice(i,1);else{if(st.sel.length>=10){toast('10 photos max — Instagram takes up to 10');return;}st.sel.push(k);getBlob(st.items.find(x=>x.key===k));}upd();return;}
-    if(t.dataset.splat){st.cap[st.plat]=cap.value;st.plat=t.dataset.splat;ov.querySelectorAll('[data-splat]').forEach(b=>b.classList.toggle('on',b===t));showCap();return;}
+    if(t.dataset.splat){st.cap[st.plat]=cap.value;st.plat=t.dataset.splat;ov.querySelectorAll('[data-splat]').forEach(b=>b.classList.toggle('on',b===t));const o=$('[data-sopen]');o.href=st.plat==='li'?'https://www.linkedin.com/feed/?shareActive=true':'https://www.instagram.com/';o.textContent='Open '+(st.plat==='li'?'LinkedIn':'Instagram')+' ↗';showCap();return;}
     if(t.hasAttribute('data-scopy')){socCopy(cap.value).then(ok=>toast(ok?'Caption copied — paste it into your post':'Couldn’t copy — select the caption and copy it'));return;}
     if(t.hasAttribute('data-sshare')){if(!ready()||!st.sel.length)return;
       const text=cap.value;const files=st.sel.map((k,i)=>{const b=st.blob[k],ext=/png/.test(b.type)?'png':'jpg';return new File([b],'dandc-'+(i+1)+'.'+ext,{type:b.type||'image/jpeg'});});
       socCopy(text);
-      const down=()=>{files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);});toast('Photos downloaded and caption copied — open '+(st.plat==='li'?'LinkedIn':'Instagram')+', add the photos and paste the caption',9000);};
-      let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files}));}catch(x){}
+      const down=()=>{files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);});toast('Photos downloaded and caption copied — tap Open '+(st.plat==='li'?'LinkedIn':'Instagram')+', start a new post, add the photos from Downloads and paste the caption',12000);};
+      let can=false;if(!desk)try{can=!!(navigator.canShare&&navigator.canShare({files}));}catch(x){}
       if(can)navigator.share({files,text}).then(()=>{toast((st.plat==='ig'?'Instagram doesn’t carry the caption across — it’s copied, so long-press the caption box and Paste':'Shared — the caption is also copied if you need to paste it'),9000);}).catch(x=>{if(!x||x.name!=='AbortError')down();});
       else down();return;}
   });
   $('[data-sjob]').addEventListener('change',e=>socialOpen(e.target.value,true));
-  ov.addEventListener('change',e=>{const t=e.target;if(!t.hasAttribute||!t.hasAttribute('data-sfile'))return;
-    const fs=[...(t.files||[])].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));t.value='';
+  const addFiles=list=>{
+    const fs=[...(list||[])].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));
     fs.forEach(f=>{const key='p:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const u=URL.createObjectURL(f);
       const it={key,date:'',phone:1,url:()=>Promise.resolve(u)};SOC_PHONE.unshift(it);st.items.unshift(it);st.blob[key]=f;it.blob=f;if(st.sel.length<10)st.sel.push(key);});
-    if(fs.length)drawGrid();});
+    if(fs.length)drawGrid();};
+  ov.addEventListener('change',e=>{const t=e.target;if(!t.hasAttribute||!t.hasAttribute('data-sfile'))return;addFiles(t.files);t.value='';});
+  const dragOn=on=>{const g=grid.querySelector('.gr');if(g)g.classList.toggle('drag',on);};
+  grid.addEventListener('dragover',e=>{e.preventDefault();dragOn(true);});
+  grid.addEventListener('dragleave',()=>dragOn(false));
+  grid.addEventListener('drop',e=>{e.preventDefault();dragOn(false);addFiles(e.dataTransfer&&e.dataTransfer.files);});
   $('[data-snote]').addEventListener('input',e=>{st.note=e.target.value;st.cap={ig:null,li:null};showCap();});
   cap.addEventListener('input',()=>{st.cap[st.plat]=cap.value;});
   showCap();
