@@ -2472,7 +2472,7 @@ function hireBillHtml(b,items){
     </div></div>`;
 }
 /* shared print shell */
-function hireDoc(title,inner){const w=window.open('','_blank');if(!w){toast('Allow pop-ups to save the PDF');return null;}
+function hireDoc(title,inner){const w=docWin();if(!w){toast('Allow pop-ups to save the PDF');return null;}
   const write=html=>{w.document.open();w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(title)+'</title><style>@page{size:A4;margin:12mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#e9e3da}@media print{.noprint{display:none}body{background:#fff}}'+FIT_CSS+'</style></head><body>'+printBar()+'<div class="pdfdoc">'+html+'</div>'+pdfKitScript(title,'.pdfdoc')+'</body></html>');w.document.close();};
   write(inner||'<p style="font:16px Arial;padding:30px;text-align:center">Getting the photos…</p>');return {w,write};}
 const HD={navy:'#273E57',ink:'#1D2C3D',line:'#D3C9BB',muted:'#586574',band:'#EDE7DF'};
@@ -2779,7 +2779,7 @@ function hirePrint(){
   const items=hireItems(),cfg=hireCfg(),hasWk=hireHasWk();
   if(!items.length){toast('Add some kit first');return;}
   const fileBase='D&C Hire Rate Schedule';
-  const w=window.open('','_blank');if(!w){toast('Allow pop-ups to save the PDF');return;}
+  const w=docWin();if(!w){toast('Allow pop-ups to save the PDF');return;}
   const navy='#273E57',ink='#1D2C3D',line='#D3C9BB',muted='#586574',band='#EDE7DF';
   const th='padding:9px 12px;background:'+navy+';color:#F4EFE8;font-weight:700;font-size:12px;text-align:right;white-space:nowrap';
   const thL='padding:9px 12px;background:'+navy+';color:#F4EFE8;font-weight:700;font-size:12px;text-align:left';
@@ -4675,7 +4675,7 @@ function dwBuild(){
   // Export PDF: open the PDF page (window opened on the tap so iPhone allows it) from what's on
   // screen now, saved or not. Printing straight from the app does nothing on an iPhone home-screen app.
   ov.querySelector('[data-dwpdf]').addEventListener('click',()=>{
-    let w=null;try{w=window.open('','_blank');}catch(e){}
+    let w=null;try{w=docWin();}catch(e){}
     if(!w){setTimeout(()=>window.print(),50);return;}
     const data=dwCollect(ov),f=data.fields||{};
     const rec={data,work_date:f.f_date||'',day:f.f_day||'',project:f.f_project||'',client:f.f_client||'',sheet_no:f.f_sheet||'',mode:data.mode};
@@ -5264,7 +5264,7 @@ function pdfKit(fileName,sel){
   // iPhones can pause the Site Office tab while this page is in front, so the build may never
   // finish. After 15s stop waiting: the button then opens the phone's own print/share sheet,
   // which saves a PDF too (Print → share → Save to Files).
-  var build=function(){file=null;var o=null;try{o=window.opener;}catch(e){}
+  var build=function(){file=null;var o=null;try{o=window.opener||(window.parent!==window?window.parent:null);}catch(e){}
     if(!o||!o.__makePdf){job=null;return Promise.reject(new Error('no app'));}
     label('Preparing PDF\u2026');clearTimeout(wd);
     wd=setTimeout(function(){if(file)return;stuck=true;job=null;waiting=false;label('Tap to save PDF');},15000);
@@ -5275,10 +5275,12 @@ function pdfKit(fileName,sel){
     }).catch(function(e){clearTimeout(wd);if(stuck)throw e;label('Save as PDF');file=null;job=null;if(waiting){waiting=false;alert('Couldn\u2019t make the PDF \u2014 check your signal and tap Save as PDF again.');}throw e;});};
   var send=function(f){
     if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:f.name}).catch(function(){});
+    var pn=null;try{pn=window.parent!==window?window.parent.navigator:null;}catch(e){}   // shown inside the app on a phone
+    if(pn&&pn.canShare&&pn.canShare({files:[f]}))return pn.share({files:[f],title:f.name}).catch(function(){});
     var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},500);};
   window.__savePdf=function(){
     if(!phone){window.print();return;}
-    var o=null;try{o=window.opener;}catch(e){}if(!o||!o.__makePdf){window.print();return;}
+    var o=null;try{o=window.opener||(window.parent!==window?window.parent:null);}catch(e){}if(!o||!o.__makePdf){window.print();return;}
     if(file){waiting=false;send(file);return;}
     if(stuck){window.print();return;}
     waiting=true;(job||build()).catch(function(){});
@@ -5314,9 +5316,27 @@ window.__makePdf=function(html,sel){
     f.srcdoc=html.replace(/https:\/\/dandcgroundworks\.com\/assets\/logo\.png/g,'assets/logo.png').replace(/<head>/i,'<head><base href="'+location.href.split('#')[0]+'">');document.body.appendChild(f);
   }));
 };
+/* PDF / print pages. On a computer they open in a new tab. On a phone they open INSIDE the app
+   (a full-screen frame) — an iPhone pauses the app while another tab is in front, so the PDF
+   (built here in the app) never finished, and the home-screen app can't print at all. */
+const isPhoneUA=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
+function docWin(){
+  if(!isPhoneUA()){try{return window.open('','_blank');}catch(e){return null;}}
+  const old=document.getElementById('docview');if(old)old.remove();
+  let buf='';const ov=document.createElement('div');ov.id='docview';
+  ov.style.cssText='position:fixed;inset:0;z-index:400;background:#273E57;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column';
+  const fr=document.createElement('iframe');fr.setAttribute('allow','web-share');fr.title='Document';
+  fr.style.cssText='flex:1;width:100%;border:0;display:block;background:#e9e3da';ov.appendChild(fr);
+  const w={closed:false,
+    document:{open(){buf='';},write(h){buf+=h;},close(){if(!ov.isConnected)document.body.appendChild(ov);fr.srcdoc=buf;}},
+    focus(){},print(){try{fr.contentWindow.print();}catch(e){}},
+    close(){w.closed=true;ov.remove();if(window.__docClose===w.close)window.__docClose=null;}};
+  window.__docClose=w.close;
+  return w;
+}
 const pdfKitScript=(name,sel)=>{preloadPdfLibs();return '<script>('+pdfKit.toString()+')('+JSON.stringify(String(name||'Document'))+','+JSON.stringify(sel)+');<\/script>';};
 function printBack(){var app=location.href.split('#')[0]+'#'+(ui&&ui.tab||'projects');
-  return "if(window.opener&&!window.opener.closed){window.close();setTimeout(function(){location.href='"+app+"'},300);}else{location.href='"+app+"';}";}
+  return "if(window.parent!==window&&window.parent.__docClose){window.parent.__docClose();}else if(window.opener&&!window.opener.closed){window.close();setTimeout(function(){location.href='"+app+"'},300);}else{location.href='"+app+"';}";}
 function printBar(){
   var back=printBack();
   return '<div class="noprint pbar" style="position:sticky;top:0;z-index:5;display:flex;gap:10px;justify-content:space-between;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:#273E57">'+
@@ -5326,7 +5346,7 @@ function printBar(){
 // Phone screens: shrink the A4 layout to fit instead of running off the side (print is untouched).
 var FIT_CSS='@media screen and (max-width:740px){body{-webkit-text-size-adjust:100%}table{font-size:11px!important;width:100%!important}th,td{padding:6px 4px!important}td{overflow-wrap:anywhere}th{overflow-wrap:normal!important;word-break:keep-all!important;hyphens:none!important;font-size:10px!important;letter-spacing:0!important}body>div>div{max-width:100%!important}}@media screen and (max-width:420px){table{font-size:10px!important}th{font-size:9px!important}th,td{padding:5px 3px!important}}';
 function certPrint(d){
-  var w=window.open('','_blank');
+  var w=docWin();
   if(!w){toast('Allow pop-ups to save the PDF, or use Export Excel instead');return;}
   var btn='<div class="noprint" style="text-align:center;padding:16px"><button data-savepdf onclick="__savePdf()" style="background:#273E57;color:#fff;border:0;border-radius:8px;padding:10px 20px;font:600 15px Arial;cursor:pointer">Save as PDF / Print</button></div>';
   w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(d.fileBase)+'</title><style>@page{size:A4;margin:14mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#e9e3da}@media print{.noprint{display:none}body{background:#fff}}'+FIT_CSS+'</style></head><body>'+printBar()+'<div class="pdfdoc">'+certInner(d)+'</div>'+btn+pdfKitScript(d.fileBase,'.pdfdoc')+'</body></html>');
@@ -5588,7 +5608,7 @@ async function importRateBook(file){
 function quotePrint(p){
   const b=boqOf(p),items=b.items||[],nums=boqNums(items),tot=boqTotal(b);
   const fileBase=('D&C Quote - '+(p.name||'Job')).replace(/[\\/:*?"<>|]+/g,' ');
-  const w=window.open('','_blank');if(!w){toast('Allow pop-ups to save the PDF');return;}
+  const w=docWin();if(!w){toast('Allow pop-ups to save the PDF');return;}
   const navy='#273E57',ink='#1D2C3D',grid='#BFC7D0';
   const qf=v=>{if(v===''||v==null)return '';const n=+v;return isFinite(n)?String(+n.toFixed(3)):String(v);};
   const dmy=iso=>{const m=/^(\d{4})-(\d\d)-(\d\d)/.exec(iso||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';};
@@ -5615,7 +5635,7 @@ function quotePrint(p){
   if(!/iPhone|iPad|iPod|Android/i.test(navigator.userAgent))setTimeout(function(){try{w.print();}catch(e){}},500);
 }
 function stmtPrint(d){
-  var w=window.open('','_blank');
+  var w=docWin();
   if(!w){toast('Allow pop-ups to save the PDF');return;}
   var btn='<div class="noprint" style="text-align:center;padding:16px"><button data-savepdf onclick="__savePdf()" style="background:#273E57;color:#fff;border:0;border-radius:8px;padding:10px 20px;font:600 15px Arial;cursor:pointer">Save as PDF / Print</button></div>';
   w.document.write('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+esc(d.fileBase)+'</title><style>@page{size:A4;margin:14mm}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:#e9e3da}@media print{.noprint{display:none}body{background:#fff}}'+FIT_CSS+'</style></head><body>'+printBar()+'<div class="pdfdoc">'+stmtInner(d)+'</div>'+btn+pdfKitScript(d.fileBase,'.pdfdoc')+'</body></html>');
@@ -5883,7 +5903,7 @@ function dwSheetDocHTML(rec){
 }
 function dwOpenPdfWindow(recs,jobLabel,w,opts){
   opts=opts||{};
-  if(!w||w.closed){try{w=window.open('','_blank');}catch(e){w=null;}}
+  if(!w||w.closed){try{w=docWin();}catch(e){w=null;}}
   if(!w){toast('Your phone blocked the PDF window — allow pop-ups for this site in Settings › Safari, or use Export to Excel');return;}
   /* sign any Storage photo paths first (new sheets), then draw */
   var need=[];(recs||[]).forEach(function(r){((r.data&&r.data.attachments)||[]).forEach(function(a){if(a&&a.path&&!a.data&&!DW_IMG[a.path])need.push(a.path);});});
@@ -5906,7 +5926,7 @@ function dwSheetsPdf(ids,jobLabel){
   if(!ids.length){toast('No sheets to export');return;}
   toast(ids.length>1?'Building PDF of '+ids.length+' days…':'Building PDF…');
   // Open the window NOW, on the tap — iPhone blocks one opened after the sheets have loaded.
-  var w=null;try{w=window.open('','_blank');}catch(e){}
+  var w=null;try{w=docWin();}catch(e){}
   if(w){try{w.document.write('<title>Building PDF…</title><body style="font:16px -apple-system,sans-serif;padding:24px;color:#555">Building your PDF…</body>');}catch(e){}}
   SB.from('sheets').select('data,work_date,day,project,client,sheet_no,mode:data->>mode').in('id',ids).then(function(res){
     if(res.error)throw new Error(res.error.message||'load failed');
