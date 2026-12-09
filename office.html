@@ -5260,6 +5260,17 @@ function pdfKit(fileName,sel){
   var btns=function(){return document.querySelectorAll('[data-savepdf]');};
   var label=function(t){btns().forEach(function(b){b.textContent=t;});};
   var job=null,file=null,waiting=false,stuck=false,wd=null;
+  // On a phone this page is shown INSIDE the app (docWin). The app's own bar does Back + Save:
+  // the PDF is built in the app and shared from there with a real tap, which iPhones need.
+  var P=null;try{if(window.parent!==window&&window.parent.__docFile)P=window.parent;}catch(e){}
+  if(P){
+    var st=document.createElement('style');st.textContent='.pbar,[data-savepdf],[aria-label="Back to Site Office"]{display:none!important}';document.head.appendChild(st);
+    var nm=fileName.replace(/[\u2013\u2014]/g,'-').replace(/[^\w .,()&'+-]+/g,'-').replace(/\s+/g,' ').trim()+'.pdf';
+    var mk=function(){P.__docBusy();var html=document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/gi,'');
+      P.__makePdf(html,sel).then(function(bl){P.__docFile(bl,nm);},function(){P.__docFail();});};
+    window.__pdfDirty=mk;window.__savePdf=function(){};
+    setTimeout(mk,300);return;
+  }
   // The Site Office builds the file (rendering inside this pop-up page hangs on phones).
   // iPhones can pause the Site Office tab while this page is in front, so the build may never
   // finish. After 15s stop waiting: the button then opens the phone's own print/share sheet,
@@ -5295,7 +5306,9 @@ function preloadPdfLibs(){if(window.__pdfLibs)return window.__pdfLibs;
   window.__pdfLibs.catch(()=>{});return window.__pdfLibs;}
 /* Build an A4 PDF from a page's HTML: load it in a hidden frame here in the Site Office, picture each
    `sel` block with html2canvas, and stack the pictures onto A4 pages with jsPDF. Returns a Blob. */
-window.__makePdf=function(html,sel){
+window.__makePdf=function(html,sel,noImg){
+  // if a picture blocks the PDF (served from another site), try once more without pictures
+  if(noImg===undefined)return window.__makePdf(html,sel,0).catch(e=>/taint|insecure|security/i.test(String(e&&e.message||e))?window.__makePdf(html.replace(/<img\b[^>]*>/gi,''),sel,true):Promise.reject(e));
   return preloadPdfLibs().then(L=>new Promise((res,rej)=>{
     const f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.tabIndex=-1;
     f.style.cssText='position:fixed;left:-12000px;top:0;width:800px;height:1200px;border:0;visibility:hidden';
@@ -5313,7 +5326,7 @@ window.__makePdf=function(html,sel){
         })),Promise.resolve()).then(()=>pdf.output('blob'));
       }).then(bl=>{clearTimeout(tm);done(res,bl);},e=>{clearTimeout(tm);done(rej,e);});};
     // the app's own copy of the logo (same site) so it can be drawn into the PDF
-    f.srcdoc=html.replace(/https:\/\/dandcgroundworks\.com\/assets\/logo\.png/g,'assets/logo.png').replace(/<head>/i,'<head><base href="'+location.href.split('#')[0]+'">');document.body.appendChild(f);
+    f.srcdoc=html.replace(/(https?:)?\/\/(www\.)?dandcgroundworks\.com\/assets\//g,'assets/').replace(/<head>/i,'<head><base href="'+location.href.split('#')[0]+'">');document.body.appendChild(f);
   }));
 };
 /* PDF / print pages. On a computer they open in a new tab. On a phone they open INSIDE the app
@@ -5323,15 +5336,31 @@ const isPhoneUA=()=>/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navi
 function docWin(){
   if(!isPhoneUA()){try{return window.open('','_blank');}catch(e){return null;}}
   const old=document.getElementById('docview');if(old)old.remove();
-  let buf='';const ov=document.createElement('div');ov.id='docview';
+  let buf='',file=null,failed=false,started=false;
+  const ov=document.createElement('div');ov.id='docview';
   ov.style.cssText='position:fixed;inset:0;z-index:400;background:#273E57;padding-top:env(safe-area-inset-top);display:flex;flex-direction:column';
+  ov.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px"><button type="button" data-dvback aria-label="Back" style="background:transparent;color:#fff;border:0;padding:4px 10px;font:600 28px/1 Arial;cursor:pointer">←</button><button type="button" data-dvsave disabled style="background:#fff;color:#273E57;border:0;border-radius:8px;padding:10px 16px;font:600 15px Arial;cursor:pointer">Preparing PDF…</button></div>';
+  const save=ov.querySelector('[data-dvsave]');
   const fr=document.createElement('iframe');fr.setAttribute('allow','web-share');fr.title='Document';
   fr.style.cssText='flex:1;width:100%;border:0;display:block;background:#e9e3da';ov.appendChild(fr);
+  const openFile=()=>{const u=URL.createObjectURL(file),a=document.createElement('a');a.href=u;a.download=file.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),120000);};
+  save.addEventListener('click',()=>{
+    if(failed){failed=false;try{fr.contentWindow.__pdfDirty();}catch(e){}return;}
+    if(!file)return;
+    if(navigator.canShare&&navigator.canShare({files:[file]}))navigator.share({files:[file],title:file.name}).catch(e=>{if(!e||e.name!=='AbortError')openFile();});
+    else openFile();
+  });
   const w={closed:false,
-    document:{open(){buf='';},write(h){buf+=h;},close(){if(!ov.isConnected)document.body.appendChild(ov);fr.srcdoc=buf;}},
+    document:{open(){buf='';},write(h){buf+=h;},close(){if(!ov.isConnected)document.body.appendChild(ov);started=false;fr.srcdoc=buf;
+      setTimeout(()=>{if(!started&&!w.closed)save.style.display='none';},4000);}},
     focus(){},print(){try{fr.contentWindow.print();}catch(e){}},
-    close(){w.closed=true;ov.remove();if(window.__docClose===w.close)window.__docClose=null;}};
-  window.__docClose=w.close;
+    close(){w.closed=true;ov.remove();['__docClose','__docBusy','__docFile','__docFail'].forEach(k=>{if(window[k]&&window[k].__w===w)window[k]=null;});}};
+  const mark=f=>{f.__w=w;return f;};
+  window.__docClose=mark(()=>w.close());
+  window.__docBusy=mark(()=>{started=true;file=null;failed=false;save.style.display='';save.disabled=true;save.textContent='Preparing PDF…';});
+  window.__docFile=mark((blob,name)=>{file=new File([blob],name,{type:'application/pdf'});save.disabled=false;save.textContent='Save PDF';});
+  window.__docFail=mark(()=>{failed=true;save.disabled=false;save.textContent='Couldn’t make it — tap to retry';});
+  ov.querySelector('[data-dvback]').addEventListener('click',()=>w.close());
   return w;
 }
 const pdfKitScript=(name,sel)=>{preloadPdfLibs();return '<script>('+pdfKit.toString()+')('+JSON.stringify(String(name||'Document'))+','+JSON.stringify(sel)+');<\/script>';};
