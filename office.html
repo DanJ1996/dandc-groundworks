@@ -5259,16 +5259,20 @@ function pdfKit(fileName,sel){
   var phone=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent));
   var btns=function(){return document.querySelectorAll('[data-savepdf]');};
   var label=function(t){btns().forEach(function(b){b.textContent=t;});};
-  var job=null,file=null,waiting=false;
+  var job=null,file=null,waiting=false,stuck=false,wd=null;
   // The Site Office builds the file (rendering inside this pop-up page hangs on phones).
+  // iPhones can pause the Site Office tab while this page is in front, so the build may never
+  // finish. After 15s stop waiting: the button then opens the phone's own print/share sheet,
+  // which saves a PDF too (Print → share → Save to Files).
   var build=function(){file=null;var o=null;try{o=window.opener;}catch(e){}
     if(!o||!o.__makePdf){job=null;return Promise.reject(new Error('no app'));}
-    label('Preparing PDF\u2026');
+    label('Preparing PDF\u2026');clearTimeout(wd);
+    wd=setTimeout(function(){if(file)return;stuck=true;job=null;waiting=false;label('Tap to save PDF');},15000);
     var html=document.documentElement.outerHTML.replace(/<script[\s\S]*?<\/script>/gi,'');
     return job=o.__makePdf(html,sel).then(function(blob){
       file=new File([blob],fileName.replace(/[\u2013\u2014]/g,'-').replace(/[^\w .,()&'+-]+/g,'-').replace(/\s+/g,' ').trim()+'.pdf',{type:'application/pdf'});
-      label(waiting?'Tap to save PDF':'Save as PDF');return file;
-    }).catch(function(e){label('Save as PDF');file=null;job=null;if(waiting){waiting=false;alert('Couldn\u2019t make the PDF \u2014 check your signal and tap Save as PDF again.');}throw e;});};
+      clearTimeout(wd);if(stuck)return file;label(waiting?'Tap to save PDF':'Save as PDF');return file;
+    }).catch(function(e){clearTimeout(wd);if(stuck)throw e;label('Save as PDF');file=null;job=null;if(waiting){waiting=false;alert('Couldn\u2019t make the PDF \u2014 check your signal and tap Save as PDF again.');}throw e;});};
   var send=function(f){
     if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f],title:f.name}).catch(function(){});
     var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();setTimeout(function(){a.remove();},500);};
@@ -5276,6 +5280,7 @@ function pdfKit(fileName,sel){
     if(!phone){window.print();return;}
     var o=null;try{o=window.opener;}catch(e){}if(!o||!o.__makePdf){window.print();return;}
     if(file){waiting=false;send(file);return;}
+    if(stuck){window.print();return;}
     waiting=true;(job||build()).catch(function(){});
   };
   window.__pdfDirty=function(){if(phone)build();};
