@@ -5459,7 +5459,7 @@ function socialOpen(pid){
     it.url().then(u=>{if(!u)throw 0;return fetch(u);}).then(r=>{if(!r.ok)throw 0;return r.blob();})
       .then(b=>{st.blob[it.key]=b;upd();},()=>{st.blob[it.key]='err';st.sel=st.sel.filter(k=>k!==it.key);toast('Couldn’t get that photo — check your signal and try again');setTimeout(()=>{if(st.blob[it.key]==='err')delete st.blob[it.key];},100);upd();});};
   const drawGrid=()=>{
-    if(!st.items.length){grid.innerHTML='<p class="hint">No photos on this job yet. Photos added to its Documents or to its day works sheets show up here.</p>';return;}
+    if(!st.items.length){grid.innerHTML='<p class="hint">No photos found. It looks in this job’s <b>Documents</b> and its <b>day works sheets</b> ('+(st.nSheets?st.nSheets+' sheet'+(st.nSheets>1?'s':'')+' found, none with photos':'none found — if the sheets are under a different name, open Day works and use “Link to a project…” on that folder')+').</p>';return;}
     grid.innerHTML='<div class="gr">'+st.items.map(it=>'<button type="button" class="ph" data-sk="'+esc(it.key)+'"><img alt="" loading="lazy"><i></i>'+(it.date?'<small>'+esc(fmtD(it.date,true))+'</small>':'')+'</button>').join('')+'</div>';
     st.items.forEach(it=>{const img=grid.querySelector('[data-sk="'+CSS.escape(it.key)+'"] img');it.url().then(u=>{if(u&&img)img.src=u;});});upd();};
   ov.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!ov.contains(t))return;
@@ -5481,9 +5481,11 @@ function socialOpen(pid){
   /* gather photos: job documents + this job's day works sheets */
   const items=[];
   (p.docs||[]).filter(d=>d&&/\.(jpe?g|png|webp|heic)$/i.test(d.name||'')).forEach(d=>{let u=null;items.push({key:'d:'+d.id,date:d.added||'',url:()=>u||(u=Promise.resolve().then(()=>typeof signDocUrl==='function'?signDocUrl(d.id):null).then(r=>(r&&r.data&&r.data.signedUrl)||'').catch(()=>''))});});
-  const nm=String(p.name||'').trim().toLowerCase();
-  const ids=(DWDATA.sheets||[]).filter(x=>String(x.project||'').trim().toLowerCase()===nm).slice(0,60).map(x=>x.id);
+  // day works sheets filed under this job: its linked Dayworks folder (p.dwJob) or its own name
+  const keys=new Set([dwKey(p),String(p.name||'').trim().toLowerCase()].filter(Boolean));
+  const ids=(DWDATA.sheets||[]).filter(x=>keys.has(String(x.project||'').trim().toLowerCase())).slice(0,60).map(x=>x.id);
   const fin=()=>{items.sort((a,b)=>String(b.date).localeCompare(String(a.date)));st.items=items;st.loading=false;drawGrid();showCap();};
+  st.nSheets=ids.length;
   if(!ids.length||!SB){fin();return;}
   SB.from('sheets').select('id,work_date,data').in('id',ids).then(r=>{
     (r&&r.data||[]).forEach(s=>{const d=s.data||{};const f=d.fields||{};if(f.f_desc)st.texts.push(f.f_desc);
