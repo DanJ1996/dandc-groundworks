@@ -5422,12 +5422,13 @@ function socCaption(plat,c){
   }
   const tags=[...new Set(['#groundworks','#groundworkers','#groundworkscontractor','#civilengineering','#construction','#ukconstruction',
     ...c.works.flatMap(x=>x[3]),...(town?[socTag(town)]:[]),...(county?[socTag(county),socTag(county+'business')]:['#dorset','#hampshire']),
-    '#christchurch','#bournemouth','#newforest','#digger','#excavator','#plantlife'])].slice(0,25);
+    '#christchurch','#bournemouth','#newforest','#commercialconstruction','#residentialconstruction','#housebuilding','#digger','#excavator','#plantlife'])].slice(0,28);
   return (done?'Another job done in '+(town||area)+' ✅':'On site in '+(town||area)+' 🚜')+'\n'
     +Cap(shortW)+(done?' — finished and left tidy.':' — cracking on.')+'\n\n'
     +(note?note+'\n\n':'')
     +(done?'From start to finish our team handled the '+svc+(town?' on this job in '+town:'')+'.':'Our team is on site carrying out '+svc+(town?' in '+town:'')+'.')+'\n\n'
-    +'🏡 Planning an extension, new driveway, drainage or site prep? We’re a local groundworks contractor covering '+(town?town+', ':'')+'Christchurch, Bournemouth, the New Forest and across Dorset & Hampshire — working for homeowners, builders and developers.\n\n'
+    +'🏗️ Residential and commercial groundworks — from extensions, driveways and drainage for homeowners to site prep, foundations and civils for builders, developers and businesses.\n\n'
+    +'We’re a local groundworks contractor covering '+(town?town+', ':'')+'Christchurch, Bournemouth, the New Forest and across Dorset & Hampshire.\n\n'
     +'📩 Message us for a quote or visit dandcgroundworks.com\n'
     +'📍 '+where+'\n\n'
     +tags.join(' ');
@@ -5470,7 +5471,7 @@ function socialOpen(pid,keep){
     +'<h4>2 · Anything to add? (optional)</h4><input data-snote placeholder="e.g. Tight access, all dug out by hand" maxlength="200">'
     +'<h4>3 · Captions <button type="button" data-scopy>Copy</button></h4><div class="tg"><button type="button" data-splat="ig" class="on">Instagram</button><button type="button" data-splat="li">LinkedIn</button></div>'
     +'<textarea data-scap aria-label="Caption" style="margin-top:8px"></textarea>'
-    +'<p class="hint">Each one is written for who reads it — Instagram for homeowners and local builders, LinkedIn for contractors and developers. Change anything you like. It never includes prices, the client’s name or the address. Check the client is happy for their site to be shown.</p>'
+    +'<p class="hint">Each one is written for who reads it — Instagram for residential and commercial clients, LinkedIn for contractors, developers and businesses. Change anything you like. It never includes prices, the client’s name or the address. Check the client is happy for their site to be shown.</p>'
     +'<p class="hint" data-shelp>'+(desk?'<b>Post to LinkedIn</b> opens LinkedIn with the caption filled in and downloads the photos to add. <b>Post to Instagram</b> downloads the photos, copies the caption and opens Instagram — click Create, add the photos and paste.':'Tap <b>Post to Instagram</b> or <b>Post to LinkedIn</b>, then pick that app in the share menu. The caption is copied too — if it’s not already there, long-press the caption box and Paste.')+'</p></div>'
     +'<div class="ft"><button type="button" data-spost="ig" disabled>Post to Instagram</button><button type="button" data-spost="li">Post to LinkedIn</button></div>';
   if(desk)ov.classList.add('desk');
