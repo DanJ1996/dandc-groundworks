@@ -2044,7 +2044,7 @@ function vProject(p){
     :ui.projectFrom==='quotes'?`<button type="button" class="btn ghost sm" id="p-back" data-act="backToEnq">‹ Back to enquiry</button>`
     :`<button type="button" class="btn ghost sm" id="p-back" data-act="closeProject">‹ All jobs</button>`;
   const lead=leadOf(p.gang);
-  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${pricingStage?boqBox(p):''}${pricingStage?'':jobProfitBox(p)}${labourBox(p)}${tenderBox}${variations}${appsBox}${pricingStage?'':boqBox(p)}${bqRbDatalist()}${meetings}${documents}`;
+  return `<div class="head"><div>${backBtn}</div></div><div class="head"><div><h2>${esc(p.name)}</h2><p class="sub">${[p.client,p.site].filter(Boolean).map(esc).join(' · ')}</p>${lead?`<p class="sub lead-line">Lead hand · <strong>${esc(lead)}</strong></p>`:''}</div><div class="item-act">${xeroBtn}${pill(projPill(p.status),p.status||'Pricing')}</div></div>${details}${pricingStage?boqBox(p):''}${pricingStage?'':jobProfitBox(p)}${labourBox(p)}${tenderBox}${variations}${appsBox}${pricingStage?'':boqBox(p)}${bqRbDatalist()}${meetings}${pricingStage?'':`<section class="panel"><div class="panel-h"><h3>Share to socials</h3><span class="sub">Pick photos from this job and get a ready-made Instagram or LinkedIn post. No prices, client names or addresses.</span><button type="button" class="btn sm" data-act="socialOpen" data-id="${p.id}">Make a post</button></div></section>`}${documents}`;
 }
 
 const invFields=(f,i,edit)=>{
@@ -3115,6 +3115,7 @@ const actions={
     ui.boqScan=null;ui.appEdit=null;delete ui.drafts.appAdd;toast('Application '+n+' added from your BOQ');},
   appEditAsk(d){ui.appEdit=d.a;delete ui.drafts.appEdit;ui.focusNext='appEdit-date';},
   appEditCancel(){ui.appEdit=null;delete ui.drafts.appEdit;},
+  socialOpen(d){socialOpen(d.id);},
   certOpen(d){ui.cert={pid:d.id,aid:d.a};},
   certClose(){ui.cert=null;},
   certPdf(){const c=ui.cert;if(!c)return;const p=S.projects[c.pid];if(!p)return;const d=certModel(p,c.aid);if(d)certPrint(d);},
@@ -4094,6 +4095,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:8,d:'9 Dec 2026',items:[
+    {who:'director',t:'Share to socials: on any job, tap Make a post, pick photos from its documents and day works sheets, and you get a ready Instagram or LinkedIn caption. One tap shares to your phone \u2014 never any prices, client names or addresses.'},
     {who:'director',t:'Day works: the new sheet fills itself in — job, client, site, sheet number and the lads on that job, priced from your rate book. Tap plant on site and last sheet\u2019s materials to add them, or copy the last sheet. Drafts are kept on the phone and send when there\u2019s signal.'},
     {who:'director',t:'Day works trial: on Team, pick who gets the new sheet (e.g. Matt) — it asks you after 7 days whether to keep it.'},
     {who:'director',t:'Schedule: you and Chris now show in Lads on this job, so you can be put on jobs like the lads. The 7:30pm where-tomorrow alert is switched off for everyone.'},
@@ -5363,6 +5365,134 @@ function docWin(){
   ov.querySelector('[data-dvback]').addEventListener('click',()=>w.close());
   return w;
 }
+/* ===== Share to socials — pick a job's photos, get a ready Instagram / LinkedIn post =====
+   Photos come from the job's Documents and its day works sheets. The caption only ever names the
+   kind of work and the town: never prices, the client's name or the street address. */
+const SOC_WORK=[
+  [/demoli|knock(ed|ing)? down/i,'demolition','#demolition'],
+  [/excavat|dig(ging)? out|dug out|muck ?away|cart away|reduce level|strip(ped)? site/i,'excavation','#excavation'],
+  [/drain|soakaway|sewer|manhole|inspection chamber|gull(y|ies)/i,'drainage','#drainage'],
+  [/footing|foundation/i,'foundations','#foundations'],
+  [/slab|concrete|pour(ed)?\b/i,'concrete work','#concrete'],
+  [/driveway|drive way/i,'a new driveway','#driveway'],
+  [/block pav|paving|patio|flag/i,'paving','#paving'],
+  [/kerb/i,'kerbing','#kerbing'],
+  [/tarmac|asphalt|bitmac/i,'tarmac','#tarmac'],
+  [/retaining wall|gabion/i,'a retaining wall','#retainingwall'],
+  [/site clear|clearance|clear(ed)? (the )?site/i,'site clearance','#siteclearance'],
+  [/duct/i,'ducting','#utilities'],
+  [/sub-?base|type 1|hardcore/i,'sub-base','#subbase'],
+  [/soil|turf|landscap|level(led|ing)? (and|&) tidy/i,'landscaping','#landscaping'],
+];
+const SOC_COUNTY=/^(dorset|hampshire|wiltshire|somerset|devon|west sussex|isle of wight)$/i;
+const socTitle=s=>String(s||'').toLowerCase().replace(/\b[a-z]/g,c=>c.toUpperCase());
+function socPlace(site){
+  const parts=String(site||'').split(/[,\n]/).map(s=>s.trim()).filter(Boolean);
+  const pc=/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i;
+  const county=parts.find(s=>SOC_COUNTY.test(s))||'';
+  const ok=parts.filter(s=>!pc.test(s)&&!/\d/.test(s)&&!SOC_COUNTY.test(s)&&!/ [-–] /.test(s)&&!/\b(road|rd|lane|ln|street|st|avenue|ave|close|drive|way|crescent|court|place|gardens|hill|cottage|house|farm|park|plot|site|unit|barn|lodge|view|mews|row)\b/i.test(s));
+  return {town:ok.length?socTitle(ok[ok.length-1]):'',county:county?socTitle(county):''};
+}
+function socWorks(texts){const t=texts.join(' \n ');return SOC_WORK.filter(w=>w[0].test(t));}
+const socList=a=>a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+function socCaption(plat,c){
+  const w=c.works.slice(0,3),what=w.length?socList(w.map(x=>x[1])):'groundworks',town=c.town,done=c.done;
+  const where=town?' in '+town:'';const Cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  const tags=[...new Set(['#groundworks','#civils','#construction',...c.works.map(x=>x[2]),...(town?['#'+town.replace(/[^a-z0-9]/gi,'').toLowerCase()]:[]),'#christchurch','#dorset','#hampshire'])];
+  const note=(c.note||'').trim();
+  if(plat==='li'){
+    return (done?'Job complete: ':'On site this week: ')+what+(town?' at a site in '+town:'')+'.\n\n'
+      +(note?note+'\n\n':'')
+      +(done?'Thanks to our team on site for a safe, tidy job — and to the client for having us.':'Good progress from the team — more to follow.')+'\n\n'
+      +'D&C Groundworks & Civils Ltd — groundworks, civils and plant hire across Dorset and Hampshire.\n🌐 dandcgroundworks.com\n\n'
+      +tags.slice(0,6).map(t=>t.replace(/^#(.)/,(m,a)=>'#'+a.toUpperCase())).join(' ');
+  }
+  return Cap(what)+where+(done?' — job done ✅':' — on site 🚜')+'\n\n'
+    +(note?note+'\n\n':'')
+    +(done?'Another one finished by the D&C team.':'Cracking on with this one — more to follow.')+'\n\n'
+    +(town?'📍 '+town+(c.county?', '+c.county:'')+'\n':'')
+    +'Groundworks, civils & plant hire — message us for a quote.\n\n'
+    +tags.concat(['#digger','#plantlife','#excavator']).filter((t,i,a)=>a.indexOf(t)===i).join(' ');
+}
+function socialOpen(pid){
+  const p=S.projects[pid];if(!p)return;
+  const old=document.getElementById('socov');if(old)old.remove();
+  const {town,county}=socPlace(p.site);
+  const st={items:[],sel:[],blob:{},plat:'ig',note:'',cap:{ig:null,li:null},loading:true,
+    texts:[p.name||'',...(p.variations||[]).map(v=>v&&v.d||'')],done:/complete|finished|invoiced/i.test(p.status||'')};
+  const ov=document.createElement('div');ov.id='socov';
+  ov.innerHTML='<style>#socov{position:fixed;inset:0;z-index:400;background:#f4f1ec;display:flex;flex-direction:column;font:15px -apple-system,BlinkMacSystemFont,Arial,sans-serif;color:#1d2b3a}'
+    +'#socov .sb{background:#273E57;color:#fff;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;display:flex;align-items:center;gap:10px}'
+    +'#socov .sb b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}'
+    +'#socov .sb button{background:transparent;color:#fff;border:0;font:600 28px/1 Arial;padding:4px 10px;cursor:pointer}'
+    +'#socov .bd{flex:1;overflow:auto;padding:14px 14px calc(90px + env(safe-area-inset-bottom));max-width:760px;width:100%;margin:0 auto;box-sizing:border-box}'
+    +'#socov h4{margin:16px 0 6px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#5d6b78}'
+    +'#socov .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}'
+    +'#socov .ph{position:relative;aspect-ratio:1;border:0;padding:0;background:#ddd;border-radius:8px;overflow:hidden;cursor:pointer}'
+    +'#socov .ph img{width:100%;height:100%;object-fit:cover;display:block}'
+    +'#socov .ph i{position:absolute;top:5px;right:5px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);color:#fff;font:700 13px/20px Arial;text-align:center;font-style:normal}'
+    +'#socov .ph.on{outline:3px solid #2f7d4f;outline-offset:-3px}#socov .ph.on i{background:#2f7d4f}'
+    +'#socov .ph small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.45);color:#fff;font-size:11px;padding:2px 4px;text-align:left}'
+    +'#socov .tg{display:flex;gap:6px;margin-top:4px}#socov .tg button{flex:1;padding:10px;border-radius:8px;border:1px solid #c9c2b6;background:#fff;font:600 15px Arial;color:#273E57;cursor:pointer}'
+    +'#socov .tg button.on{background:#273E57;color:#fff;border-color:#273E57}'
+    +'#socov input,#socov textarea{width:100%;box-sizing:border-box;border:1px solid #c9c2b6;border-radius:8px;padding:10px;font:16px -apple-system,Arial,sans-serif;background:#fff;color:#1d2b3a}'
+    +'#socov textarea{min-height:240px;line-height:1.4}#socov .hint{font-size:13px;color:#5d6b78;margin:6px 0 0}'
+    +'#socov .ft{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #ddd;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center}'
+    +'#socov .ft button{flex:1;max-width:360px;padding:13px;border-radius:10px;border:0;font:600 16px Arial;cursor:pointer;background:#273E57;color:#fff}#socov .ft button:disabled{opacity:.5}'
+    +'#socov .ft .cp{flex:0 0 auto;background:#e9e3da;color:#273E57}</style>'
+    +'<div class="sb"><button type="button" data-sx aria-label="Back">←</button><b>Share to socials · '+esc(p.name||'Job')+'</b></div>'
+    +'<div class="bd"><h4>1 · Pick photos <span data-scount></span></h4><div data-sgrid><p class="hint">Finding this job’s photos…</p></div>'
+    +'<h4>2 · Where are you posting?</h4><div class="tg"><button type="button" data-splat="ig" class="on">Instagram</button><button type="button" data-splat="li">LinkedIn</button></div>'
+    +'<h4>3 · Anything to add? (optional)</h4><input data-snote placeholder="e.g. Tight access, all dug out by hand" maxlength="200">'
+    +'<h4>4 · Caption</h4><textarea data-scap aria-label="Caption"></textarea>'
+    +'<p class="hint">Change anything you like. It never includes prices, the client’s name or the address — just the work and the town. Check the client is happy for their site to be shown.</p></div>'
+    +'<div class="ft"><button type="button" class="cp" data-scopy>Copy caption</button><button type="button" data-sshare disabled>Pick some photos</button></div>';
+  document.body.appendChild(ov);
+  const $=s=>ov.querySelector(s),grid=$('[data-sgrid]'),cap=$('[data-scap]'),shareB=$('[data-sshare]');
+  const gen=()=>socCaption(st.plat,{works:socWorks(st.texts),town,county,done:st.done,note:st.note});
+  const showCap=()=>{cap.value=st.cap[st.plat]!=null?st.cap[st.plat]:gen();};
+  const ready=()=>st.sel.every(k=>st.blob[k]&&st.blob[k]!=='busy'&&st.blob[k]!=='err');
+  const upd=()=>{const n=st.sel.length;$('[data-scount]').textContent=n?'('+n+' picked'+(n>=10?' — 10 max':'')+')':'';
+    shareB.disabled=!n||!ready();shareB.textContent=!n?'Pick some photos':ready()?'Share '+n+' photo'+(n>1?'s':'')+' + caption':'Getting photos…';
+    grid.querySelectorAll('[data-sk]').forEach(b=>{const i=st.sel.indexOf(b.dataset.sk);b.classList.toggle('on',i>=0);b.querySelector('i').textContent=i>=0?i+1:'';});};
+  const getBlob=it=>{if(st.blob[it.key])return;st.blob[it.key]='busy';upd();
+    it.url().then(u=>{if(!u)throw 0;return fetch(u);}).then(r=>{if(!r.ok)throw 0;return r.blob();})
+      .then(b=>{st.blob[it.key]=b;upd();},()=>{st.blob[it.key]='err';st.sel=st.sel.filter(k=>k!==it.key);toast('Couldn’t get that photo — check your signal and try again');setTimeout(()=>{if(st.blob[it.key]==='err')delete st.blob[it.key];},100);upd();});};
+  const drawGrid=()=>{
+    if(!st.items.length){grid.innerHTML='<p class="hint">No photos on this job yet. Photos added to its Documents or to its day works sheets show up here.</p>';return;}
+    grid.innerHTML='<div class="gr">'+st.items.map(it=>'<button type="button" class="ph" data-sk="'+esc(it.key)+'"><img alt="" loading="lazy"><i></i>'+(it.date?'<small>'+esc(fmtD(it.date,true))+'</small>':'')+'</button>').join('')+'</div>';
+    st.items.forEach(it=>{const img=grid.querySelector('[data-sk="'+CSS.escape(it.key)+'"] img');it.url().then(u=>{if(u&&img)img.src=u;});});upd();};
+  ov.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!ov.contains(t))return;
+    if(t.hasAttribute('data-sx')){ov.remove();return;}
+    if(t.dataset.sk){const k=t.dataset.sk,i=st.sel.indexOf(k);if(i>=0)st.sel.splice(i,1);else{if(st.sel.length>=10){toast('10 photos max — Instagram takes up to 10');return;}st.sel.push(k);getBlob(st.items.find(x=>x.key===k));}upd();return;}
+    if(t.dataset.splat){st.cap[st.plat]=cap.value;st.plat=t.dataset.splat;ov.querySelectorAll('[data-splat]').forEach(b=>b.classList.toggle('on',b===t));showCap();return;}
+    if(t.hasAttribute('data-scopy')){socCopy(cap.value).then(ok=>toast(ok?'Caption copied — paste it into your post':'Couldn’t copy — select the caption and copy it'));return;}
+    if(t.hasAttribute('data-sshare')){if(!ready()||!st.sel.length)return;
+      const text=cap.value;const files=st.sel.map((k,i)=>{const b=st.blob[k],ext=/png/.test(b.type)?'png':'jpg';return new File([b],'dandc-'+(i+1)+'.'+ext,{type:b.type||'image/jpeg'});});
+      socCopy(text);
+      const down=()=>{files.forEach(f=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);});toast('Photos downloaded and caption copied — open '+(st.plat==='li'?'LinkedIn':'Instagram')+', add the photos and paste the caption',9000);};
+      let can=false;try{can=!!(navigator.canShare&&navigator.canShare({files}));}catch(x){}
+      if(can)navigator.share({files,text}).then(()=>{toast((st.plat==='ig'?'Instagram doesn’t carry the caption across — it’s copied, so long-press the caption box and Paste':'Shared — the caption is also copied if you need to paste it'),9000);}).catch(x=>{if(!x||x.name!=='AbortError')down();});
+      else down();return;}
+  });
+  $('[data-snote]').addEventListener('input',e=>{st.note=e.target.value;st.cap={ig:null,li:null};showCap();});
+  cap.addEventListener('input',()=>{st.cap[st.plat]=cap.value;});
+  showCap();
+  /* gather photos: job documents + this job's day works sheets */
+  const items=[];
+  (p.docs||[]).filter(d=>d&&/\.(jpe?g|png|webp|heic)$/i.test(d.name||'')).forEach(d=>{let u=null;items.push({key:'d:'+d.id,date:d.added||'',url:()=>u||(u=Promise.resolve().then(()=>typeof signDocUrl==='function'?signDocUrl(d.id):null).then(r=>(r&&r.data&&r.data.signedUrl)||'').catch(()=>''))});});
+  const nm=String(p.name||'').trim().toLowerCase();
+  const ids=(DWDATA.sheets||[]).filter(x=>String(x.project||'').trim().toLowerCase()===nm).slice(0,60).map(x=>x.id);
+  const fin=()=>{items.sort((a,b)=>String(b.date).localeCompare(String(a.date)));st.items=items;st.loading=false;drawGrid();showCap();};
+  if(!ids.length||!SB){fin();return;}
+  SB.from('sheets').select('id,work_date,data').in('id',ids).then(r=>{
+    (r&&r.data||[]).forEach(s=>{const d=s.data||{};const f=d.fields||{};if(f.f_desc)st.texts.push(f.f_desc);
+      (d.attachments||[]).forEach((a,i)=>{if(!a||a.kind!=='image'||!(a.data||a.path))return;
+        let u=null;items.push({key:'s:'+s.id+':'+i,date:s.work_date||'',url:()=>u||(u=a.data?Promise.resolve(a.data):dwSignPath(a.path))});});});
+    fin();}).catch(()=>fin());
+}
+function socCopy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true,()=>socCopyOld(t));}catch(e){}return Promise.resolve(socCopyOld(t));}
+function socCopyOld(t){try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;left:-9999px';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok;}catch(e){return false;}}
 const pdfKitScript=(name,sel)=>{preloadPdfLibs();return '<script>('+pdfKit.toString()+')('+JSON.stringify(String(name||'Document'))+','+JSON.stringify(sel)+');<\/script>';};
 function printBack(){var app=location.href.split('#')[0]+'#'+(ui&&ui.tab||'projects');
   return "if(window.parent!==window&&window.parent.__docClose){window.parent.__docClose();}else if(window.opener&&!window.opener.closed){window.close();setTimeout(function(){location.href='"+app+"'},300);}else{location.href='"+app+"';}";}
