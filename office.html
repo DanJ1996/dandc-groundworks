@@ -2905,6 +2905,7 @@ const actions={
     saveDayNotes(to,dayNoteItems(to).concat([{...n,id:uid()}]));saveDayNotes(from,items.filter(x=>x.id!==d.id));ui.dnMove=null;
     ui.schedDay=to;ui.schedWeek=mondayOf(to);ui.focusNext='sd-close';toast('Note moved to '+fmtD(to));},
   dayNoteDel(d){if(!d.day)return;ui.confirm=null;saveDayNotes(d.day,dayNoteItems(d.day).filter(x=>x.id!==d.id));toast('Note deleted');},
+  bqFold(d){const k='dc-bqfold-'+d.id;try{if(bqFolded(d.id))localStorage.removeItem(k);else localStorage.setItem(k,'1');}catch(e){}},
   ovSec(d){ui.ovOpen[d.k]=!ui.ovOpen[d.k];},
   tsGrid(){ui.tsGridOpen=!ui.tsGridOpen;},
   newDW(d){openDW({mode:d.mode||'dayworks',jobid:d.jobid,project:d.job});},
@@ -5740,6 +5741,8 @@ function rateGuess(desc,idx){const k=rbKey(desc);if(!k)return null;if(idx[k])ret
   for(const key in idx){const B=rbTok(key);if(!B.size)continue;let inter=0;A.forEach(w=>{if(B.has(w))inter++;});const sc=inter/(A.size+B.size-inter);if(sc>bs){bs=sc;best=key;}}
   return bs>=0.6?{...idx[best],exact:false,from:best}:null;}
 function boqSave(pid,b){write('projects',pid,'update',{boq:b});}
+// Hide / show the Quote section on a job — remembered per job on this device
+const bqFolded=id=>{try{return localStorage.getItem('dc-bqfold-'+id)==='1';}catch(e){return false;}};
 function boqBox(p){
   const b=boqOf(p),items=b.items||[],nums=boqNums(items),tot=boqTotal(b);
   const opt=(cur)=>BQ_ST.map(([v,l])=>`<option value="${v}"${(cur||'')===v?' selected':''}>${l}</option>`).join('');
@@ -5755,7 +5758,10 @@ function boqBox(p){
   const excl=b.excl||[];
   const exclHtml=`<div class="bq-excl"><div class="bq-sec-h"><b>Exclusions &amp; clarifications</b>${excl.length?'':`<button type="button" class="btn sm ghost" data-act="bqStdExcl" data-id="${p.id}">Add your standard ones</button>`}</div>${excl.map((t,i)=>`<div class="bq-ex"><span>${i+1}</span><input value="${esc(t)}" data-chg="bqEx" data-id="${p.id}" data-n="${i}" aria-label="Exclusion ${i+1}"><button type="button" class="btn sm ghost x" data-act="bqExDel" data-id="${p.id}" data-n="${i}" aria-label="Remove">×</button></div>`).join('')}<button type="button" class="btn sm ghost" data-act="bqExAdd" data-id="${p.id}">+ Add a line</button><details class="bq-terms"><summary>Payment terms (same on every quote)</summary><textarea rows="6" data-chg="bqTerms" aria-label="Payment terms">${esc(bqTerms())}</textarea><p class="sub">Put your email and phone number in here — they print at the bottom of every quote.</p></details></div>`;
   const tv=num(p.tender);
-  return `<section class="panel" id="job-boq"><div class="panel-h"><h3>Quote</h3><span class="sub">Priced like your Excel quote: sections, items, your rates. Rates fill in from your rate book or what you've charged before.</span><div class="item-act"><label class="btn sm ghost" style="cursor:pointer">Import BOQ<input type="file" data-bqimport="${p.id}" hidden></label>${items.length?`<button type="button" class="btn sm" data-act="bqPdf" data-id="${p.id}">Quote PDF</button>`:''}</div></div>
+  const fold=`<button type="button" class="btn sm ghost" data-act="bqFold" data-id="${p.id}" aria-expanded="${bqFolded(p.id)?'false':'true'}">${bqFolded(p.id)?'Show quote ▼':'Hide ▲'}</button>`;
+  if(bqFolded(p.id)){const nL=items.filter(i=>i.kind==='item').length;
+    return `<section class="panel" id="job-boq"><div class="panel-h"><h3>Quote</h3><span class="sub">${nL?nL+' line'+(nL>1?'s':'')+' · <strong>'+money(tot)+'</strong>'+(b.title?' · '+esc(b.title):''):'Nothing priced yet'}</span><div class="item-act">${items.length?`<button type="button" class="btn sm" data-act="bqPdf" data-id="${p.id}">Quote PDF</button>`:''}${fold}</div></div></section>`;}
+  return `<section class="panel" id="job-boq"><div class="panel-h"><h3>Quote</h3><span class="sub">Priced like your Excel quote: sections, items, your rates. Rates fill in from your rate book or what you've charged before.</span><div class="item-act"><label class="btn sm ghost" style="cursor:pointer">Import BOQ<input type="file" data-bqimport="${p.id}" hidden></label>${items.length?`<button type="button" class="btn sm" data-act="bqPdf" data-id="${p.id}">Quote PDF</button>`:''}${fold}</div></div>
   <div class="panel-b"><div class="form" style="margin-bottom:10px"><label class="f wide"><span>Quote title</span><input value="${esc(b.title||'')}" placeholder="Groundworks quote to …" data-chg="bqMeta" data-id="${p.id}" data-k="title"></label><label class="f"><span>Date</span><input type="date" value="${esc(b.date||'')}" data-chg="bqMeta" data-id="${p.id}" data-k="date"></label></div>
   ${nSug||nNo?`<p class="note warn" style="margin:0 0 10px">${[nSug?nSug+' rate'+(nSug>1?'s':'')+' suggested — check the amber lines':'',nNo?nNo+' line'+(nNo>1?'s have':' has')+' no rate':''].filter(Boolean).join(' · ')}</p>`:''}
   <div class="bq-list">${rows||'<p class="sub">No lines yet. Add a section, then items under it — or import the client\'s BOQ spreadsheet.</p>'}</div>
