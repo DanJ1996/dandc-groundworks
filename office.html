@@ -2905,7 +2905,7 @@ const actions={
     saveDayNotes(to,dayNoteItems(to).concat([{...n,id:uid()}]));saveDayNotes(from,items.filter(x=>x.id!==d.id));ui.dnMove=null;
     ui.schedDay=to;ui.schedWeek=mondayOf(to);ui.focusNext='sd-close';toast('Note moved to '+fmtD(to));},
   dayNoteDel(d){if(!d.day)return;ui.confirm=null;saveDayNotes(d.day,dayNoteItems(d.day).filter(x=>x.id!==d.id));toast('Note deleted');},
-  bqFold(d){const k='dc-bqfold-'+d.id;try{if(bqFolded(d.id))localStorage.removeItem(k);else localStorage.setItem(k,'1');}catch(e){}},
+  bqFold(d){ui.bqShow=ui.bqShow||{};if(bqFolded(d.id))ui.bqShow[d.id]=1;else delete ui.bqShow[d.id];},
   ovSec(d){ui.ovOpen[d.k]=!ui.ovOpen[d.k];},
   tsGrid(){ui.tsGridOpen=!ui.tsGridOpen;},
   newDW(d){openDW({mode:d.mode||'dayworks',jobid:d.jobid,project:d.job});},
@@ -3065,7 +3065,7 @@ const actions={
   cancelXqPick(){ui.xqPick=null;},
   linkXeroQuote(d){const total=num(d.v);write('quotes',d.id,'update',{value:total,status:'Quoted',...(S.quotes[d.id]&&S.quotes[d.id].quotedAt?{}:{quotedAt:todayISO()}),xeroQuote:d.ref||'',xeroQuoteNo:d.no||''});ui.xqPick=null;toast('Linked Xero quote'+(d.no?' '+d.no:'')+' — '+money(total)+', moved to Out on tender');},
   quoteToReminder(d){const q=S.quotes[d.id];if(!q)return;const me=/chris/i.test(DWME.name||'')?'chris':'dan';const text=[q.client,q.job].filter(Boolean).join(' · ')||'Reminder';const when=q.visitDate?q.visitDate+'T'+(q.visitTime||'08:00'):'';write('reminders',uid(),'set',{owner:me,text,when,done:false,created:Date.now()});write('quotes',d.id,'delete');if(when)askNotify();toast('Moved to your reminders'+(when?' — pings '+fmtD(q.visitDate):''));},
-  openProject(d){if(ui.tab==='projects'&&!ui.project)ui.listY=window.scrollY;ui.tab='projects';ui.project=d.id;ui.projectFrom=d.from||'';ui.confirm=null;ui.jobPeek=null;ui.labWk=null;ui.labAll=false;window.scrollTo(0,0);},
+  openProject(d){ui.bqShow={};if(ui.tab==='projects'&&!ui.project)ui.listY=window.scrollY;ui.tab='projects';ui.project=d.id;ui.projectFrom=d.from||'';ui.confirm=null;ui.jobPeek=null;ui.labWk=null;ui.labAll=false;window.scrollTo(0,0);},
   // Tapping a job bar on the schedule pops a quick preview instead of yanking you to the Projects tab.
   jobCrewReset(d){if(!S.projects[d.id])return;write('projects',d.id,'update',{crew:[]});toast('Back to the gang\'s lads');},
   jobPeek(d){ui.jobPeek={id:d.id,vi:null};},
@@ -5741,8 +5741,9 @@ function rateGuess(desc,idx){const k=rbKey(desc);if(!k)return null;if(idx[k])ret
   for(const key in idx){const B=rbTok(key);if(!B.size)continue;let inter=0;A.forEach(w=>{if(B.has(w))inter++;});const sc=inter/(A.size+B.size-inter);if(sc>bs){bs=sc;best=key;}}
   return bs>=0.6?{...idx[best],exact:false,from:best}:null;}
 function boqSave(pid,b){write('projects',pid,'update',{boq:b});}
-// Hide / show the Quote section on a job — remembered per job on this device
-const bqFolded=id=>{try{return localStorage.getItem('dc-bqfold-'+id)==='1';}catch(e){return false;}};
+// The Quote section on a job stays hidden once it has lines (e.g. after importing a BOQ).
+// "Show quote" opens it until you leave the job; next time you open the job it's hidden again.
+const bqFolded=id=>{const p=S.projects[id];const has=!!(p&&((boqOf(p).items)||[]).length);if(!has)return false;return !(ui.bqShow&&ui.bqShow[id]);};
 function boqBox(p){
   const b=boqOf(p),items=b.items||[],nums=boqNums(items),tot=boqTotal(b);
   const opt=(cur)=>BQ_ST.map(([v,l])=>`<option value="${v}"${(cur||'')===v?' selected':''}>${l}</option>`).join('');
@@ -5758,7 +5759,7 @@ function boqBox(p){
   const excl=b.excl||[];
   const exclHtml=`<div class="bq-excl"><div class="bq-sec-h"><b>Exclusions &amp; clarifications</b>${excl.length?'':`<button type="button" class="btn sm ghost" data-act="bqStdExcl" data-id="${p.id}">Add your standard ones</button>`}</div>${excl.map((t,i)=>`<div class="bq-ex"><span>${i+1}</span><input value="${esc(t)}" data-chg="bqEx" data-id="${p.id}" data-n="${i}" aria-label="Exclusion ${i+1}"><button type="button" class="btn sm ghost x" data-act="bqExDel" data-id="${p.id}" data-n="${i}" aria-label="Remove">×</button></div>`).join('')}<button type="button" class="btn sm ghost" data-act="bqExAdd" data-id="${p.id}">+ Add a line</button><details class="bq-terms"><summary>Payment terms (same on every quote)</summary><textarea rows="6" data-chg="bqTerms" aria-label="Payment terms">${esc(bqTerms())}</textarea><p class="sub">Put your email and phone number in here — they print at the bottom of every quote.</p></details></div>`;
   const tv=num(p.tender);
-  const fold=`<button type="button" class="btn sm ghost" data-act="bqFold" data-id="${p.id}" aria-expanded="${bqFolded(p.id)?'false':'true'}">${bqFolded(p.id)?'Show quote ▼':'Hide ▲'}</button>`;
+  const fold=!items.length?'':`<button type="button" class="btn sm ghost" data-act="bqFold" data-id="${p.id}" aria-expanded="${bqFolded(p.id)?'false':'true'}">${bqFolded(p.id)?'Show quote ▼':'Hide ▲'}</button>`;
   if(bqFolded(p.id)){const nL=items.filter(i=>i.kind==='item').length;
     return `<section class="panel" id="job-boq"><div class="panel-h"><h3>Quote</h3><span class="sub">${nL?nL+' line'+(nL>1?'s':'')+' · <strong>'+money(tot)+'</strong>'+(b.title?' · '+esc(b.title):''):'Nothing priced yet'}</span><div class="item-act">${items.length?`<button type="button" class="btn sm" data-act="bqPdf" data-id="${p.id}">Quote PDF</button>`:''}${fold}</div></div></section>`;}
   return `<section class="panel" id="job-boq"><div class="panel-h"><h3>Quote</h3><span class="sub">Priced like your Excel quote: sections, items, your rates. Rates fill in from your rate book or what you've charged before.</span><div class="item-act"><label class="btn sm ghost" style="cursor:pointer">Import BOQ<input type="file" data-bqimport="${p.id}" hidden></label>${items.length?`<button type="button" class="btn sm" data-act="bqPdf" data-id="${p.id}">Quote PDF</button>`:''}${fold}</div></div>
@@ -6795,7 +6796,7 @@ function render(){
 
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('.stat[data-act]')){e.preventDefault();e.target.click();}});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=actions[el.dataset.act];if(fn){fn(el.dataset,el);schedule();}});
-view.addEventListener('change',e=>{const el=e.target;if(el&&el.hasAttribute&&el.hasAttribute('data-bqimport')){const f=el.files&&el.files[0],pid=el.getAttribute('data-bqimport');el.value='';if(f){toast('Reading the BOQ…');importBoq(pid,f);}return;}if(el&&el.hasAttribute&&el.hasAttribute('data-rbimport')){const f=el.files&&el.files[0];el.value='';if(f){toast('Loading the rate book…');importRateBook(f);}return;}if(el&&el.hasAttribute&&el.hasAttribute('data-bcimport')){const f=el.files&&el.files[0];el.value='';if(f){toast('Reading your costs…');importBizCosts(f);}return;}if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
+view.addEventListener('change',e=>{const el=e.target;if(el&&el.hasAttribute&&el.hasAttribute('data-bqimport')){const f=el.files&&el.files[0],pid=el.getAttribute('data-bqimport');el.value='';if(f){toast('Reading the BOQ…');if(ui.bqShow)delete ui.bqShow[pid];importBoq(pid,f);}return;}if(el&&el.hasAttribute&&el.hasAttribute('data-rbimport')){const f=el.files&&el.files[0];el.value='';if(f){toast('Loading the rate book…');importRateBook(f);}return;}if(el&&el.hasAttribute&&el.hasAttribute('data-bcimport')){const f=el.files&&el.files[0];el.value='';if(f){toast('Reading your costs…');importBizCosts(f);}return;}if(!el.dataset||!el.dataset.chg)return;const fn=changes[el.dataset.chg];if(fn){ui.skipKeep=el.id;fn(el.dataset,el.value,el);schedule();}});
 view.addEventListener('input',e=>{const el=e.target;if(el.dataset&&el.dataset.inp){ui[el.dataset.inp]=el.value;schedule();return;}const f=el.closest('form[data-form]');if(f&&el.name){(ui.drafts[f.dataset.form]||(ui.drafts[f.dataset.form]={}))[el.name]=el.value;}});
 view.addEventListener('submit',e=>{const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();const name=f.dataset.form,fn=forms[name];if(!fn)return;const data=Object.fromEntries(new FormData(f));if(fn(data,f)===true)delete ui.drafts[name];schedule();});
 view.addEventListener('dragover',e=>{const z=e.target.closest('[data-droptender]');if(!z)return;e.preventDefault();e.dataTransfer.dropEffect='copy';z.classList.add('dragover');});
