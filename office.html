@@ -2337,7 +2337,7 @@ const hrMaps=a=>(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'https://maps.app
 const hrDay=d=>{if(!d)return '';const t=todayISO();if(d===t)return 'Today';if(d===addDays(t,1))return 'Tomorrow';if(d<t)return 'Overdue · '+fmtD(d,true);return fmtD(d,true);};
 const hrMachines=j=>(j.machines&&j.machines.length?j.machines:['Machine']);
 function hrReady(j){const d=hrDraft(hrKey(j)),ms=hrMachines(j);const need=ms.length*HSIDES.length;const got=ms.reduce((n,m,mi)=>n+HSIDES.filter((x,si)=>d.photos[mi+'|'+si]&&d.photos[mi+'|'+si].path).length,0);
-  const signed=d.nosig||(!!d.sig&&!!(d.signer||'').trim());const hrsLeft=ms.filter((m,mi)=>!String((d.hours||{})[mi]||'').trim()&&!(d.nohm||{})[mi]).length;return {d,need,got,signed,hrsLeft,ok:d.done&&!!d.fuel&&got===need&&signed&&!hrsLeft};}
+  const signed=d.nosig||(!!d.sig&&!!(d.signer||'').trim());return {d,need,got,signed,ok:d.done&&!!d.fuel&&got===need&&signed};}
 function hrView(env,title,intro){
   if(!env)return '';
   const jobs=env.jobs()||[];
@@ -2351,7 +2351,7 @@ function hrView(env,title,intro){
       <button type="button" class="btn hj-go" data-hgo="${esc(hrKey(j))}">${del?'Start delivery checklist':'Start collection checklist'}</button></div></li>`;};
   return `<div class="head"><div><h2>${esc(title)}</h2><p class="sub">${intro||'Plant to drop off and collect. Tap the address for directions, then do the checklist on site.'}</p></div></div><section class="panel">${rows.length?`<ul class="items">${rows.map(card).join('')}</ul>`:empty('Nothing to move','When plant is booked out with you as the driver, it shows here.')}</section>`;
 }
-function hrLeft(j,R){const del=j.kind==='delivery',d=R.d;const left=[!d.done?'tick '+(del?'delivered':'collected'):'',!d.fuel?'answer the fuel':'',R.got<R.need?(R.need-R.got)+' photo'+(R.need-R.got>1?'s':'')+' to take':'',R.hrsLeft?'hours meter reading':'',!R.signed?'customer signature':''].filter(Boolean);
+function hrLeft(j,R){const del=j.kind==='delivery',d=R.d;const left=[!d.done?'tick '+(del?'delivered':'collected'):'',!d.fuel?'answer the fuel':'',R.got<R.need?(R.need-R.got)+' photo'+(R.need-R.got>1?'s':'')+' to take':'',!R.signed?'customer signature':''].filter(Boolean);
   return left.length?'Still to do: '+left.join(' · '):'All done — ready to send.';}
 function hrCheckView(j){return '<div class="hr-wrap">'+hrCheckView0(j)+'</div>';}
 function hrCheckView0(j){
@@ -2371,7 +2371,7 @@ function hrCheckView0(j){
     <label class="hc-row"><input type="checkbox" data-hdone="${esc(k)}"${d.done?' checked':''}> <span>${del?'Delivered to site':'Collected from site'}</span></label>
     ${fuelQ}
   </div></section>
-  ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div><div class="panel-b" style="padding-top:0">${(d.nohm||{})[mi]?'':`<label class="f full hh"><span>Hours meter reading</span><input id="hh-${esc(k)}-${mi}" inputmode="decimal" placeholder="e.g. 1234.5" data-hhours="${esc(k)}" data-m="${mi}" value="${esc((d.hours||{})[mi]||'')}"></label>`}<label class="hc-row"><input type="checkbox" data-hnohm="${esc(k)}" data-m="${mi}"${(d.nohm||{})[mi]?' checked':''}> <span>No hours meter on this one</span></label></div></section>`).join('')}
+  ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div><div class="panel-b" style="padding-top:0"><label class="f full hh"><span>Hours meter reading (optional)</span><input id="hh-${esc(k)}-${mi}" inputmode="decimal" placeholder="e.g. 1234.5" data-hhours="${esc(k)}" data-m="${mi}" value="${esc((d.hours||{})[mi]||'')}"></label></div></section>`).join('')}
   <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks)</span><textarea id="hs-note-${esc(k)}" rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label></div></section>
   ${sigBox}
   <section class="panel"><div class="panel-b"><p class="sub" style="margin:0 0 8px" data-hleft>${esc(hrLeft(j,R))}</p>
@@ -2410,7 +2410,6 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.hasAttribute)r
   if(t.hasAttribute('data-hphoto')){const f=t.files&&t.files[0];t.value='';if(f)hrPhoto(t.getAttribute('data-hphoto'),+t.getAttribute('data-m'),+t.getAttribute('data-s'),f);return;}
   if(t.hasAttribute('data-hdone')){const k=t.getAttribute('data-hdone');hrDraft(k).done=t.checked;hrKeep(k);if(env)env.render();return;}
   if(t.hasAttribute('data-hfuel')){const k=t.getAttribute('data-hfuel');hrDraft(k).fuel=t.type==='checkbox'?(t.checked?'full':''):t.value;hrKeep(k);if(env)env.render();return;}
-  if(t.hasAttribute('data-hnohm')){const k=t.getAttribute('data-hnohm');const d=hrDraft(k);d.nohm=d.nohm||{};d.nohm[t.getAttribute('data-m')]=t.checked;hrKeep(k);if(env)env.render();return;}
   if(t.hasAttribute('data-hnosig')){const k=t.getAttribute('data-hnosig');hrDraft(k).nosig=t.checked;hrKeep(k);if(env)env.render();return;}});
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.hasAttribute)return;
   if(t.hasAttribute('data-hnote')){const k=t.getAttribute('data-hnote');hrDraft(k).note=t.value;hrKeep(k);return;}
@@ -4122,8 +4121,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:9,d:'10 Dec 2026',items:[
-    {who:'director',t:'Hire: 📤 Send to customer on each delivery/collection check opens the note ready to WhatsApp or email — and it shows “Not sent to the customer yet” until you do. 🔍 Compare out vs back puts the delivery and collection photos side by side, angle by angle. Today shows each delivery and collection with ✓ once the checklist is in. Delete on a booking now clears its checks and photos too.'},
-    {who:'driver',t:'Deliveries checklist: the hours meter reading is now needed before you can send. If the machine hasn’t got one, tick “No hours meter on this one”.'}]},
+    {who:'director',t:'Hire: 📤 Send to customer on each delivery/collection check opens the note ready to WhatsApp or email — and it shows “Not sent to the customer yet” until you do. 🔍 Compare out vs back puts the delivery and collection photos side by side, angle by angle. Today shows each delivery and collection with ✓ once the checklist is in. Delete on a booking now clears its checks and photos too.'}]},
   {v:8,d:'9 Dec 2026',items:[
     {who:'director',t:'Share to socials: tap \ud83d\udcf8 Make a post on Jobs (or on a job). Add photos straight from your camera roll and/or pick a job to pull in its day works and document photos \u2014 you get a ready Instagram or LinkedIn caption. One tap shares to your phone \u2014 never any prices, client names or addresses.'},
     {who:'director',t:'Day works: the new sheet fills itself in — job, client, site, sheet number and the lads on that job, priced from your rate book. Tap plant on site and last sheet\u2019s materials to add them, or copy the last sheet. Drafts are kept on the phone and send when there\u2019s signal.'},
