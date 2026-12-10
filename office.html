@@ -2694,10 +2694,16 @@ function hireBookingsTab(items){
     ${fld('hireBook','notes','Notes','',{cls:'wide'})}
     <div class="go"><button class="btn">Add booking</button></div></form></section>`;
   const order={due:0,out:1,soon:2,open:3,returned:4};
-  const rows=all.slice().sort((a,b)=>{const sa=order[hireBookState(a)]??3,sb=order[hireBookState(b)]??3;return (sa-sb)||String(a.from||'').localeCompare(String(b.from||''));}).map(b=>hireBookingRow(b,items,all)).join('');
   const toInv=all.filter(b=>b.status==='returned'&&b.bill!=='invoiced'&&b.bill!=='paid'),unpaid=all.filter(b=>b.bill==='invoiced');
   const moneyNote=(toInv.length||unpaid.length)?`<div class="note warn" style="margin:0 0 12px">${toInv.length?`<b>${toInv.length} hire${toInv.length>1?'s':''} to invoice</b> · ${money(toInv.reduce((s,b)=>s+hireBill(b,items).total,0))} inc VAT`:''}${toInv.length&&unpaid.length?' &nbsp;·&nbsp; ':''}${unpaid.length?`${unpaid.length} invoiced, waiting to be paid · ${money(unpaid.reduce((s,b)=>s+hireBill(b,items).total,0))}`:''}</div>`:'';
-  const listPanel=moneyNote+`<section class="panel"><div class="panel-h"><h3>Bookings <span class="sub">${all.length}</span></h3></div>${all.length?`<ul class="items">${rows}</ul>`:empty('No bookings yet','Add your first booking above. Tick the kit, the customer and the dates — the price is suggested from your rate schedule.')}</section>`;
+  // Returned hires get their own section (closed by default): to invoice first, then invoiced, then paid — newest first
+  const live=all.filter(b=>b.status!=='returned'),ret=all.filter(b=>b.status==='returned');
+  const liveRows=live.slice().sort((a,b)=>{const sa=order[hireBookState(a)]??3,sb=order[hireBookState(b)]??3;return (sa-sb)||String(a.from||'').localeCompare(String(b.from||''));}).map(b=>hireBookingRow(b,items,all)).join('');
+  const billRank=b=>b.bill==='paid'?2:b.bill==='invoiced'?1:0,retDay=b=>String(b.offHire||b.collectDate||b.to||b.from||'');
+  const retOpen=!!ui.ovOpen.hireRet,retToInv=ret.filter(b=>billRank(b)===0).length;
+  const retRows=retOpen?ret.slice().sort((a,b)=>(billRank(a)-billRank(b))||retDay(b).localeCompare(retDay(a))).map(b=>hireBookingRow(b,items,all)).join(''):'';
+  const retPanel=ret.length?`<section class="panel"><div class="panel-h"><h3>Returned <span class="sub">${ret.length}</span></h3>${retToInv?`<span class="pill warn">${retToInv} to invoice</span>`:''}<button type="button" class="btn sm ghost" data-act="ovSec" data-k="hireRet" aria-expanded="${retOpen}">${retOpen?'Hide ▲':'Show ▼'}</button></div>${retOpen?`<ul class="items">${retRows}</ul>`:''}</section>`:'';
+  const listPanel=moneyNote+`<section class="panel"><div class="panel-h"><h3>Bookings <span class="sub">${live.length}</span></h3></div>${live.length?`<ul class="items">${liveRows}</ul>`:empty(all.length?'Nothing booked or out on hire':'No bookings yet',all.length?'Returned hires are in the Returned section below.':'Add your first booking above. Tick the kit, the customer and the dates — the price is suggested from your rate schedule.')}</section>`+retPanel;
   return fold('hireNewBook','+ New booking',addForm,!all.length)+listPanel;
 }
 function hireBookingRow(b,items,all){
@@ -2830,8 +2836,8 @@ const actions={
   bcDel(d){const it=[...(bizRates().items)];it.splice(+d.i,1);bcSave({items:it});},
   empLeft(d){write('employees',d.id,'update',{active:false});toast('Moved off timesheets — past hours kept');},
   hireTab(d){ui.hireTab=d.v;ui.hireEdit=null;window.scrollTo(0,0);render();},
-  hireGo(d){if(!S.hire_bookings||!S.hire_bookings[d.id]){toast('That hire booking has been removed');return;}actions.tab({tab:'hire'});ui.hireTab='bookings';ui.hireEdit=null;HR.open=null;const ks=['collection','delivery'].filter(k=>{const c=hireCheck(d.id,k);return c&&(c.photos||[]).length;});if(ks.length)ui.hirePh=d.id+'__'+ks[0];hireFlash(d.id);},
-  hireOpenBk(d){ui.hireTab='bookings';ui.hireEdit=null;if(d.v)ui.hirePh=d.v;hireFlash(d.id);},
+  hireGo(d){if(!S.hire_bookings||!S.hire_bookings[d.id]){toast('That hire booking has been removed');return;}actions.tab({tab:'hire'});ui.hireTab='bookings';ui.hireEdit=null;HR.open=null;if(S.hire_bookings[d.id].status==='returned')ui.ovOpen.hireRet=true;const ks=['collection','delivery'].filter(k=>{const c=hireCheck(d.id,k);return c&&(c.photos||[]).length;});if(ks.length)ui.hirePh=d.id+'__'+ks[0];hireFlash(d.id);},
+  hireOpenBk(d){ui.hireTab='bookings';ui.hireEdit=null;if(S.hire_bookings&&S.hire_bookings[d.id]&&S.hire_bookings[d.id].status==='returned')ui.ovOpen.hireRet=true;if(d.v)ui.hirePh=d.v;hireFlash(d.id);},
   hireSvcDone(d){const it=S.hire_items[d.id];if(!it)return;const last=hireLastHours({...it,id:d.id});if(!last){toast('No hours reading yet — type the hours in “Last serviced at”');return;}write('hire_items',d.id,'update',{svcAt:hireHrs(last.r),svcDate:todayISO()});toast((it.name||'Machine')+' marked serviced at '+hireHrs(last.r)+' hrs');},
   hirePdf(){hirePrint();},
   hireOut(d){write('hire_bookings',d.id,'update',{status:'out'});toast('Marked on hire');},
