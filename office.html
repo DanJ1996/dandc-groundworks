@@ -2686,7 +2686,7 @@ function hireBookingsTab(items){
     <p class="note warn" id="hb-clash" role="status" style="margin:0;grid-column:1/-1" hidden></p>
     ${fld('hireBook','site','Delivery address','',{cls:'wide'})}
     ${fld('hireBook','deposit','Deposit £','',{attrs:'inputmode="decimal"'})}
-    ${hireDriverSel(hireDefDriver(),'id="hireBook-driver" name="driver"')}
+    ${hireDriverSel(dv('hireBook','driver',hireDefDriver()),'id="hireBook-driver" name="driver"')}
     <label class="f wide chk"><input type="checkbox" id="hireBook-deliver" name="deliver" checked> <span>Include delivery &amp; collection (£${num(hireCfg().delivery)*2})</span></label>
     ${fld('hireBook','notes','Notes','',{cls:'wide'})}
     <div class="go"><button class="btn">Add booking</button></div></form></section>`;
