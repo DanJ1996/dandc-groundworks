@@ -3008,6 +3008,8 @@ const actions={
       list('quotes').filter(q=>q.projectId===a).forEach(q=>write('quotes',q.id,'update',{projectId:''}));
       ui.project=null;
     }
+    // a hire booking takes its delivery / collection checks (and their photos) with it
+    if(kind==='hire_bookings'){['delivery','collection'].forEach(k=>{const c=hireCheck(a,k);if(!c)return;if(assets)(c.photos||[]).forEach(x=>{if(x&&x.path)assets.delete(x.path).catch(()=>{});});write('hire_checks',a+'__'+k,'delete');});if(ui.hirePh&&String(ui.hirePh).indexOf(a+'__')===0)ui.hirePh=null;HR.open=null;}
     if(kind==='quotes'){const q=S.quotes[a];const used=new Set(list('projects').flatMap(p=>(p.docs||[]).map(x=>x.id)));if(q&&assets)(q.docs||[]).concat(q.photos||[]).filter(x=>!used.has(x.id)).forEach(x=>assets.delete(x.id).catch(()=>{}));}
     write(kind,a,'delete');toast('Deleted');
   },
