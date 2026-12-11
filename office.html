@@ -2402,7 +2402,14 @@ function hrSend(k){const env=hrEnv();if(!env)return;const j=(env.jobs()||[]).fin
   const data={done:true,fuel:d.fuel,note:(d.note||'').trim(),photos,hours,signature:d.nosig?'':d.sig,signer:d.nosig?'':(d.signer||'').trim(),nosig:!!d.nosig};
   Promise.resolve().then(()=>env.send(j,data)).then(()=>{try{localStorage.removeItem('dc-hd-'+k);}catch(e){}delete HR.drafts[k];HR.open=null;toast(j.kind==='delivery'?'Delivery logged — the office has it':'Collection logged — the office has it');return env.after();})
     .catch(()=>{toast('Not sent — check your signal and try again');env.render();});}
+/* tap a photo tile: the in-app camera (with 0.5x wide angle) runs through that machine's sides, then closes */
+function hrCam(k,mi,si){const env=hrEnv();if(!env)return;const d=hrDraft(k);const j=(env.jobs()||[]).find(x=>hrKey(x)===k);const m=j?hrMachines(j)[mi]:'';
+  const q=[si].concat(HSIDES.map((x,i)=>i).filter(i=>i!==si&&!(d.photos[mi+'|'+i]&&d.photos[mi+'|'+i].path)));let done=0;
+  openCamera(null,{label:()=>q.length?(m?m+' · ':'')+HSIDES[q[0]]+' — '+(done+1)+' of '+(done+q.length):'All sides done',
+    onFile:fs=>fs.forEach(f=>{const s=q.shift();if(s!=null){done++;hrPhoto(k,mi,s,f);}}),
+    after:()=>!q.length,onClose:()=>env.render()});}
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
+  const tl=t.closest('.hp-tile');if(tl&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){const i=tl.querySelector('[data-hphoto]');if(i){e.preventDefault();hrCam(i.getAttribute('data-hphoto'),+i.getAttribute('data-m'),+i.getAttribute('data-s'));return;}}
   const g=t.closest('[data-hgo]');if(g){hrOpen(g.getAttribute('data-hgo'));return;}
   if(t.closest('[data-hback]')){HR.open=null;const env=hrEnv();if(env)env.render();window.scrollTo(0,0);return;}
   const sd=t.closest('[data-hsend]');if(sd){hrSend(sd.getAttribute('data-hsend'));return;}
@@ -3610,19 +3617,23 @@ async function readPurchaseOrder(pid,file){
    A live camera view over the app: tap the shutter for each photo, as many as you like; every shot
    is saved to the enquiry straight away, then Done. If the phone won't give us the camera (no
    permission / old phone), fall back to the phone's own camera screen. */
-function openCamera(qid){
-  const fallback=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';i.onchange=()=>{if(i.files&&i.files.length)addSitePhotos(qid,[...i.files]);};i.click();};
+function openCamera(qid,o){
+  /* o (optional, used by the hire checklist): onFile(files) instead of saving to an enquiry, label() for the top line,
+     after() -> true closes the camera, onClose() instead of re-opening the enquiry */
+  o=o||{};const add=o.onFile||(fs=>addSitePhotos(qid,fs));
+  const fallback=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';i.onchange=()=>{if(i.files&&i.files.length)add([...i.files]);};i.click();};
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fallback();return;}
   const ov=document.createElement('div');ov.className='cam-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Camera');
   ov.innerHTML='<video class="cam-v" playsinline autoplay muted></video><div class="cam-flash"></div>'+
-    '<div class="cam-top"><button type="button" class="cam-x" aria-label="Close camera">Done</button><span class="cam-n">Point at the site and tap the button</span></div>'+
+    '<div class="cam-top"><button type="button" class="cam-x" aria-label="Close camera">Done</button><span class="cam-n"></span></div>'+
     '<div class="cam-bot"><div class="cam-strip"></div><div class="cam-zoom" hidden><button type="button" data-z="w" aria-label="Wide angle">0.5×</button><button type="button" data-z="n" aria-label="Normal">1×</button></div><button type="button" class="cam-shut" aria-label="Take photo"></button><button type="button" class="cam-lib">🖼 Add from your photos</button></div>';
   document.body.appendChild(ov);document.body.classList.add('cam-open');
   const v=ov.querySelector('.cam-v'),strip=ov.querySelector('.cam-strip'),n=ov.querySelector('.cam-n');let stream=null,count=0,closed=false;
-  const close=()=>{if(closed)return;closed=true;if(stream)stream.getTracks().forEach(t=>t.stop());ov.remove();document.body.classList.remove('cam-open');ui.siteQ=qid;schedule();};
+  const close=()=>{if(closed)return;closed=true;if(stream)stream.getTracks().forEach(t=>t.stop());ov.remove();document.body.classList.remove('cam-open');if(o.onClose)o.onClose();else{ui.siteQ=qid;schedule();}};
+  const say=()=>{n.textContent=o.label?o.label(count):count?count+' photo'+(count===1?'':'s')+' — saving as you go':'Point at the site and tap the button';};say();
   ov.querySelector('.cam-x').onclick=close;
   // pictures already taken in the phone's own camera app (e.g. at 0.5x)
-  ov.querySelector('.cam-lib').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=()=>{if(i.files&&i.files.length){addSitePhotos(qid,[...i.files]);count+=i.files.length;n.textContent=count+' photo'+(count===1?'':'s')+' — saving as you go';}};i.click();};
+  ov.querySelector('.cam-lib').onclick=()=>{const i=document.createElement('input');i.type='file';i.accept='image/*';i.multiple=true;i.onchange=()=>{if(i.files&&i.files.length){add([...i.files]);count+=i.files.length;say();if(o.after&&o.after())close();}};i.click();};
   /* wide angle: use the ultra-wide back lens if the phone lists one (iPhone: "Back Ultra Wide Camera"),
      otherwise zoom out below 1x if the camera allows it. Remembers your choice. */
   const zb=ov.querySelector('.cam-zoom');let wideId=null,normId=null,zoomMin=null,mode='n';
@@ -3653,8 +3664,8 @@ function openCamera(qid){
     const fl=ov.querySelector('.cam-flash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');
     try{navigator.vibrate&&navigator.vibrate(8);}catch(_){}
     const th=document.createElement('img');th.src=c.toDataURL('image/jpeg',0.5);strip.prepend(th);
-    count++;n.textContent=count+' photo'+(count===1?'':'s')+' — saving as you go';
-    c.toBlob(b=>{if(!b)return;const t=new Date();addSitePhotos(qid,[new File([b],'Site photo '+todayISO()+' '+pad(t.getHours())+pad(t.getMinutes())+pad(t.getSeconds())+'-'+count+'.jpg',{type:'image/jpeg'})]);},'image/jpeg',0.85);
+    count++;const nth=count;
+    c.toBlob(b=>{if(!b)return;const t=new Date();add([new File([b],'Site photo '+todayISO()+' '+pad(t.getHours())+pad(t.getMinutes())+pad(t.getSeconds())+'-'+nth+'.jpg',{type:'image/jpeg'})]);say();if(o.after&&o.after())setTimeout(close,350);},'image/jpeg',0.85);
   };
 }
 // After jumping to the Phone app's Recents, nudge towards Paste when they come back.
@@ -4143,6 +4154,9 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:10,d:'11 Dec 2026',items:[
+    {who:'director',t:'Site visit camera: tap 0.5× for wide angle (it remembers), and 🖼 Add from your photos for shots you took in the phone’s own camera.'},
+    {who:'driver',t:'Deliveries checklist: tap a photo box and the camera walks you round the machine — Front, Back, Left, Right — then closes itself. Tap 0.5× for wide angle to get the whole machine in.'}]},
   {v:9,d:'10 Dec 2026',items:[
     {who:'director',t:'Hire: 📤 Send to customer on each delivery/collection check opens the note ready to WhatsApp or email — and it shows “Not sent to the customer yet” until you do. 🔍 Compare out vs back puts the delivery and collection photos side by side, angle by angle. Today shows each delivery and collection with ✓ once the checklist is in. Delete on a booking now clears its checks and photos too.'}]},
   {v:8,d:'9 Dec 2026',items:[
