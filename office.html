@@ -255,6 +255,7 @@ tr.inactive td{opacity:.55}
 .cam-n{font:500 14px Arial;text-align:right}
 .cam-bot{position:relative;margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 12px max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6))}
 .cam-zoom{display:flex;gap:8px;background:rgba(0,0,0,.45);border-radius:999px;padding:4px}.cam-zoom[hidden]{display:none}.cam-zoom button{min-width:46px;height:38px;border:0;border-radius:999px;background:transparent;color:#fff;font:700 14px Arial}.cam-zoom button.on{background:#fff;color:#111}.cam-lib{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 14px;font:600 14px Arial}
+.sv-share{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:8px 0}
 .cam-strip{display:flex;gap:6px;overflow-x:auto;max-width:100%;min-height:52px}
 .cam-strip img{height:52px;width:52px;object-fit:cover;border-radius:6px;border:2px solid #fff;flex:0 0 auto}
 .cam-shut{width:76px;height:76px;border-radius:50%;border:5px solid #fff;background:rgba(255,255,255,.35);box-shadow:inset 0 0 0 4px #000}
@@ -1743,11 +1744,12 @@ views.quotes=()=>{
     const siteBtn=`<button type="button" class="btn sm${siteOpen?'':' ghost'}" data-act="siteOpen" data-id="${q.id}">${siteOpen?'Close site visit':'Site visit'+(ph.length?' · '+ph.length+' photo'+(ph.length===1?'':'s'):'')}</button>`;
     const thumbs=ph.length?`<div class="sv-thumbs">${ph.map(d=>`<span class="sv-th"><a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener" aria-label="Open ${esc(d.name)}"><img data-thumb="${esc(d.id)}" alt=""></a>${siteOpen?del('qphoto/'+q.id+'/'+d.id,'×'):''}</span>`).join('')}</div>`:'';
     const busy=ui.busy==='photos'&&siteOpen;
+    const eqS=EQPH[q.id];const shareBtn=ph.length&&assets?`<div class="sv-share"><button type="button" class="btn sm${eqS&&eqS.files&&eqS.n===ph.length?'':' ghost'}" data-act="sharePhotos" data-id="${q.id}"${eqS&&eqS.busy?' disabled':''}>${eqS&&eqS.busy?'Getting the photos…':eqS&&eqS.files&&eqS.n===ph.length&&eqS.phone?'✓ Ready — tap to send '+ph.length+' photo'+(ph.length===1?'':'s'):'📤 Send photos'+(ph.length>1?' ('+ph.length+')':'')}</button><span class="sub">for a sub to price — goes with the site address &amp; your notes, not the client’s details</span></div>`:'';
     const sitePanel=siteOpen?`<div class="sv-panel"><div class="sv-h">Site visit</div>
       ${assets?`<div class="sv-btns"><button type="button" class="btn sv-cam" data-act="openCamera" data-id="${q.id}"${busy?' disabled':''}>${busy?'Saving '+(ui.photoCount||'')+' photo'+((ui.photoCount||0)===1?'':'s')+'…':'📷 Take photos'}</button></div><label class="sv-lib">or add from your photo library<input type="file" accept="image/*" multiple data-chg="sitePhotos" data-id="${q.id}" hidden></label>`:`<div class="sub">Photos can be added once you're connected.</div>`}
-      ${thumbs||'<div class="sub">No photos yet — tap Take photos and snap away.</div>'}
+      ${thumbs?thumbs+shareBtn:'<div class="sub">No photos yet — tap Take photos and snap away.</div>'}
       <label class="f full sv-notes"><span>Site notes — measurements, access, materials, what they want</span><textarea id="sv-notes-${q.id}" data-chg="siteNotes" data-id="${q.id}" rows="5" placeholder="e.g. 18m² patio, 150mm dig, skip on drive, side access 900mm">${esc(q.meetNotes||'')}</textarea></label>
-      <div class="sub">Notes save when you tap away. Tap <b>Price it</b> when you're done — the photos and notes go with it.</div></div>`:(ph.length?thumbs:'');
+      <div class="sub">Notes save when you tap away. Tap <b>Price it</b> when you're done — the photos and notes go with it.</div></div>`:(ph.length?thumbs+shareBtn:'');
     /* ---- one card per enquiry: where it's up to, and ONE obvious next step ---- */
     const phone=q.phone?`<a href="${esc(telHref(q.phone))}">${esc(q.phone)}</a>`:'';
     const _first=String(q.client||'').trim().split(/\s+/)[0]||'';
@@ -3060,6 +3062,9 @@ const actions={
     if(v==='off'){ui.bookOpen=true;go('crew','timeoff-from');return;}
     if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
+  async sharePhotos(d){const q=S.quotes[d.id]&&{...S.quotes[d.id],id:d.id};if(!q||!(q.photos||[]).length||typeof signDocUrl!=='function')return;let st=EQPH[q.id];if(st&&st.busy)return;
+    if(st&&st.files&&st.n===(q.photos||[]).length){eqSendPhotos(q,st);return;}
+    st=await eqFetchPhotos(q);if(st&&!st.phone)eqSendPhotos(q,st);else if(st)toast('Photos ready — tap the button again to send');},
   finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,visitDate:q.visitDate||todayISO(),status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
   qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent — we\'ll flag a chase in 7 days');},
   qChased(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{chasedAt:todayISO(),chaseCount:(q.chaseCount||0)+1});toast('Chase logged — next reminder in 7 days');},
@@ -3698,6 +3703,20 @@ async function addSitePhotos(qid,files){
   }
   ui.busy='';ui.photoCount=0;if(ok)toast(ok+' photo'+(ok===1?'':'s')+' saved to the enquiry');schedule();
 }
+/* ---- send an enquiry's photos on (e.g. to a tarmac sub for a price) ----
+   Phones need the share sheet opened straight from a tap, so the first tap fetches the photos and the
+   button turns into "Ready — tap to send"; the second tap opens the sheet. Computers just download them. */
+const EQPH={};
+const eqShareText=q=>['Photos for pricing'+(q.job?' — '+q.job:''),q.site?'Site: '+q.site:'',q.meetNotes?'Notes: '+q.meetNotes:'','From '+(((typeof DWME!=='undefined'&&DWME.name)||'Dan').split(' ')[0])+' — D&C Groundworks'].filter(Boolean).join('\n');
+async function eqFetchPhotos(q){const ph=q.photos||[];const st=EQPH[q.id]={busy:true,n:ph.length,phone:/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Macintosh/.test(navigator.userAgent))};schedule();
+  const base=String(q.site||q.job||'Site').replace(/[^\w ,.-]+/g,' ').replace(/\s+/g,' ').trim().slice(0,40)||'Site';
+  const files=(await Promise.all(ph.map((d,i)=>signDocUrl(d.id).then(r=>{const u=r&&r.data&&r.data.signedUrl;return u?fetch(u).then(x=>x.ok?x.blob():null):null;}).then(b=>b?new File([b],base+' '+(i+1)+'.'+((b.type||'').split('/')[1]||'jpg').replace('jpeg','jpg'),{type:b.type||'image/jpeg'}):null).catch(()=>null)))).filter(Boolean);
+  st.busy=false;if(!files.length){delete EQPH[q.id];toast('Couldn\u2019t get the photos — check your signal and try again');schedule();return null;}
+  if(files.length<ph.length)toast(files.length+' of '+ph.length+' photos came through');st.files=files;schedule();return st;}
+function eqSendPhotos(q,st){const text=eqShareText(q);try{navigator.clipboard&&navigator.clipboard.writeText(text).catch(()=>{});}catch(e){}
+  if(st.phone&&navigator.canShare&&navigator.canShare({files:st.files})){navigator.share({files:st.files,text,title:'Site photos'}).catch(e=>{if(!e||e.name!=='AbortError')toast('Couldn\u2019t open the share sheet');});return;}
+  st.files.forEach((f,i)=>setTimeout(()=>{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);},i*300));
+  toast('Downloading '+st.files.length+' photo'+(st.files.length===1?'':'s')+' — the site address and notes are copied, paste them into your email',9000);}
 // Signed links for thumbnails, cached ~50 min so re-renders don't refetch.
 const thumbCache={};
 function hydrateThumbs(){
@@ -4155,6 +4174,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:10,d:'11 Dec 2026',items:[
+    {who:'director',t:'Enquiries: 📤 Send photos under the site visit photos — sends them all to a sub (e.g. tarmac) by WhatsApp or email with the site address and your notes, without the client’s name or number. On a computer it downloads them.'},
     {who:'director',t:'Site visit camera: tap 0.5× for wide angle (it remembers), and 🖼 Add from your photos for shots you took in the phone’s own camera.'},
     {who:'driver',t:'Deliveries checklist: tap a photo box and the camera walks you round the machine — Front, Back, Left, Right — then closes itself. Tap 0.5× for wide angle to get the whole machine in.'}]},
   {v:9,d:'10 Dec 2026',items:[
