@@ -255,6 +255,7 @@ tr.inactive td{opacity:.55}
 .cam-n{font:500 14px Arial;text-align:right}
 .cam-bot{position:relative;margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 12px max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6))}
 .cam-zoom{display:flex;gap:8px;background:rgba(0,0,0,.45);border-radius:999px;padding:4px}.cam-zoom[hidden]{display:none}.cam-zoom button{min-width:46px;height:38px;border:0;border-radius:999px;background:transparent;color:#fff;font:700 14px Arial}.cam-zoom button.on{background:#fff;color:#111}.cam-lib{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 14px;font:600 14px Arial}
+.enq-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;margin:0 -4px 10px;padding:8px 4px;background:var(--bg,#efe9e1)}.enq-bar-t{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.enq-close-b{margin:12px 0 4px}.enq-close-b .btn{width:100%}
 .enq-open{display:block;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.enq-open-c{font-size:.8rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .enq-page .sv-thumbs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}@media(min-width:700px){.enq-page .sv-thumbs{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}}.enq-page .enq-notes,.enq-page .sv-notes textarea{font-size:1rem}
 .pv-ov{position:fixed;inset:0;z-index:210;background:#000;display:flex;flex-direction:column;touch-action:pan-y}.pv-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;font:600 15px Arial}.pv-top button{background:#fff;color:#111;border:0;border-radius:999px;padding:9px 18px;font:600 16px Arial}.pv-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.pv-img img{max-width:100%;max-height:100%;object-fit:contain}.pv-nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;background:rgba(255,255,255,.15);color:#fff;font:700 28px Arial;border-radius:10px}.pv-prev{left:8px}.pv-next{right:8px}.pv-load{color:#bbb;font:14px Arial}
@@ -1823,7 +1824,7 @@ views.quotes=()=>{
   const decidedSec=doneQ.length?`<section class="panel"><div class="panel-h"><h3>Decided <span class="sub" style="font-weight:600">${doneQ.length}</span></h3></div><ul class="items">${doneQ.map(row).join('')}</ul></section>`:'';
   const listing=newSec+tenderSec+decidedSec;
   if(ui.enqView&&S.quotes[ui.enqView]){const q={...S.quotes[ui.enqView],id:ui.enqView};
-    return `<div class="head"><div><button type="button" class="btn ghost sm" data-act="enqBack">‹ All enquiries</button></div></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><section class="panel enq-page"><ul class="items">${row(q)}</ul></section>`;}
+    return `<div class="enq-bar"><button type="button" class="btn ghost sm" data-act="enqBack">‹ All enquiries</button><span class="enq-bar-t">${esc(q.client||'Enquiry')}</span><button type="button" class="btn sm" data-act="enqBack" aria-label="Close enquiry">✕ Close</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><section class="panel enq-page"><ul class="items">${row(q)}</ul></section><div class="enq-close-b"><button type="button" class="btn ghost" data-act="enqBack">✕ Close — back to all enquiries</button></div>`;}
   return `<div class="head"><div><h2>Enquiries</h2><p class="sub">From first call to site visit, price, and decision.</p></div><button type="button" class="btn" data-act="goNewEnq">+ New enquiry</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>${stats}${add}${listing}`;
 };
 
@@ -3067,8 +3068,8 @@ const actions={
     if(v==='off'){ui.bookOpen=true;go('crew','timeoff-from');return;}
     if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
-  enqView(d){if(!ui.enqView)ui.listY=window.scrollY;ui.enqView=d.id;ui.siteQ=d.id;ui.tab='quotes';window.scrollTo(0,0);},
-  enqBack(){ui.enqView=null;ui.siteQ=null;const y=ui.listY||0;setTimeout(()=>window.scrollTo(0,y),30);},
+  enqView(d){if(!ui.enqView){ui.listY=window.scrollY;try{history.pushState({enq:d.id},'',location.hash||'#quotes');}catch(e){}}ui.enqView=d.id;ui.siteQ=d.id;ui.tab='quotes';window.scrollTo(0,0);},
+  enqBack(){if(history.state&&history.state.enq){history.back();return;}enqClose();},
   async sharePhotos(d){const q=S.quotes[d.id]&&{...S.quotes[d.id],id:d.id};if(!q||!(q.photos||[]).length||typeof signDocUrl!=='function')return;let st=EQPH[q.id];if(st&&st.busy)return;
     if(st&&st.files&&st.n===(q.photos||[]).length){eqSendPhotos(q,st);return;}
     st=await eqFetchPhotos(q);if(st&&!st.phone)eqSendPhotos(q,st);else if(st)toast('Photos ready — tap the button again, then Save Images, Copy, WhatsApp or Mail');},
@@ -3710,6 +3711,9 @@ async function addSitePhotos(qid,files){
   }
   ui.busy='';ui.photoCount=0;if(ok)toast(ok+' photo'+(ok===1?'':'s')+' saved to the enquiry');schedule();
 }
+/* close the enquiry page (Close button, or the phone's back gesture) */
+function enqClose(){if(!ui.enqView)return;ui.enqView=null;ui.siteQ=null;const y=ui.listY||0;render();setTimeout(()=>window.scrollTo(0,y),30);}
+window.addEventListener('popstate',()=>{if(ui.enqView){const pv=document.querySelector('.pv-ov');if(pv){pv.querySelector('.pv-x').click();}enqClose();}});
 /* ---- full-screen photo viewer for an enquiry's photos: swipe or arrows, tap Done ---- */
 function photoView(qid,i){const q=S.quotes[qid];const ph=(q&&q.photos)||[];if(!ph.length||typeof signDocUrl!=='function')return false;
   const ov=document.createElement('div');ov.className='pv-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Photos');
