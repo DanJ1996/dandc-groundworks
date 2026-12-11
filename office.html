@@ -255,6 +255,9 @@ tr.inactive td{opacity:.55}
 .cam-n{font:500 14px Arial;text-align:right}
 .cam-bot{position:relative;margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 12px max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6))}
 .cam-zoom{display:flex;gap:8px;background:rgba(0,0,0,.45);border-radius:999px;padding:4px}.cam-zoom[hidden]{display:none}.cam-zoom button{min-width:46px;height:38px;border:0;border-radius:999px;background:transparent;color:#fff;font:700 14px Arial}.cam-zoom button.on{background:#fff;color:#111}.cam-lib{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 14px;font:600 14px Arial}
+.enq-open{display:block;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.enq-open-c{font-size:.8rem;font-weight:600;color:var(--muted);white-space:nowrap}
+.enq-page .sv-thumbs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}@media(min-width:700px){.enq-page .sv-thumbs{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}}.enq-page .enq-notes,.enq-page .sv-notes textarea{font-size:1rem}
+.pv-ov{position:fixed;inset:0;z-index:210;background:#000;display:flex;flex-direction:column;touch-action:pan-y}.pv-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;font:600 15px Arial}.pv-top button{background:#fff;color:#111;border:0;border-radius:999px;padding:9px 18px;font:600 16px Arial}.pv-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.pv-img img{max-width:100%;max-height:100%;object-fit:contain}.pv-nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;background:rgba(255,255,255,.15);color:#fff;font:700 28px Arial;border-radius:10px}.pv-prev{left:8px}.pv-next{right:8px}.pv-load{color:#bbb;font:14px Arial}
 .sv-share{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:8px 0}
 .cam-strip{display:flex;gap:6px;overflow-x:auto;max-width:100%;min-height:52px}
 .cam-strip img{height:52px;width:52px;object-fit:cover;border-radius:6px;border:2px solid #fff;flex:0 0 auto}
@@ -1742,7 +1745,7 @@ views.quotes=()=>{
     const ph=q.photos||[];
     const siteOpen=ui.siteQ===q.id;
     const siteBtn=`<button type="button" class="btn sm${siteOpen?'':' ghost'}" data-act="siteOpen" data-id="${q.id}">${siteOpen?'Close site visit':'Site visit'+(ph.length?' · '+ph.length+' photo'+(ph.length===1?'':'s'):'')}</button>`;
-    const thumbs=ph.length?`<div class="sv-thumbs">${ph.map(d=>`<span class="sv-th"><a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener" aria-label="Open ${esc(d.name)}"><img data-thumb="${esc(d.id)}" alt=""></a>${siteOpen?del('qphoto/'+q.id+'/'+d.id,'×'):''}</span>`).join('')}</div>`:'';
+    const thumbs=ph.length?`<div class="sv-thumbs">${ph.map((d,pi)=>`<span class="sv-th"><a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener" data-pv="${q.id}" data-pi="${pi}" aria-label="Open ${esc(d.name)}"><img data-thumb="${esc(d.id)}" alt=""></a>${siteOpen?del('qphoto/'+q.id+'/'+d.id,'×'):''}</span>`).join('')}</div>`:'';
     const busy=ui.busy==='photos'&&siteOpen;
     const eqS=EQPH[q.id];const shareBtn=ph.length&&assets?`<div class="sv-share"><button type="button" class="btn sm${eqS&&eqS.files&&eqS.n===ph.length?'':' ghost'}" data-act="sharePhotos" data-id="${q.id}"${eqS&&eqS.busy?' disabled':''}>${eqS&&eqS.busy?'Getting the photos…':eqS&&eqS.files&&eqS.n===ph.length&&eqS.phone?'✓ Ready — tap to export '+ph.length+' photo'+(ph.length===1?'':'s'):'📤 Export / copy photos'+(ph.length>1?' ('+ph.length+')':'')}</button><span class="sub">${/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)?'then pick <b>Save Images</b> (camera roll), <b>Copy</b> (paste anywhere) or WhatsApp / Mail':'downloads them all'} — the site address &amp; notes are copied too, never the client’s details</span></div>`:'';
     const sitePanel=siteOpen?`<div class="sv-panel"><div class="sv-h">Site visit</div>
@@ -1783,10 +1786,10 @@ views.quotes=()=>{
     else if(stage===5){nextT='Won — it’s a job now.';nextB=B('priceQuote','Open the job');}
     else {nextT='Lost.';nextB='';}
     const hasSite=ph.length||String(q.meetNotes||'').trim();
-    const siteSum=!siteOpen&&hasSite?`<button type="button" class="enq-site-sum" data-act="siteOpen" data-id="${q.id}">${ph.length?thumbs:''}<span>${[ph.length?ph.length+' photo'+(ph.length===1?'':'s'):'',String(q.meetNotes||'').trim()?'site notes':''].filter(Boolean).join(' · ')} — tap to open</span></button>`:'';
+    const siteSum=!siteOpen&&hasSite?`<button type="button" class="enq-site-sum" data-act="enqView" data-id="${q.id}">${ph.length?thumbs:''}<span>${[ph.length?ph.length+' photo'+(ph.length===1?'':'s'):'',String(q.meetNotes||'').trim()?'site notes':''].filter(Boolean).join(' · ')} — tap to open</span></button>`:'';
     const finish='';
     return `<li class="enq${v?' quoted':isOpenQ(q)?' unpriced':''}" data-dropenq="${q.id}">
-      <div class="enq-h"><div class="enq-t"><strong>${esc(q.client||'—')}</strong><div class="enq-job">${esc(q.job||'')}${q.workType?' <span class="sub">· '+esc(q.workType)+'</span>':''}</div></div>${v?`<div class="enq-val">${money(v)}<span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span></div>`:''}</div>
+      <div class="enq-h"><div class="enq-t">${ui.enqView===q.id?`<strong>${esc(q.client||'—')}</strong>`:`<button type="button" class="enq-open" data-act="enqView" data-id="${q.id}"><strong>${esc(q.client||'—')}</strong> <span class="enq-open-c">Open ›</span></button>`}<div class="enq-job">${esc(q.job||'')}${q.workType?' <span class="sub">· '+esc(q.workType)+'</span>':''}</div></div>${v?`<div class="enq-val">${money(v)}<span class="sub">${linked&&num(linked.tender)>0?'tender':linked?'from pricing':q.xeroQuote?'Xero quote':'estimate'}</span></div>`:''}</div>
       ${meta?`<div class="enq-meta">${meta}</div>`:''}
       <div class="enq-src sub">${esc(q.source||'Enquiry')} ${fmtD(q.received)}${due?' · ':''}${due}${xqTag?' '+xqTag:''}</div>
       ${q.notes?`<div class="enq-notes">${esc(q.notes)}</div>`:''}
@@ -1794,7 +1797,7 @@ views.quotes=()=>{
       <div class="enq-next"><div class="enq-next-t">${nextT}</div>${nextB?`<div class="enq-next-b">${nextB}</div>`:''}</div>
       ${siteOpen?sitePanel.replace('</div>`','</div>')+finish:siteSum}
       ${q.docs&&q.docs.length?`<div class="sub enq-docs">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}
-      <details class="enq-more"><summary>More</summary><div class="enq-more-b"><label class="f"><span>Status</span><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}">${QSTATUS.map(x=>`<option${x===q.status?' selected':''}>${x}</option>`).join('')}</select></label><div class="item-act"><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit details</button>${q.visitDate?`<button type="button" class="btn sm ghost" data-act="edit" data-key="${vkey}">Change site visit</button>`:''}<label class="btn sm ghost filebtn">Attach file<input type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}" hidden></label>${stage!==2&&stage<3?xqBtn:''}${v?B('emailQuote','Email me',{ghost:1,sm:1}):''}${B('quoteToReminder','Make a reminder',{ghost:1,sm:1})}${del(key)}</div></div></details>
+      <details class="enq-more"${ui.enqView===q.id?' open':''}><summary>More</summary><div class="enq-more-b"><label class="f"><span>Status</span><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}">${QSTATUS.map(x=>`<option${x===q.status?' selected':''}>${x}</option>`).join('')}</select></label><div class="item-act"><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit details</button>${q.visitDate?`<button type="button" class="btn sm ghost" data-act="edit" data-key="${vkey}">Change site visit</button>`:''}<label class="btn sm ghost filebtn">Attach file<input type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}" hidden></label>${stage!==2&&stage<3?xqBtn:''}${v?B('emailQuote','Email me',{ghost:1,sm:1}):''}${B('quoteToReminder','Make a reminder',{ghost:1,sm:1})}${del(key)}</div></div></details>
       ${xqPicker}</li>`;
   };
   // Bands: new/unpriced → out on tender (has a figure) → decided. "Out on tender" carries its total
@@ -1819,6 +1822,8 @@ views.quotes=()=>{
   const newSec=dropSec('qNew',`New — to price${newQ.length?` <span class="sub" style="font-weight:600">${newQ.length}</span>`:''}`,'',`<div class="panel-b" style="padding-bottom:4px"><div class="item-act">${filterBtns}</div></div>${newBody}`);
   const decidedSec=doneQ.length?`<section class="panel"><div class="panel-h"><h3>Decided <span class="sub" style="font-weight:600">${doneQ.length}</span></h3></div><ul class="items">${doneQ.map(row).join('')}</ul></section>`:'';
   const listing=newSec+tenderSec+decidedSec;
+  if(ui.enqView&&S.quotes[ui.enqView]){const q={...S.quotes[ui.enqView],id:ui.enqView};
+    return `<div class="head"><div><button type="button" class="btn ghost sm" data-act="enqBack">‹ All enquiries</button></div></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><section class="panel enq-page"><ul class="items">${row(q)}</ul></section>`;}
   return `<div class="head"><div><h2>Enquiries</h2><p class="sub">From first call to site visit, price, and decision.</p></div><button type="button" class="btn" data-act="goNewEnq">+ New enquiry</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>${stats}${add}${listing}`;
 };
 
@@ -2901,7 +2906,7 @@ const actions={
     if(!String(dr.received||'').trim())dr.received=x.received||todayISO();
     toast('Filled from the email \u2014 check it over and tap Add enquiry.');
   },
-  tab(d){ui.sheet=null;ui.setStart=null;ui.meetDone=null;ui.jobPeek=null;ui.cert=null;ui.invFilter=null;ui.tab=d.tab;ui.edit=null;ui.confirm=null;ui.projectFrom='';if(d.tab==='projects')ui.project=null;try{localStorage.setItem('dc-tab',d.tab);}catch(e){}try{history.replaceState(null,'','#'+d.tab);}catch(e){}window.scrollTo(0,0);},
+  tab(d){ui.enqView=null;ui.sheet=null;ui.setStart=null;ui.meetDone=null;ui.jobPeek=null;ui.cert=null;ui.invFilter=null;ui.tab=d.tab;ui.edit=null;ui.confirm=null;ui.projectFrom='';if(d.tab==='projects')ui.project=null;try{localStorage.setItem('dc-tab',d.tab);}catch(e){}try{history.replaceState(null,'','#'+d.tab);}catch(e){}window.scrollTo(0,0);},
   week(d){ui.week=+d.d?addDays(ui.week,+d.d):mondayOf(todayISO());},
   schedWeek(d){ui.schedWeek=+d.d?addDays(ui.schedWeek,+d.d):mondayOf(todayISO());ui.schedDay=null;delete ui.drafts.event;},
   schedDay(d){ui.addGang=null;ui.schedDay=(d.day&&d.day!==ui.schedDay)?d.day:null;if(ui.schedDay)ui.focusNext='sd-close';},
@@ -3062,6 +3067,8 @@ const actions={
     if(v==='off'){ui.bookOpen=true;go('crew','timeoff-from');return;}
     if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
+  enqView(d){if(!ui.enqView)ui.listY=window.scrollY;ui.enqView=d.id;ui.siteQ=d.id;ui.tab='quotes';window.scrollTo(0,0);},
+  enqBack(){ui.enqView=null;ui.siteQ=null;const y=ui.listY||0;setTimeout(()=>window.scrollTo(0,y),30);},
   async sharePhotos(d){const q=S.quotes[d.id]&&{...S.quotes[d.id],id:d.id};if(!q||!(q.photos||[]).length||typeof signDocUrl!=='function')return;let st=EQPH[q.id];if(st&&st.busy)return;
     if(st&&st.files&&st.n===(q.photos||[]).length){eqSendPhotos(q,st);return;}
     st=await eqFetchPhotos(q);if(st&&!st.phone)eqSendPhotos(q,st);else if(st)toast('Photos ready — tap the button again, then Save Images, Copy, WhatsApp or Mail');},
@@ -3703,6 +3710,23 @@ async function addSitePhotos(qid,files){
   }
   ui.busy='';ui.photoCount=0;if(ok)toast(ok+' photo'+(ok===1?'':'s')+' saved to the enquiry');schedule();
 }
+/* ---- full-screen photo viewer for an enquiry's photos: swipe or arrows, tap Done ---- */
+function photoView(qid,i){const q=S.quotes[qid];const ph=(q&&q.photos)||[];if(!ph.length||typeof signDocUrl!=='function')return false;
+  const ov=document.createElement('div');ov.className='pv-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Photos');
+  ov.innerHTML='<div class="pv-top"><span class="pv-n"></span><button type="button" class="pv-x">Done</button></div><div class="pv-img"></div>'+(ph.length>1?'<button type="button" class="pv-nav pv-prev" aria-label="Previous">‹</button><button type="button" class="pv-nav pv-next" aria-label="Next">›</button>':'');
+  document.body.appendChild(ov);document.body.classList.add('cam-open');
+  const box=ov.querySelector('.pv-img'),n=ov.querySelector('.pv-n');
+  const url=id=>{const c=thumbCache[id];if(c&&c.u&&c.t>Date.now()-50*60000)return Promise.resolve(c.u);return signDocUrl(id).then(r=>{const u=r&&r.data&&r.data.signedUrl;if(u)thumbCache[id]={u,t:Date.now()};return u;});};
+  const show=()=>{i=(i+ph.length)%ph.length;n.textContent=(q.client?q.client+' · ':'')+(i+1)+' of '+ph.length;const want=i;box.innerHTML='<span class="pv-load">Loading…</span>';
+    url(ph[i].id).then(u=>{if(want!==i||!u)return;box.innerHTML='';const im=document.createElement('img');im.alt='Photo '+(i+1);im.src=u;box.appendChild(im);}).catch(()=>{box.innerHTML='<span class="pv-load">Couldn\u2019t load this photo</span>';});
+    [i+1,i-1].forEach(k=>{const d=ph[(k+ph.length)%ph.length];if(d)url(d.id).then(u=>{if(u){const im=new Image();im.src=u;}}).catch(()=>{});});};
+  const close=()=>{ov.remove();document.body.classList.remove('cam-open');document.removeEventListener('keydown',key);};
+  const key=e=>{if(e.key==='Escape')close();else if(e.key==='ArrowRight'){i++;show();}else if(e.key==='ArrowLeft'){i--;show();}};document.addEventListener('keydown',key);
+  ov.querySelector('.pv-x').onclick=close;const pr=ov.querySelector('.pv-prev'),nx=ov.querySelector('.pv-next');if(pr)pr.onclick=()=>{i--;show();};if(nx)nx.onclick=()=>{i++;show();};
+  let x0=null;ov.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;},{passive:true});ov.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>50){i+=dx<0?1:-1;show();}});
+  show();return true;}
+document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[data-pv]');if(!a)return;if(a.closest('.enq-site-sum')){e.preventDefault();return;}
+  if(photoView(a.getAttribute('data-pv'),+a.getAttribute('data-pi'))){e.preventDefault();e.stopPropagation();}},true);
 /* ---- send an enquiry's photos on (e.g. to a tarmac sub for a price) ----
    Phones need the share sheet opened straight from a tap, so the first tap fetches the photos and the
    button turns into "Ready — tap to send"; the second tap opens the sheet. Computers just download them. */
@@ -4174,6 +4198,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:10,d:'11 Dec 2026',items:[
+    {who:'director',t:'Enquiries: tap the client\u2019s name (Open \u203a) or the photo strip to open that enquiry on its own page \u2014 details, notes, photos and the next step in one place. Tap a photo to see it full screen and swipe through. \u2039 All enquiries takes you back where you were.'},
     {who:'director',t:'Enquiries: \ud83d\udce4 Export / copy photos under the site visit photos \u2014 save them to your camera roll, copy them to paste anywhere, or send them to a sub (e.g. tarmac) by WhatsApp or email with the site address and your notes, never the client\u2019s name or number. On a computer it downloads them.'},
     {who:'director',t:'Site visit camera: tap 0.5× for wide angle (it remembers), and 🖼 Add from your photos for shots you took in the phone’s own camera.'},
     {who:'driver',t:'Deliveries checklist: tap a photo box and the camera walks you round the machine — Front, Back, Left, Right — then closes itself. Tap 0.5× for wide angle to get the whole machine in.'}]},
@@ -7209,7 +7234,7 @@ render();
   };
   signDocUrl=path=>sb.storage.from(BUCKET).createSignedUrl(path,3600);
   document.addEventListener('click',e=>{
-    const a=e.target.closest&&e.target.closest('a[href^="/_blob/"]');if(!a)return;e.preventDefault();
+    const a=e.target.closest&&e.target.closest('a[href^="/_blob/"]');if(!a||e.defaultPrevented)return;e.preventDefault();
     const path=decodeURIComponent(a.getAttribute('href').slice(7));
     openSigned(()=>sb.storage.from(BUCKET).createSignedUrl(path,3600));
   });
