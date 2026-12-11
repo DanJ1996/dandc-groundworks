@@ -127,6 +127,7 @@ tr.inactive td{opacity:.55}
 .td-call{font-weight:600;font-size:.88rem;align-self:flex-start;margin-top:2px}
 #bnav{display:none}
 #cbnav{display:none}
+body:has(.enq-bar) #fab{display:none}
 #fab{position:fixed;right:18px;bottom:22px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;background:var(--accent);color:var(--on-accent);font:400 34px/1 Arial;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer}
 #sheet.sheet-on{position:fixed;inset:0;z-index:70}
 .sh-back{position:absolute;inset:0;background:rgba(15,24,34,.45)}
@@ -235,6 +236,7 @@ tr.inactive td{opacity:.55}
 .enq-more-b{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 .enq-more-b .f{max-width:220px}
 .sv-panel{margin-top:10px;padding:12px;border:1px solid var(--line);border-left:4px solid var(--info);border-radius:var(--r);background:color-mix(in srgb,var(--info) 6%,var(--surface));display:flex;flex-direction:column;gap:10px}
+.sv-hrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .sv-h{font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .sv-btns{display:flex;gap:8px;flex-wrap:wrap}
 .sv-btns .btn{flex:1 1 140px;text-align:center}
@@ -1749,7 +1751,7 @@ views.quotes=()=>{
     const thumbs=ph.length?`<div class="sv-thumbs">${ph.map((d,pi)=>`<span class="sv-th"><a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener" data-pv="${q.id}" data-pi="${pi}" aria-label="Open ${esc(d.name)}"><img data-thumb="${esc(d.id)}" alt=""></a>${siteOpen?del('qphoto/'+q.id+'/'+d.id,'×'):''}</span>`).join('')}</div>`:'';
     const busy=ui.busy==='photos'&&siteOpen;
     const eqS=EQPH[q.id];const shareBtn=ph.length&&assets?`<div class="sv-share"><button type="button" class="btn sm${eqS&&eqS.files&&eqS.n===ph.length?'':' ghost'}" data-act="sharePhotos" data-id="${q.id}"${eqS&&eqS.busy?' disabled':''}>${eqS&&eqS.busy?'Getting the photos…':eqS&&eqS.files&&eqS.n===ph.length&&eqS.phone?'✓ Ready — tap to export '+ph.length+' photo'+(ph.length===1?'':'s'):'📤 Export / copy photos'+(ph.length>1?' ('+ph.length+')':'')}</button><span class="sub">${/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)?'then pick <b>Save Images</b> (camera roll), <b>Copy</b> (paste anywhere) or WhatsApp / Mail':'downloads them all'} — the site address &amp; notes are copied too, never the client’s details</span></div>`:'';
-    const sitePanel=siteOpen?`<div class="sv-panel"><div class="sv-h">Site visit</div>
+    const sitePanel=siteOpen?`<div class="sv-panel"><div class="sv-hrow"><span class="sv-h">Site visit</span><button type="button" class="btn sm" data-act="${ui.enqView===q.id?'enqBack':'siteOpen'}" data-id="${q.id}" aria-label="Close">✕ Close</button></div>
       ${assets?`<div class="sv-btns"><button type="button" class="btn sv-cam" data-act="openCamera" data-id="${q.id}"${busy?' disabled':''}>${busy?'Saving '+(ui.photoCount||'')+' photo'+((ui.photoCount||0)===1?'':'s')+'…':'📷 Take photos'}</button></div><label class="sv-lib">or add from your photo library<input type="file" accept="image/*" multiple data-chg="sitePhotos" data-id="${q.id}" hidden></label>`:`<div class="sub">Photos can be added once you're connected.</div>`}
       ${thumbs?thumbs+shareBtn:'<div class="sub">No photos yet — tap Take photos and snap away.</div>'}
       <label class="f full sv-notes"><span>Site notes — measurements, access, materials, what they want</span><textarea id="sv-notes-${q.id}" data-chg="siteNotes" data-id="${q.id}" rows="5" placeholder="e.g. 18m² patio, 150mm dig, skip on drive, side access 900mm">${esc(q.meetNotes||'')}</textarea></label>
