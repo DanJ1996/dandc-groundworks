@@ -1533,9 +1533,7 @@ function weekSummary(wk){
   const end=addDays(wk,6),inW=x=>!!x&&String(x).slice(0,10)>=wk&&String(x).slice(0,10)<=end;const all=list('quotes');
   const newQ=all.filter(q=>inW(q.received));
   const visitsDone=all.filter(q=>q.visitDone&&inW(q.visitDate));
-  const sentApp=all.filter(q=>inW(q.quotedAt));const sentRefs=new Set(sentApp.map(q=>q.xeroQuote).filter(Boolean));
-  const sentX=(XERO.quotes||[]).filter(x=>inW(x.date)&&!/DRAFT/i.test(x.status||'')&&num(x.total)>0&&!sentRefs.has(x.ref));
-  const sent=[...sentApp.map(q=>({who:q.client||q.job||'Enquiry',what:q.job||'',v:quoteValue(q)})),...sentX.map(x=>({who:x.contact||'Xero quote',what:x.number||'',v:num(x.total)}))];
+  const sent=all.filter(q=>q.status!=='New'&&inW(qSentOn(q))).map(q=>({who:q.client||q.job||'Enquiry',what:q.job||'',v:quoteValue(q)}));
   const won=all.filter(q=>q.status==='Won'&&inW(q.decidedAt)),lost=all.filter(q=>q.status==='Lost'&&inW(q.decidedAt));
   const xs=x=>String(x.status||'').toUpperCase();
   const paid=(XERO.rows||[]).filter(x=>xs(x)==='PAID'&&inW(x.paid_date));
@@ -1747,7 +1745,10 @@ const visitPill=(q,today)=>!q.visitDate?'':pill(q.visitDone?'neutral':q.visitDat
 const enqAddPanel=today=>`<section class="panel" data-dropenqnew><div class="panel-h"><h3>New enquiry</h3><button type="button" class="btn sm ghost" data-act="ovEnq">Close</button></div><details class="panel-b" style="padding-bottom:6px"><summary style="cursor:pointer;list-style:revert;font-weight:600">Came in by email? Paste it here</summary><p class="dw-xhint" style="margin:8px 0 6px">Open it, select all and copy (on a Mac &#8984;A then &#8984;C), paste it in the box below and tap <strong>Fill from email</strong> &mdash; it reads the client, their email, what they need and any tender date into the form for you to check.</p><textarea id="enq-paste" rows="4" placeholder="Paste the email here&hellip;" style="width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid #cdd5de;border-radius:8px;resize:vertical"></textarea><div class="go" style="margin-top:6px"><button type="button" class="btn sm" data-act="pasteEnq">Fill from email</button><details style="margin-left:auto"><summary class="dw-xhint" style="cursor:pointer;list-style:revert">Have the email as a file?</summary><p class="dw-xhint" style="margin:6px 0 0">In Mail you can drag the message onto your desktop (on a phone: Share &rarr; Save to Files) to make a <strong>.eml</strong> file, then drop it on this panel or use the button &mdash; it fills the enquiry in and keeps the email attached. <label class="btn sm ghost filebtn" title="Create an enquiry from an email file">Add from a .eml file<input type="file" accept=".eml,message/rfc822" data-chg="emlNew" hidden></label></p></details></div></details><form class="panel-b form" data-form="quote">${quoteFields('quote',{received:today})}<div class="f full qe-visit"><span class="qe-vh">Site visit — book it now if you've agreed one <span class="sub">(optional)</span></span></div>${fld('quote','visitDate','Visit date','',{type:'date'})}${fld('quote','visitTime','Time','',{type:'time'})}<div class="go"><button class="btn">Add enquiry</button></div></form></section>`;
 /* ---- Quote follow-ups: a sent quote is due a chase 7 days after it went out (or after the
    last chase). quotedAt is stamped when it's marked sent; older ones fall back to due/received. ---- */
-const quotedOn=q=>q.quotedAt||q.due||q.received||'';
+const quotedOn=q=>q.quotedAt||qXeroDate(q)||q.due||q.received||'';
+// the date of the Xero quote an enquiry is linked to (if any)
+const qXeroDate=q=>{if(!q.xeroQuote)return '';const x=(XERO.quotes||[]).find(x=>x.ref===q.xeroQuote);return x&&x.date?String(x.date).slice(0,10):'';};
+const qSentOn=q=>q.quotedAt||qXeroDate(q)||'';
 const chaseAge=(q,today)=>{const f=q.chasedAt||quotedOn(q);return f?dayDiff(today,f):0;};
 const chaseDue=(q,today)=>q.status==='Quoted'&&!!quotedOn(q)&&chaseAge(q,today)>=7;
 const chaseMsg=q=>`Hi${q.client?' '+String(q.client).split(/\s+/)[0]:''}, just following up on the quote we sent for ${q.job||'the work'}${q.site?' at '+q.site:''}${quoteValue(q)?' ('+money(quoteValue(q))+')':''}. Happy to answer any questions or come back out to site. Thanks, Dan — D&C Groundworks`;
@@ -1764,16 +1765,12 @@ views.quotes=()=>{
   const chaseN=quoted.filter(q=>chaseDue(q,today)).length;
   const d90=addDays(today,-90), decAt=q=>q.decidedAt||q.received||'';
   const dec90=all.filter(q=>(q.status==='Won'||q.status==='Lost')&&decAt(q)>=d90), won90=dec90.filter(q=>q.status==='Won');
-  // Quoted this month = enquiries marked sent this month + quotes sent from Xero this month (not drafts),
-  // counting a Xero quote once even when it's linked to an enquiry.
-  const mon=today.slice(0,7);const qMonthApp=all.filter(q=>q.quotedAt&&q.quotedAt.slice(0,7)===mon);
-  const linkedX=new Set(all.map(q=>q.xeroQuote).filter(Boolean));
-  const qMonthX=(XERO.quotes||[]).filter(x=>String(x.date||'').slice(0,7)===mon&&!/DRAFT/i.test(x.status||'')&&num(x.total)>0&&!(linkedX.has(x.ref)&&qMonthApp.some(q=>q.xeroQuote===x.ref)));
-  const qMonth={length:qMonthApp.length+qMonthX.length,val:qMonthApp.reduce((t,q)=>t+quoteValue(q),0)+qMonthX.reduce((t,x)=>t+num(x.total),0)};
-  // Xero quotes still out (Sent, last 90 days) that no enquiry is linked to — they're awaiting an answer too
-  const xOut=(XERO.quotes||[]).filter(x=>/SENT/i.test(x.status||'')&&String(x.date||'')>=addDays(today,-90)&&num(x.total)>0&&!linkedX.has(x.ref));
+  // Every quote is logged in the app, so the app's enquiries are the record. Sent date = when it was
+  // marked sent, else the date of the Xero quote it's linked to.
+  const mon=today.slice(0,7);const qMonth0=all.filter(q=>q.status!=='New'&&String(qSentOn(q)).slice(0,7)===mon);
+  const qMonth={length:qMonth0.length,val:qMonth0.reduce((t,q)=>t+quoteValue(q),0)};
   const visUp=visits.filter(q=>q.visitDate>=today),visLate=visits.filter(q=>q.visitDate<today);
-  const stats=`<div class="stats"><div class="stat"><span class="k">To price</span><span class="v">${all.filter(needsPrice).length}</span><span class="sub">${all.filter(q=>q.status==='New').length} new, not yet actioned</span></div><div class="stat"><span class="k">Site visits booked</span><span class="v">${visUp.length}</span><span class="sub">${visUp.length?'Next '+dayLabel(visUp.map(q=>q.visitDate+' '+(q.visitTime||'')).sort()[0].slice(0,10),today):'None coming up'}${visLate.length?' · <b>'+visLate.length+' past, not marked done</b>':''}</span></div><div class="stat"><span class="k">Quoted, awaiting answer</span><span class="v">${money0(quoted.reduce((t,q)=>t+quoteValue(q),0)+xOut.reduce((t,x)=>t+num(x.total),0))}</span><span class="sub">${quoted.length+xOut.length} out with clients${xOut.length?' (incl. '+xOut.length+' from Xero)':''}</span></div><div class="stat"><span class="k">Chase due</span><span class="v">${chaseN}</span><span class="sub">${chaseN?'Sent 7+ days, no answer':'All quotes followed up'}</span></div><div class="stat"><span class="k">Win rate (90 days)</span><span class="v">${dec90.length?Math.round(won90.length/dec90.length*100)+'%':'—'}</span><span class="sub">${dec90.length?won90.length+' won of '+dec90.length+' decided'+(won90.length?' · avg '+money0(won90.reduce((t,q)=>t+quoteValue(q),0)/won90.length):''):'No decisions yet'}</span></div><div class="stat"><span class="k">Quoted this month</span><span class="v">${money0(qMonth.val)}</span><span class="sub">${qMonth.length} quote${qMonth.length===1?'':'s'} sent in ${new Date(today+'T12:00').toLocaleDateString('en-GB',{month:'long'})}${qMonthX.length?' (incl. '+qMonthX.length+' from Xero)':''}</span></div></div>`;
+  const stats=`<div class="stats"><div class="stat"><span class="k">To price</span><span class="v">${all.filter(needsPrice).length}</span><span class="sub">${all.filter(q=>q.status==='New').length} new, not yet actioned</span></div><div class="stat"><span class="k">Site visits booked</span><span class="v">${visUp.length}</span><span class="sub">${visUp.length?'Next '+dayLabel(visUp.map(q=>q.visitDate+' '+(q.visitTime||'')).sort()[0].slice(0,10),today):'None coming up'}${visLate.length?' · <b>'+visLate.length+' past, not marked done</b>':''}</span></div><div class="stat"><span class="k">Quoted, awaiting answer</span><span class="v">${money0(quoted.reduce((t,q)=>t+quoteValue(q),0))}</span><span class="sub">${quoted.length} out with clients</span></div><div class="stat"><span class="k">Chase due</span><span class="v">${chaseN}</span><span class="sub">${chaseN?'Sent 7+ days, no answer':'All quotes followed up'}</span></div><div class="stat"><span class="k">Win rate (90 days)</span><span class="v">${dec90.length?Math.round(won90.length/dec90.length*100)+'%':'—'}</span><span class="sub">${dec90.length?won90.length+' won of '+dec90.length+' decided'+(won90.length?' · avg '+money0(won90.reduce((t,q)=>t+quoteValue(q),0)/won90.length):''):'No decisions yet'}</span></div><div class="stat"><span class="k">Quoted this month</span><span class="v">${money0(qMonth.val)}</span><span class="sub">${qMonth.length} quote${qMonth.length===1?'':'s'} sent in ${new Date(today+'T12:00').toLocaleDateString('en-GB',{month:'long'})}</span></div></div>`;
   const add='';
   const staff=['Dan'].concat(list('employees').filter(e=>e.active!==false).map(e=>e.name)).filter((x,i,a)=>x&&a.indexOf(x)===i);
   const row=q=>{
@@ -1876,7 +1873,7 @@ views.quotes=()=>{
   const newBody=newQ.length?`<ul class="items">${newQ.map(row).join('')}</ul>`:`<div class="panel-b"><p class="sub" style="margin:0">${all.length?'Nothing new to price right now — priced ones are in Out on tender below.':'No enquiries logged yet. Log each call or email as it comes in, book the site visit, then use Price it to build the quote off your rate card.'}</p></div>`;
   const newSec=dropSec('qNew',`New — to price${newQ.length?` <span class="sub" style="font-weight:600">${newQ.length}</span>`:''}`,'',`<div class="panel-b" style="padding-bottom:4px"><div class="item-act">${filterBtns}</div></div>${newBody}`);
   const decidedSec=doneQ.length?`<section class="panel"><div class="panel-h"><h3>Decided <span class="sub" style="font-weight:600">${doneQ.length}</span></h3></div><ul class="items">${doneQ.map(row).join('')}</ul></section>`:'';
-  const listing=newSec+tenderSec+decidedSec;
+  const listing=xqImportPanel(all,today)+newSec+tenderSec+decidedSec;
   if(ui.enqView&&S.quotes[ui.enqView]){const q={...S.quotes[ui.enqView],id:ui.enqView};
     return `<div class="enq-bar"><button type="button" class="btn ghost sm" data-act="enqBack">‹ All enquiries</button><span class="enq-bar-t">${esc(q.client||'Enquiry')}</span><button type="button" class="btn sm" data-act="enqBack" aria-label="Close enquiry">✕ Close</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist><section class="panel enq-page"><ul class="items">${row(q)}</ul></section><div class="enq-close-b"><button type="button" class="btn ghost" data-act="enqBack">✕ Close — back to all enquiries</button></div>`;}
   return `<div class="head"><div><h2>Enquiries</h2><p class="sub">From first call to site visit, price, and decision.</p></div><button type="button" class="btn" data-act="goNewEnq">+ New enquiry</button></div><datalist id="dl-staff">${staff.map(s=>`<option value="${esc(s)}">`).join('')}</datalist>${stats}${add}${listing}`;
@@ -3122,6 +3119,13 @@ const actions={
     if(v==='off'){ui.bookOpen=true;go('crew','timeoff-from');return;}
     if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
+  xqImpToggle(){ui.xqImp=!ui.xqImp;},
+  xqImport(){const all=list('quotes');const plan=xqImportPlan(all,todayISO());let linked=0,added=0;
+    plan.forEach(({x,q})=>{const dt=String(x.date).slice(0,10),won=/ACCEPTED|INVOICED/i.test(x.status||'');
+      const st=won?{status:'Won',decidedAt:dt}:{status:'Quoted'};const base={value:num(x.total),xeroQuote:x.ref,xeroQuoteNo:x.number||'',quotedAt:dt,...st};
+      if(q){write('quotes',q.id,'update',base);linked++;}
+      else{write('quotes',uid(),'set',{client:x.contact||'Xero quote',phone:'',email:'',source:'Xero',workType:'',job:'',site:'',received:dt,due:'',notes:'Added from Xero quote '+(x.number||''),projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO(),...base});added++;}});
+    ui.xqImp=false;toast((linked?linked+' linked to your enquiries':'')+(linked&&added?' · ':'')+(added?added+' added as new':'')||'Nothing to add');},
   postMake(d){socialOpen(d.id,false,{auto:true});},
   postSkip(d){write('projects',d.id,'update',{postSkip:todayISO()});toast('Skipped — it\u2019ll come back when there are new photos');},
   sumWk(d){const thisWk=mondayOf(todayISO());const cur=ui.sumWk||addDays(thisWk,-7);const n=addDays(cur,+d.d);ui.sumWk=n>thisWk?thisWk:n;},
@@ -3771,6 +3775,19 @@ async function addSitePhotos(qid,files){
 /* close the enquiry page (Close button, or the phone's back gesture) */
 function enqClose(){if(!ui.enqView)return;ui.enqView=null;ui.siteQ=null;const y=ui.listY||0;render();setTimeout(()=>window.scrollTo(0,y),30);}
 window.addEventListener('popstate',()=>{if(ui.enqView){const pv=document.querySelector('.pv-ov');if(pv){pv.querySelector('.pv-x').click();}enqClose();}});
+/* ---- bring this month's Xero quotes into the app ----
+   Any Xero quote dated this month (not a draft) that no enquiry is linked to: link it to the open
+   enquiry for the same client if there is one, else add it as a new enquiry. Sent date = the Xero date. */
+const xqNorm=s=>String(s||'').toLowerCase().replace(/\b(ltd|limited|plc|llp|the|mr|mrs|ms|miss|dr)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function xqMatch(x,all,taken){const c=xqNorm(x.contact);if(!c)return null;
+  return all.filter(q=>isOpenQ(q)&&!q.xeroQuote&&!taken.has(q.id)).find(q=>{const n=xqNorm(q.client);return n&&(n===c||n.includes(c)||c.includes(n)||n.split(' ')[0]===c.split(' ')[0]&&n.split(' ')[0].length>3);})||null;}
+function xqImportPlan(all,today){const mon=today.slice(0,7);const linked=new Set(all.map(q=>q.xeroQuote).filter(Boolean));const taken=new Set();
+  return (XERO.quotes||[]).filter(x=>String(x.date||'').slice(0,7)===mon&&!/DRAFT|DELETED|DECLINED/i.test(x.status||'')&&num(x.total)>0&&!linked.has(x.ref))
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>{const q=xqMatch(x,all,taken);if(q)taken.add(q.id);return {x,q};});}
+function xqImportPanel(all,today){if(!XERO.loaded)return '';const plan=xqImportPlan(all,today);if(!plan.length)return '';
+  const open=!!ui.xqImp;const mName=new Date(today+'T12:00').toLocaleDateString('en-GB',{month:'long'});
+  const rows=plan.map(({x,q})=>`<li class="item"><div class="item-main"><strong>${esc(x.number||'Quote')} · ${esc(x.contact||'—')}</strong><div class="sub">${esc(fmtD(String(x.date).slice(0,10),true))} · ${/ACCEPTED|INVOICED/i.test(x.status||'')?'accepted in Xero → Won':'sent'} · ${q?'links to your enquiry <b>'+esc(q.client||'')+'</b>'+(q.job?' ('+esc(q.job)+')':''):'adds a new enquiry'}</div></div><div class="item-amt"><span class="amt">${money0(num(x.total))}</span></div></li>`).join('');
+  return `<section class="panel"><div class="panel-h"><h3>${plan.length} ${mName} quote${plan.length===1?'':'s'} in Xero not in the app</h3><button type="button" class="btn sm ghost" data-act="xqImpToggle">${open?'Hide':'Show'}</button></div>${open?`<ul class="items">${rows}</ul>`:''}<div class="panel-b"><button type="button" class="btn" data-act="xqImport">Add ${plan.length===1?'it':'all '+plan.length} to the app</button> <span class="sub">totals are ex VAT, dated when they went out in Xero</span></div></section>`;}
 /* ---- full-screen photo viewer for an enquiry's photos: swipe or arrows, tap Done ---- */
 function photoView(qid,i){const q=S.quotes[qid];const ph=(q&&q.photos)||[];if(!ph.length||typeof signDocUrl!=='function')return false;
   const ov=document.createElement('div');ov.className='pv-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Photos');

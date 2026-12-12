@@ -54,31 +54,27 @@ begin
     if exists (select 1 from public.weekly_summary_sent where week = v_this) then return 'already sent'; end if;
   end if;
 
+  -- every quote is logged as an enquiry in the app, so enquiries are the record.
   -- an enquiry's figure: its linked job's tender if it has one, else the enquiry value
   with q as (
     select d.data,
            coalesce(nullif((select (p.data->>'tender')::numeric from public.office_docs p
                               where p.collection = 'projects' and p.doc_id = d.data->>'projectId'
                                 and coalesce(p.data->>'tender','') ~ '^[0-9.]+$'), 0),
-                    case when coalesce(d.data->>'value','') ~ '^[0-9.]+$' then (d.data->>'value')::numeric end, 0) as val
+                    case when coalesce(d.data->>'value','') ~ '^[0-9.]+$' then (d.data->>'value')::numeric end, 0) as val,
+           -- sent date: when it was marked sent in the app, else the date of the Xero quote it's linked to
+           coalesce(nullif(d.data->>'quotedAt',''),
+                    (select x.date::text from public.xero_status x where x.ref = d.data->>'xeroQuote' limit 1)) as sent_on
       from public.office_docs d where d.collection = 'quotes'
   )
   select
-    count(*) filter (where left(data->>'quotedAt',10) between v_from and v_to),
-    coalesce(sum(val) filter (where left(data->>'quotedAt',10) between v_from and v_to),0),
+    count(*) filter (where coalesce(data->>'status','') <> 'New' and left(sent_on,10) between v_from and v_to),
+    coalesce(sum(val) filter (where coalesce(data->>'status','') <> 'New' and left(sent_on,10) between v_from and v_to),0),
     count(*) filter (where data->>'status'='Won'  and left(data->>'decidedAt',10) between v_from and v_to),
     coalesce(sum(val) filter (where data->>'status'='Won' and left(data->>'decidedAt',10) between v_from and v_to),0),
     count(*) filter (where data->>'status'='Lost' and left(data->>'decidedAt',10) between v_from and v_to),
     count(*) filter (where left(data->>'received',10) between v_from and v_to)
   into n_sent, v_sent, n_won, v_won, n_lost, n_new from q;
-
-  -- quotes sent straight from Xero (not drafts), not already counted via a linked enquiry
-  select n_sent + count(*), v_sent + coalesce(sum(x.total),0) into n_sent, v_sent
-    from public.xero_status x
-   where x.kind = 'quote' and upper(coalesce(x.status,'')) <> 'DRAFT'
-     and x.date between (v_this - 7) and (v_this - 1) and coalesce(x.total,0) > 0
-     and not exists (select 1 from public.office_docs d where d.collection='quotes'
-                      and d.data->>'xeroQuote' = x.ref and left(d.data->>'quotedAt',10) between v_from and v_to);
 
   select coalesce(sum(coalesce(nullif(amount_paid,0), total)),0) into v_paid
     from public.xero_status where coalesce(kind,'invoice') <> 'quote' and upper(status)='PAID'
