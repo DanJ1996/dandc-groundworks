@@ -258,6 +258,7 @@ body:has(.enq-bar) #fab{display:none}
 .cam-bot{position:relative;margin-top:auto;display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 12px max(22px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.6))}
 .cam-zoom{display:flex;gap:8px;background:rgba(0,0,0,.45);border-radius:999px;padding:4px}.cam-zoom[hidden]{display:none}.cam-zoom button{min-width:46px;height:38px;border:0;border-radius:999px;background:transparent;color:#fff;font:700 14px Arial}.cam-zoom button.on{background:#fff;color:#111}.cam-lib{background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:999px;padding:8px 14px;font:600 14px Arial}
 .enq-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:8px;margin:0 -4px 10px;padding:8px 4px;background:var(--bg,#efe9e1)}.enq-bar-t{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}.enq-close-b{margin:12px 0 4px}.enq-close-b .btn{width:100%}
+.xq-row select{margin-top:6px;width:100%;max-width:520px}
 .enq-open{display:block;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.enq-open-c{font-size:.8rem;font-weight:600;color:var(--muted);white-space:nowrap}
 .enq-page .sv-thumbs{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}@media(min-width:700px){.enq-page .sv-thumbs{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}}.enq-page .enq-notes,.enq-page .sv-notes textarea{font-size:1rem}
 .pv-ov{position:fixed;inset:0;z-index:210;background:#000;display:flex;flex-direction:column;touch-action:pan-y}.pv-top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;padding-top:max(12px,env(safe-area-inset-top));color:#fff;font:600 15px Arial}.pv-top button{background:#fff;color:#111;border:0;border-radius:999px;padding:9px 18px;font:600 16px Arial}.pv-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.pv-img img{max-width:100%;max-height:100%;object-fit:contain}.pv-nav{position:absolute;top:50%;transform:translateY(-50%);width:48px;height:64px;border:0;background:rgba(255,255,255,.15);color:#fff;font:700 28px Arial;border-radius:10px}.pv-prev{left:8px}.pv-next{right:8px}.pv-load{color:#bbb;font:14px Arial}
@@ -3120,12 +3121,17 @@ const actions={
     if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
   xqImpToggle(){ui.xqImp=!ui.xqImp;},
-  xqImport(){const all=list('quotes');const plan=xqImportPlan(all,todayISO());let linked=0,added=0;
-    plan.forEach(({x,q})=>{const dt=String(x.date).slice(0,10),won=/ACCEPTED|INVOICED/i.test(x.status||'');
-      const st=won?{status:'Won',decidedAt:dt}:{status:'Quoted'};const base={value:num(x.total),xeroQuote:x.ref,xeroQuoteNo:x.number||'',quotedAt:dt,...st};
-      if(q){write('quotes',q.id,'update',base);linked++;}
-      else{write('quotes',uid(),'set',{client:x.contact||'Xero quote',phone:'',email:'',source:'Xero',workType:'',job:'',site:'',received:dt,due:'',notes:'Added from Xero quote '+(x.number||''),projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO(),...base});added++;}});
-    ui.xqImp=false;toast((linked?linked+' linked to your enquiries':'')+(linked&&added?' · ':'')+(added?added+' added as new':'')||'Nothing to add');},
+  xqImport(){const all=list('quotes');const pend=xqPending(all,todayISO());const pick=ui.xqPick2||{};let linked=0,added=0,skipped=0;const sk=[...xqSkipped()];
+    pend.forEach(x=>{const c=pick[x.ref];if(!c)return;const dt=String(x.date).slice(0,10),won=/ACCEPTED|INVOICED/i.test(x.status||'');
+      if(c==='skip'){sk.push(x.ref);skipped++;return;}
+      if(c==='new'){write('quotes',uid(),'set',{client:x.contact||'Xero quote',phone:'',email:'',source:'Xero',workType:'',job:'',site:'',received:dt,due:'',notes:'Added from Xero quote '+(x.number||''),projectId:'',visitDate:'',visitTime:'',visitBy:'',visitNotes:'',visitDone:false,created:todayISO(),value:num(x.total),xeroQuote:x.ref,xeroQuoteNo:x.number||'',quotedAt:dt,...(won?{status:'Won',decidedAt:dt}:{status:'Quoted'})});added++;return;}
+      const q=S.quotes[c.slice(2)];if(!q)return;
+      // link: attach the Xero quote; only fill what's missing — never overwrite logged figures/dates/status
+      const up={xeroQuote:x.ref,xeroQuoteNo:x.number||''};if(!quoteValue(q))up.value=num(x.total);if(!q.quotedAt)up.quotedAt=dt;
+      if(q.status==='New'||q.status==='Visit booked'||q.status==='Pricing')up.status='Quoted';
+      write('quotes',c.slice(2),'update',up);linked++;});
+    if(skipped)write('biz_costs','xqskip','set',{refs:[...new Set(sk)].slice(-300)});
+    ui.xqPick2={};toast([linked?linked+' linked':'',added?added+' added':'',skipped?skipped+' marked already in the app':''].filter(Boolean).join(' · ')||'Nothing chosen');},
   postMake(d){socialOpen(d.id,false,{auto:true});},
   postSkip(d){write('projects',d.id,'update',{postSkip:todayISO()});toast('Skipped — it\u2019ll come back when there are new photos');},
   sumWk(d){const thisWk=mondayOf(todayISO());const cur=ui.sumWk||addDays(thisWk,-7);const n=addDays(cur,+d.d);ui.sumWk=n>thisWk?thisWk:n;},
@@ -3262,6 +3268,7 @@ const changes={
   peekGang(d,v){const p=S.projects[d.id];if(!p)return;write('projects',d.id,'update',{gang:v});const g=gangOf(v);toast(g?'“'+(p.name||'Job')+'” is now '+g.name:'Gang cleared');},
   ts(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].h=H(rows[i]);rows[i].h[+d.d]=Math.max(0,Math.min(24,num(v)));saveSheet(ui.week,d.e,rows);},
   tsp(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].p=v;saveSheet(ui.week,d.e,rows);},
+  xqChoose(d,v){ui.xqPick2=ui.xqPick2||{};ui.xqPick2[d.ref]=v;},
   qstatus(d,v){
     const q=S.quotes[d.id];const up={status:v};
     if(v==='Quoted'&&q&&!q.quotedAt)up.quotedAt=todayISO();
@@ -3775,19 +3782,29 @@ async function addSitePhotos(qid,files){
 /* close the enquiry page (Close button, or the phone's back gesture) */
 function enqClose(){if(!ui.enqView)return;ui.enqView=null;ui.siteQ=null;const y=ui.listY||0;render();setTimeout(()=>window.scrollTo(0,y),30);}
 window.addEventListener('popstate',()=>{if(ui.enqView){const pv=document.querySelector('.pv-ov');if(pv){pv.querySelector('.pv-x').click();}enqClose();}});
-/* ---- bring this month's Xero quotes into the app ----
-   Any Xero quote dated this month (not a draft) that no enquiry is linked to: link it to the open
-   enquiry for the same client if there is one, else add it as a new enquiry. Sent date = the Xero date. */
+/* ---- this month's Xero quotes that aren't tied to an enquiry yet ----
+   NOTHING is changed automatically. For each one you choose: link it to the enquiry it belongs to,
+   add it as a new enquiry, or "already in the app / skip". Linking only attaches the Xero quote and
+   fills in what's MISSING (value, sent date) — it never overwrites a value or date you've logged. */
 const xqNorm=s=>String(s||'').toLowerCase().replace(/\b(ltd|limited|plc|llp|the|mr|mrs|ms|miss|dr)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-function xqMatch(x,all,taken){const c=xqNorm(x.contact);if(!c)return null;
-  return all.filter(q=>isOpenQ(q)&&!q.xeroQuote&&!taken.has(q.id)).find(q=>{const n=xqNorm(q.client);return n&&(n===c||n.includes(c)||c.includes(n)||n.split(' ')[0]===c.split(' ')[0]&&n.split(' ')[0].length>3);})||null;}
-function xqImportPlan(all,today){const mon=today.slice(0,7);const linked=new Set(all.map(q=>q.xeroQuote).filter(Boolean));const taken=new Set();
-  return (XERO.quotes||[]).filter(x=>String(x.date||'').slice(0,7)===mon&&!/DRAFT|DELETED|DECLINED/i.test(x.status||'')&&num(x.total)>0&&!linked.has(x.ref))
-    .sort((a,b)=>String(a.date).localeCompare(String(b.date))).map(x=>{const q=xqMatch(x,all,taken);if(q)taken.add(q.id);return {x,q};});}
-function xqImportPanel(all,today){if(!XERO.loaded)return '';const plan=xqImportPlan(all,today);if(!plan.length)return '';
+const xqSkipped=()=>new Set(((S.biz_costs&&S.biz_costs.xqskip)||{}).refs||[]);
+function xqSuggest(x,all){const c=xqNorm(x.contact);if(!c)return null;
+  const hits=all.filter(q=>!q.xeroQuote&&q.status!=='Lost').filter(q=>{const n=xqNorm(q.client);return n&&(n===c||n.includes(c)||c.includes(n));});
+  // prefer the one with the same value, then an open one
+  return hits.find(q=>Math.abs(quoteValue(q)-num(x.total))<1)||hits.find(q=>isOpenQ(q))||hits[0]||null;}
+function xqPending(all,today){const mon=today.slice(0,7);const linked=new Set(all.map(q=>q.xeroQuote).filter(Boolean));const skip=xqSkipped();
+  return (XERO.quotes||[]).filter(x=>String(x.date||'').slice(0,7)===mon&&!/DRAFT|DELETED|DECLINED/i.test(x.status||'')&&num(x.total)>0&&!linked.has(x.ref)&&!skip.has(x.ref))
+    .sort((a,b)=>String(a.date).localeCompare(String(b.date)));}
+function xqImportPanel(all,today){if(!XERO.loaded)return '';const pend=xqPending(all,today);if(!pend.length)return '';
   const open=!!ui.xqImp;const mName=new Date(today+'T12:00').toLocaleDateString('en-GB',{month:'long'});
-  const rows=plan.map(({x,q})=>`<li class="item"><div class="item-main"><strong>${esc(x.number||'Quote')} · ${esc(x.contact||'—')}</strong><div class="sub">${esc(fmtD(String(x.date).slice(0,10),true))} · ${/ACCEPTED|INVOICED/i.test(x.status||'')?'accepted in Xero → Won':'sent'} · ${q?'links to your enquiry <b>'+esc(q.client||'')+'</b>'+(q.job?' ('+esc(q.job)+')':''):'adds a new enquiry'}</div></div><div class="item-amt"><span class="amt">${money0(num(x.total))}</span></div></li>`).join('');
-  return `<section class="panel"><div class="panel-h"><h3>${plan.length} ${mName} quote${plan.length===1?'':'s'} in Xero not in the app</h3><button type="button" class="btn sm ghost" data-act="xqImpToggle">${open?'Hide':'Show'}</button></div>${open?`<ul class="items">${rows}</ul>`:''}<div class="panel-b"><button type="button" class="btn" data-act="xqImport">Add ${plan.length===1?'it':'all '+plan.length} to the app</button> <span class="sub">totals are ex VAT, dated when they went out in Xero</span></div></section>`;}
+  const pick=ui.xqPick2||(ui.xqPick2={});
+  const enqs=all.filter(q=>!q.xeroQuote&&q.status!=='Lost').sort((a,b)=>String(a.client||'').localeCompare(String(b.client||'')));
+  const rows=pend.map(x=>{const sug=xqSuggest(x,all);const cur=pick[x.ref]!=null?pick[x.ref]:'';
+    const opt=(v,l)=>`<option value="${esc(v)}"${cur===v?' selected':''}>${esc(l)}</option>`;
+    return `<li class="item xq-row"><div class="item-main"><strong>${esc(x.number||'Quote')} · ${esc(x.contact||'—')} · ${money0(num(x.total))}</strong><div class="sub">${esc(fmtD(String(x.date).slice(0,10),true))} in Xero · ${/ACCEPTED|INVOICED/i.test(x.status||'')?'accepted':'sent'}${sug?' · looks like <b>'+esc(sug.client||'')+'</b>'+(sug.job?' ('+esc(sug.job)+')':''):' · no matching enquiry found'}</div>
+      <select data-chg="xqChoose" data-ref="${esc(x.ref)}" aria-label="What to do with ${esc(x.number||'this quote')}">${opt('','Choose…')}${sug?opt('q:'+sug.id,'Link to '+(sug.client||'')+(sug.job?' — '+sug.job:'')):''}${opt('skip','Already in the app / skip')}${opt('new','Add as a new enquiry')}<optgroup label="Link to another enquiry">${enqs.filter(q=>!sug||q.id!==sug.id).map(q=>opt('q:'+q.id,(q.client||'—')+(q.job?' — '+q.job:''))).join('')}</optgroup></select></div></li>`;}).join('');
+  const n=Object.keys(pick).filter(k=>pick[k]&&pend.some(x=>x.ref===k)).length;
+  return `<section class="panel"><div class="panel-h"><h3>${pend.length} ${mName} Xero quote${pend.length===1?'':'s'} not linked to an enquiry</h3><button type="button" class="btn sm ghost" data-act="xqImpToggle">${open?'Hide':'Check them'}</button></div>${open?`<div class="panel-b sub" style="padding-bottom:0">Nothing changes until you choose. <b>Link</b> attaches the Xero quote to that enquiry and only fills in a missing value or sent date — it never changes what you've logged. If a quote is already in the app under another name, link it to that one or pick <b>Already in the app / skip</b>.</div><ul class="items">${rows}</ul><div class="panel-b"><button type="button" class="btn" data-act="xqImport"${n?'':' disabled'}>Apply ${n||''} choice${n===1?'':'s'}</button></div>`:''}</section>`;}
 /* ---- full-screen photo viewer for an enquiry's photos: swipe or arrows, tap Done ---- */
 function photoView(qid,i){const q=S.quotes[qid];const ph=(q&&q.photos)||[];if(!ph.length||typeof signDocUrl!=='function')return false;
   const ov=document.createElement('div');ov.className='pv-ov';ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Photos');
