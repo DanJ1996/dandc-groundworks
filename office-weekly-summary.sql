@@ -33,7 +33,9 @@ returns text language sql immutable as $$
 $$;
 
 -- p_force: send now whatever the day/time (for a test from the SQL editor)
-create or replace function public.weekly_summary_push(p_force boolean default false)
+-- p_this_week: Monday to today instead of last week (a resend "so far this week"; nothing recorded)
+drop function if exists public.weekly_summary_push(boolean);
+create or replace function public.weekly_summary_push(p_force boolean default false, p_this_week boolean default false)
 returns text
 language plpgsql
 security definer
@@ -42,14 +44,14 @@ as $$
 declare
   v_local  timestamp := now() at time zone 'Europe/London';
   v_this   date := date_trunc('week', v_local)::date;      -- this Monday
-  v_from   text := to_char(v_this - 7, 'YYYY-MM-DD');      -- last Monday
-  v_to     text := to_char(v_this - 1, 'YYYY-MM-DD');      -- last Sunday
+  v_from   text := to_char(case when p_this_week then v_this else v_this - 7 end, 'YYYY-MM-DD');  -- Monday
+  v_to     text := to_char(case when p_this_week then v_local::date else v_this - 1 end, 'YYYY-MM-DD'); -- Sunday / today
   n_sent int; v_sent numeric; n_won int; v_won numeric; n_lost int;
   v_paid numeric; v_owed numeric; v_late numeric; n_new int;
   parts text[] := '{}';
   v_body text;
 begin
-  if not p_force then
+  if not p_force and not p_this_week then
     if extract(isodow from v_local) <> 1 or extract(hour from v_local) <> 7 then return 'not Monday 7am'; end if;
     if exists (select 1 from public.weekly_summary_sent where week = v_this) then return 'already sent'; end if;
   end if;
@@ -78,7 +80,7 @@ begin
 
   select coalesce(sum(coalesce(nullif(amount_paid,0), total)),0) into v_paid
     from public.xero_status where coalesce(kind,'invoice') <> 'quote' and upper(status)='PAID'
-     and paid_date between (v_this - 7) and (v_this - 1);
+     and paid_date between v_from::date and v_to::date;
   select coalesce(sum(amount_due),0), coalesce(sum(amount_due) filter (where due_date < v_local::date),0) into v_owed, v_late
     from public.xero_status where coalesce(kind,'invoice') <> 'quote' and upper(status) in ('AUTHORISED','SUBMITTED') and amount_due > 0;
 
@@ -88,14 +90,14 @@ begin
   parts := parts || (ws_money(v_paid) || ' paid in');
   parts := parts || (ws_money(v_owed) || ' owed' || case when v_late>0 then ' (' || ws_money(v_late) || ' overdue)' else '' end);
   if n_new > 0 then parts := parts || (n_new || ' new enquir' || case when n_new=1 then 'y' else 'ies' end); end if;
-  v_body := 'Last week: ' || array_to_string(parts, ' · ') || '. Tap for the full summary.';
+  v_body := case when p_this_week then 'This week so far: ' else 'Last week: ' end || array_to_string(parts, ' · ') || '. Tap for the full summary.';
 
-  insert into public.weekly_summary_sent(week) values (v_this) on conflict do nothing;
+  if not p_this_week then insert into public.weekly_summary_sent(week) values (v_this) on conflict do nothing; end if;
   -- p_only null = every director with alerts on
   perform public.push_send('📊 Your week', v_body, 'week-' || v_this::text, null, 'office.html#summary');
   return v_body;
 end $$;
-revoke all on function public.weekly_summary_push(boolean) from public, anon, authenticated;
+revoke all on function public.weekly_summary_push(boolean, boolean) from public, anon, authenticated;
 
 -- Runs at 5 past every hour on Mondays; the function only sends at 7am UK time
 -- (so it's right in both GMT and BST) and only once a week.
@@ -107,3 +109,5 @@ select cron.schedule('weekly-summary', '5 * * * 1', $$select public.weekly_summa
 
 -- To test it now (sends to your phone straight away), run:
 --   select public.weekly_summary_push(true);
+-- This week so far (Monday to today):
+--   select public.weekly_summary_push(true, true);
