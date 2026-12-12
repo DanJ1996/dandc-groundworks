@@ -206,7 +206,57 @@ Deno.serve(async (req) => {
     const { error: qErr } = await db.from("xero_status").upsert(quoteRows, { onConflict: "ref" });
     if (qErr) quoteError = qErr.message || qErr.code || "unknown";
   }
-  return json({ connected: true, synced: rows.length, quotes: quoteRows.length, fetched: allInvoices.length, ...(quoteError ? { quote_error: quoteError } : {}) });
+  // --- Overheads (Profit & Loss, last 12 full months) ------------------------
+  // So Business costs in the office run on what the business REALLY spends, not a
+  // hand-typed list. Each operating-expense line is saved as kind="pl" (ref "PL:<name>",
+  // number = account name, total = 12-month amount, status = from-date, date = to-date).
+  // Needs the accounting.reports.profitandloss.read scope — an older connection without
+  // it just reports pl_error="reconnect" and everything else carries on as before.
+  let plError: string | null = null, plLines = 0;
+  try {
+    const now = new Date();
+    const to = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 0));          // last day of last month
+    const from = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth() - 11, 1));     // 12 full months
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const pr = await fetch(`https://api.xero.com/api.xro/2.0/Reports/ProfitAndLoss?fromDate=${iso(from)}&toDate=${iso(to)}`, {
+      headers: { authorization: `Bearer ${at.token}`, "xero-tenant-id": at.tenant, accept: "application/json" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (pr.status === 401 || pr.status === 403) plError = "reconnect";
+    else {
+      const pj = await pr.json().catch(() => null);
+      const rep = pj?.Reports?.[0];
+      if (!rep) plError = "no report";
+      else {
+        type R = { RowType?: string; Title?: string; Cells?: Array<{ Value?: string }>; Rows?: R[] };
+        const plRows: Array<Record<string, unknown>> = [];
+        const seenPl = new Set<string>();
+        for (const sec of (rep.Rows || []) as R[]) {
+          if (sec.RowType !== "Section") continue;
+          const title = String(sec.Title || "");
+          // Overheads only: "Operating Expenses" / "Less Operating Expenses" / "Overheads" / "Administrative Costs"
+          if (!/operating expenses|overheads|administrative/i.test(title)) continue;
+          for (const r of sec.Rows || []) {
+            if (r.RowType !== "Row") continue;
+            const name = String(r.Cells?.[0]?.Value || "").trim();
+            const amt = Number(String(r.Cells?.[1]?.Value || "0").replace(/,/g, ""));
+            if (!name || !isFinite(amt) || seenPl.has(name)) continue;
+            seenPl.add(name);
+            plRows.push({ ref: "PL:" + name, kind: "pl", xero_id: null, number: name, contact: title, status: iso(from),
+              date: iso(to), total: amt, amount_due: 0, amount_paid: 0, paid_date: null, updated_at: new Date().toISOString() });
+          }
+        }
+        if (plRows.length) {
+          // Replace the old set so a line that's gone from Xero doesn't linger.
+          await db.from("xero_status").delete().eq("kind", "pl");
+          const { error: pErr } = await db.from("xero_status").insert(plRows);
+          if (pErr) plError = pErr.message || pErr.code || "save failed"; else plLines = plRows.length;
+        } else plError = "no overhead lines found";
+      }
+    }
+  } catch (e) { plError = (e as Error)?.message || "p&l failed"; }
+
+  return json({ connected: true, synced: rows.length, quotes: quoteRows.length, fetched: allInvoices.length, pl_lines: plLines, ...(plError ? { pl_error: plError } : {}), ...(quoteError ? { quote_error: quoteError } : {}) });
   } catch (e) {
     // Never 500 — hand the real message back so the office can show what broke.
     return json({ connected: true, synced: 0, fetched: 0, xero_error: "crash: " + ((e as Error)?.message || String(e)) });

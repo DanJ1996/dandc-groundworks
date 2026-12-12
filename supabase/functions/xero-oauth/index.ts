@@ -16,7 +16,8 @@ const REDIRECT = `${env("SUPABASE_URL")}/functions/v1/xero-oauth`;
 // token. This app was created after 2 Mar 2026, so Xero NO LONGER allows the old broad
 // "accounting.transactions" scope — new apps must use the granular scopes. We only ever
 // READ, so we use the ".read" variants (never writes anything to Xero).
-const SCOPES = "offline_access accounting.invoices.read accounting.payments.read";
+// accounting.reports.profitandloss.read lets Business costs use the real overheads.
+const SCOPES = "offline_access accounting.invoices.read accounting.payments.read accounting.reports.profitandloss.read";
 const BACK = "https://dandcgroundworks.com/office.html#invoices";
 
 const sb = () => createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));

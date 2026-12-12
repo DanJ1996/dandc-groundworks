@@ -81,6 +81,8 @@ tr.inactive td{opacity:.55}
 .lab-hist{margin-top:10px}.lab-wk{display:flex;justify-content:space-between;width:100%;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card,#fff);font:inherit;cursor:pointer;min-height:40px}
 .bc-list .item{gap:8px;flex-wrap:wrap}.bc-name{width:100%;min-width:140px}.bc-amt{display:flex;align-items:center;gap:6px}.bc-amt .rt{width:6.5em}
 .bc-grp{margin:0 0 10px}.bc-grp-h{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.bc-off .bc-xn{text-decoration:line-through;opacity:.6}.bc-off .amt{opacity:.5}
+.xpl{list-style:none;margin:0;padding:0}.xpl-r{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}.xpl-r input{width:18px;height:18px;margin:2px 0 0}.xpl-a{text-align:right;display:flex;flex-direction:column;white-space:nowrap}.xpl-use{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-weight:600}.xpl-use input{width:18px;height:18px}
 .lab-plant{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-weight:600}.lab-plant input{width:20px;height:20px}
 .bc-men{min-width:640px}
 @media (max-width:640px){.bc-men{min-width:0;width:100%}.bc-men th:nth-child(2),.bc-men td:nth-child(2),.bc-men th:nth-child(3),.bc-men td:nth-child(3),.bc-men th:nth-child(4),.bc-men td:nth-child(4){display:none}.bc-men th,.bc-men td{padding-left:6px;padding-right:6px}}
@@ -815,14 +817,33 @@ function weekTotals(wk){
    for anyone who didn't submit that week (never counted twice).
    Costs: wage = hours x their Team rate; full = hours x (rate + on-costs + overheads/hr)
    using the Business costs set on the Team page. */
+/* Real overheads from Xero's Profit & Loss (last 12 full months, saved by xero-sync as kind 'pl').
+   Left out by default: directors' pay (directors cover themselves through the labour they charge),
+   entertainment (not a cost of doing the work), depreciation (plant is costed in Plant overheads)
+   and any wages line (the men are costed through their own rates). Each line can be ticked in/out. */
+const XPL_OUT=[[/director/i,"Directors' pay — covered by the labour you charge on site"],[/entertain/i,'Entertainment — not a cost of doing the work'],[/depreciat/i,'Depreciation — plant is costed in Plant overheads'],[/wage|salar|pension|employer/i,"Wages — the men are costed through their own rates"],[/dividend|corporation tax/i,'Not a running cost']];
+const xplWhy=n=>{const h=XPL_OUT.find(([re])=>re.test(n));return h?h[1]:'';};
+function xeroOverheads(b){
+  const pl=(XERO.pl||[]).filter(x=>x&&x.number);if(!pl.length)return {ok:false,lines:[],monthly:0};
+  const from=pl[0].status,to=pl[0].date;let months=12;
+  if(/^\d{4}-\d{2}/.test(from||'')&&/^\d{4}-\d{2}/.test(to||'')){const [fy,fm]=from.split('-').map(Number),[ty,tm]=to.split('-').map(Number);months=Math.max(1,(ty-fy)*12+(tm-fm)+1);}
+  const ov=(b&&b.xeroLines)||{};
+  const lines=pl.map(x=>{const n=String(x.number),why=xplWhy(n),on=ov[n]!=null?!!ov[n]:!why;return {name:n,total:num(x.total),month:num(x.total)/months,why,on};}).sort((a,c)=>c.total-a.total);
+  const monthly=lines.filter(l=>l.on).reduce((t,l)=>t+l.month,0);
+  return {ok:true,lines,monthly,months,from,to};
+}
 function bizRates(){
   const b=(S.biz_costs&&S.biz_costs.main)||{},items=b.items||[];
   const monthly=i=>num(i.amount)*(i.per==='year'?1/12:i.per==='week'?52/12:1);
-  const alwaysM=items.filter(i=>i.kind!=='plant').reduce((t,i)=>t+monthly(i),0),plantM=items.filter(i=>i.kind==='plant').reduce((t,i)=>t+monthly(i),0);
+  const X=xeroOverheads(b),useX=X.ok&&b.useXero!==false;
+  const manualM=items.filter(i=>i.kind!=='plant').reduce((t,i)=>t+monthly(i),0);
+  const alwaysM=useX?X.monthly:manualM,plantM=items.filter(i=>i.kind==='plant').reduce((t,i)=>t+monthly(i),0);
   const active=Object.values(S.employees||{}).filter(e=>e&&e.active!==false).length;
   const days=num(b.daysMonth)||20,hpd=num(b.hoursDay)||8.5,crew=num(b.heads)||active||1;
-  const ohDay=alwaysM/(days*crew),plantDay=plantM/(days*crew),hudsonWk=b.hudsonWeek!=null&&b.hudsonWeek!==''?num(b.hudsonWeek):num(b.hudson),hudson=hudsonWk/5,margin=num(b.marginPct)/100;
-  return {alwaysM,plantM,perWeek:(alwaysM+plantM)*12/52,ohDay,plantDay,ohHr:ohDay/hpd,plantHr:plantDay/hpd,hudson,hudsonWk,hudsonHr:hudson/hpd,hpd,days,crew,margin,set:alwaysM+plantM>0,items,b};
+  // Overheads are recovered on BILLABLE man-days only (rain, travel, yard, holidays earn nothing)
+  const util=Math.min(100,Math.max(10,b.utilPct!=null&&b.utilPct!==''?num(b.utilPct):85))/100,mdays=days*crew*util;
+  const ohDay=alwaysM/mdays,plantDay=plantM/mdays,hudsonWk=b.hudsonWeek!=null&&b.hudsonWeek!==''?num(b.hudsonWeek):num(b.hudson),hudson=hudsonWk/5,margin=num(b.marginPct)/100;
+  return {alwaysM,manualM,X,useX,util,plantM,perWeek:(alwaysM+plantM)*12/52,ohDay,plantDay,ohHr:ohDay/hpd,plantHr:plantDay/hpd,hudson,hudsonWk,hudsonHr:hudson/hpd,hpd,days,crew,margin,set:alwaysM+plantM>0,items,b};
 }
 const isDirName=n=>{const k=String(n||'').trim().toLowerCase();if(!k)return false;const e=Object.values(S.employees||{}).find(x=>x&&(x.name||'').trim().toLowerCase()===k);if(e&&/director/i.test(e.role||''))return true;return PEOPLE.some(p=>p.role==='director'&&(p.full_name||'').trim().toLowerCase()===k);};
 // cost of one hour: wage + overheads + Hudson top-up (non-directors) + plant (only when the job uses our plant)
@@ -855,6 +876,16 @@ function jobLabour(pid){const R=bizRates();const out={weeks:{},h:0,cost:0,full:0
     const pl=usesPlant(pid);mine.forEach(x=>{const f=x.h*fullRate(x.rate,R,{dir:isDirName(x.name),plant:pl}),c=x.h*x.rate,D=W.days[x.d]||W.days[0];D.h+=x.h;D.cost+=c;D.full+=f;D.people[x.name]=(D.people[x.name]||0)+x.h;W.h+=x.h;W.cost+=c;W.full+=f;});
     out.h+=W.h;out.cost+=W.cost;out.full+=W.full;}
   return out;}
+function xeroOhPanel(R){
+  const X=R.X;
+  if(!X.ok)return `<div class="note" style="margin:0 0 12px"><b>Use your real overheads from Xero</b><br><span class="sub">Tap <b>Connect to Xero</b> on the Invoices page once more and approve — the app will then read your Profit &amp; Loss and keep these figures up to date by itself. Until then it uses the list you've typed below.</span></div>`;
+  const row=l=>`<li class="xpl-r${l.on?'':' bc-off'}"><input type="checkbox" ${l.on?'checked':''} data-chg="bcXLine" data-n="${esc(l.name)}" aria-label="Count ${esc(l.name)}"><div><div class="bc-xn">${esc(l.name)}</div>${!l.on?`<div class="sub">${esc(l.why||'Left out by you')}</div>`:''}</div><div class="xpl-a"><b class="amt">${money(l.month)}</b><span class="sub">${money0(l.total)} / ${X.months} mths</span></div></li>`;
+  const out=X.lines.filter(l=>!l.on).reduce((t,l)=>t+l.month,0);
+  return `<div class="bc-grp"><div class="bc-grp-h"><b>Real overheads from Xero</b><span>${R.useX?money(X.monthly)+' a month':'switched off'}</span></div>
+  <p class="sub" style="margin:2px 0 6px">Your actual running costs over the last ${X.months} months (${fmtD(X.from,1)} – ${fmtD(X.to,1)}), straight from your books and refreshed every time Xero syncs. Untick anything that isn't a cost of the work.${out?` ${money(out)} a month left out.`:''}</p>
+  <label class="xpl-use"><input type="checkbox" ${R.useX?'checked':''} data-chg="bcXUse"> <span>Use these Xero figures for always-on overheads</span></label>
+  ${R.useX?`<ul class="xpl">${X.lines.map(row).join('')}</ul>`:''}</div>`;
+}
 function bizCostsPanel(all){
   const R=bizRates(),b=R.b,items=R.items;
   const perLbl={week:'a week',month:'a month',year:'a year'};
@@ -864,13 +895,14 @@ function bizCostsPanel(all){
   const m=1+R.margin;
   const perLad=act.length&&R.set?`<div class="sub" style="margin:14px 0 6px"><b>Per man, per ${hrs(R.hpd)}h day</b> — the true cost of each man (no margin), and the charge-out${R.margin?' at '+Math.round(R.margin*100)+'%':''} on top</div><div class="scroll-x"><table class="grid bc-men"><thead><tr><th>Lad</th><th class="n">Wage</th><th class="n">Overhead</th><th class="n">Hudson / day</th><th class="n">True cost / day</th><th class="n">Charge-out${R.margin?' +'+Math.round(R.margin*100)+'%':''}</th><th class="n">Charge-out with plant</th></tr></thead><tbody>${act.map(e=>{const dir=/director/i.test(e.role||'')||isDirName(e.name);const lab=num(e.rate)*R.hpd,hud=dir?0:R.hudson,cost=lab+R.ohDay+hud;return `<tr><td>${esc(e.name||'')}${num(e.rate)?'':' <span class="sub">no rate</span>'}</td><td class="n">${money(lab)}</td><td class="n">${money(R.ohDay)}</td><td class="n">${hud?money(hud):'—'}</td><td class="n"><b>${money(cost)}</b></td><td class="n">${money(cost*m)}</td><td class="n">${money((cost+R.plantDay)*m)}</td></tr>`;}).join('')}</tbody></table></div>`:'';
   const diffs=(ui.rateDiffs||[]).length?`<div class="note warn" style="margin:0 0 12px"><b>Your spreadsheet's labour rates don't match Team:</b><ul style="margin:6px 0 0;padding-left:18px">${ui.rateDiffs.map((d,i)=>`<li style="margin:4px 0">${esc(d.name)} — ${d.id?`Team £${nf(d.app)}/h, sheet £${nf(d.sheet)}/h <button type="button" class="btn sm" data-act="bcRateFix" data-i="${i}">Use £${nf(d.sheet)}</button>`:`not on Team (sheet £${nf(d.sheet)}/h) <button type="button" class="btn sm" data-act="bcRateFix" data-i="${i}">Add to Team</button>`}</li>`).join('')}</ul><button type="button" class="btn sm ghost" data-act="bcDiffsClose" style="margin-top:6px">Leave as they are</button></div>`:'';
-  return `<section class="panel" id="biz-costs"><div class="panel-h"><h3>Business costs</h3><span class="sub">Your overheads spread over every man-day, so each job shows what its labour really costs.</span><label class="btn sm ghost" style="cursor:pointer">Import spreadsheet<input type="file" data-bcimport hidden></label></div><div class="panel-b">
+  return `<section class="panel" id="biz-costs"><div class="panel-h"><h3>Business costs</h3><span class="sub">Your overheads spread over every billable man-day, so each job shows what its labour really costs.</span><label class="btn sm ghost" style="cursor:pointer">Import spreadsheet<input type="file" data-bcimport hidden></label></div><div class="panel-b">
   ${b.importedFrom?`<p class="sub" style="margin:0 0 10px">From <b>${esc(b.importedFrom)}</b>${b.importedAt?' · '+fmtD(String(b.importedAt).slice(0,10)):''}. Edit any figure below.</p>`:''}${diffs}
-  ${grp('always','Always-on overheads','Run every month whether jobs are on or not. Spread across every man-day.',R.alwaysM)}
+  ${xeroOhPanel(R)}
+  ${R.useX?`<details class="bc-grp"><summary class="sub" style="cursor:pointer">Your own typed list (${money(R.manualM)} a month) — not used while Xero figures are on</summary>${grp('always','Always-on overheads (typed)','Only used if you switch Xero figures off.',R.manualM)}</details>`:grp('always','Always-on overheads','Run every month whether jobs are on or not. Spread across every billable man-day.',R.alwaysM)}
   ${grp('plant','Plant overheads','Tipper and diggers. Only added to jobs where you tick “Our plant on this job”.',R.plantM)}
   <form class="form bc-add" data-form="bcAdd"><label class="f wide"><span>Add a cost</span><input id="bcAdd-name" name="name" placeholder="e.g. Van insurance" autocomplete="off" required></label><label class="f"><span>£</span><input id="bcAdd-amount" name="amount" inputmode="decimal" required></label><label class="f"><span>How often</span><select id="bcAdd-per" name="per"><option value="month">a month</option><option value="week">a week</option><option value="year">a year</option></select></label><label class="f"><span>Type</span><select id="bcAdd-kind" name="kind"><option value="always">Always-on</option><option value="plant">Plant</option></select></label><div class="go"><button class="btn sm">Add cost</button></div></form>
-  <div class="form" style="margin-top:12px">${[['daysMonth','Working days a month','20'],['hoursDay','Hours a working day','8.5'],['heads','Men sharing the overheads',String(act.length||1)],['hudsonWeek','Hudson CIS fee £ a week per lad (not directors)','15'],['marginPct','Profit margin %','20']].map(([k,l,ph])=>`<label class="f"><span>${l}</span><input inputmode="decimal" value="${esc(nf(b[k]||''))}" placeholder="${ph}" data-chg="bcSet" data-k="${k}"></label>`).join('')}</div>
-  <div class="lab-top" style="margin-top:12px"><div><span class="sub">Overhead per man / day</span><b>${money(R.ohDay)}</b><span class="sub">${money(R.ohHr)} an hour</span></div><div><span class="sub">Plant per man / day</span><b>${money(R.plantDay)}</b><span class="sub">only on jobs using it</span></div><div><span class="sub">Spread over</span><b>${R.crew} × ${hrs(R.days)}</b><span class="sub">men × days a month</span></div></div>
+  <div class="form" style="margin-top:12px">${[['daysMonth','Working days a month','20'],['hoursDay','Hours a working day','8.5'],['heads','Men sharing the overheads',String(act.length||1)],['utilPct','% of days billable (rain, travel, yard, holidays)','85'],['hudsonWeek','Hudson CIS fee £ a week per lad (not directors)','15'],['marginPct','Profit margin %','20']].map(([k,l,ph])=>`<label class="f"><span>${l}</span><input inputmode="decimal" value="${esc(nf(b[k]||''))}" placeholder="${ph}" data-chg="bcSet" data-k="${k}"></label>`).join('')}</div>
+  <div class="lab-top" style="margin-top:12px"><div><span class="sub">Overhead per man / day</span><b>${money(R.ohDay)}</b><span class="sub">${money(R.ohHr)} an hour</span></div><div><span class="sub">Plant per man / day</span><b>${money(R.plantDay)}</b><span class="sub">only on jobs using it</span></div><div><span class="sub">Spread over</span><b>${hrs(Math.round(R.crew*R.days*R.util*10)/10)}</b><span class="sub">billable man-days a month (${R.crew} × ${hrs(R.days)} × ${Math.round(R.util*100)}%)</span></div></div>
   ${perLad}</div></section>`;
 }
 /* ===== live job profit: price vs what it's cost so far, and where it's heading =====
@@ -3265,6 +3297,8 @@ const changes={
   ourPlant(d,v,el){write('projects',d.id,'update',{ourPlant:el.checked});},
   bcItem(d,v){const it=[...(bizRates().items)].map(x=>({...x}));const i=+d.i;if(!it[i])return;it[i][d.k]=d.k==='amount'?num(v):v;bcSave({items:it});},
   bcSet(d,v){bcSave({[d.k]:num(v)||''});},
+  bcXUse(d,v,el){bcSave({useXero:!!(el&&el.checked)});},
+  bcXLine(d,v,el){const cur=((S.biz_costs&&S.biz_costs.main)||{}).xeroLines||{};bcSave({xeroLines:{...cur,[d.n]:!!(el&&el.checked)}});},
   // Assign/change a job's gang from the schedule peek — recolours the bar into that gang's line; peek stays open.
   jobCrew(d,v,el){const p=S.projects[d.id];if(!p)return;const cur=new Set(jobCrew(p));if(el&&el.checked)cur.add(d.u);else cur.delete(d.u);write('projects',d.id,'update',{crew:[...cur]});},
   crewMoveSet(d,v){const key=d.day+'__'+d.u;if(!v){if(S.crew_moves&&S.crew_moves[key]){write('crew_moves',key,'delete');toast(ladFirst(d.u)+' back on his usual job');}return;}
@@ -4297,6 +4331,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:11,d:'12 Dec 2026',items:[
+    {who:'director',t:'\ud83d\udcb7 Business costs (Team page) now run on your REAL overheads from Xero \u2014 the last 12 months of running costs, refreshed every sync. Directors\u2019 pay and entertainment are left out; untick any other line. Overheads are now spread over billable days only (85%, change it under % of days billable), the same as your spreadsheet.'},
     {who:'director',t:'\ud83d\udcca Week summary (under More): last week\u2019s quotes sent, won and lost, money in, what\u2019s owed, hire, labour, jobs to watch and what\u2019s coming up in the next 7 days. A phone alert with the headline numbers comes every Monday at 7am \u2014 tap it to open the summary.'},
     {who:'director',t:'\ud83d\udcf8 Ready to post on Today: jobs with fresh photos show up by themselves. Tap Make post \u2014 the newest photos are already picked and the caption written \u2014 then Post to Instagram or LinkedIn. Once posted (or skipped) it drops off until there are new photos.'},
     {who:'director',t:'Enquiries: the numbers now include quotes you send from Xero, Site visits booked only counts ones still to come (and flags any past visits not marked done).'}]},
@@ -4399,12 +4434,12 @@ let SB=null;                              // Supabase client, set once connected
    here we just kick off a sync and read the result back out of xero_status,
    which only directors can see (RLS). "Connect to Xero" is a plain navigation to
    the start endpoint, which bounces the director to Xero to approve the link. */
-let XERO={rows:[],quotes:[],loaded:false,busy:false};
+let XERO={rows:[],quotes:[],pl:[],loaded:false,busy:false};
 // Sort by the invoice date, newest first, with undated invoices LAST — never fall back to
 // updated_at, or old undated invoices (freshly re-synced) would leapfrog the recent dated ones.
 // Quotes (kind='quote') are split into XERO.quotes so they never count toward invoiced/paid
 // totals — the Tender panel reads them to pull a job's figure straight from a Xero quote.
-function xeroLoad(){if(!SB)return;SB.from('xero_status').select('*').then(r=>{if(!r.error){const all=(r.data||[]).sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da&&db)return db.localeCompare(da);if(da)return -1;if(db)return 1;return 0;});XERO.rows=all.filter(x=>x.kind!=='quote');XERO.quotes=all.filter(x=>x.kind==='quote');XERO.loaded=true;schedule();}});}
+function xeroLoad(){if(!SB)return;SB.from('xero_status').select('*').then(r=>{if(!r.error){const all=(r.data||[]).sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da&&db)return db.localeCompare(da);if(da)return -1;if(db)return 1;return 0;});XERO.rows=all.filter(x=>x.kind!=='quote'&&x.kind!=='pl');XERO.quotes=all.filter(x=>x.kind==='quote');XERO.pl=all.filter(x=>x.kind==='pl');XERO.loaded=true;schedule();}});}
 // silent=true: a background auto-sync (runs on director login so paid/awaiting
 // figures track Xero on their own). It swallows toasts so it never nags — if it
 // can't reach Xero the manual "Refresh from Xero" button still reports the reason.
@@ -4426,6 +4461,7 @@ async function xeroSyncNow(silent){
     if(d&&d.connected===false){if(!silent)toast(d.reason==='not-connected'?'Connect to Xero first':'Xero needs reconnecting — tap Connect');schedule();return;}
     if(d&&d.xero_error){if(!silent)toast('Xero: '+d.xero_error);xeroLoad();return;}
     const nq=(d&&d.quotes)||0;
+    if(d&&d.pl_error==='reconnect'&&!silent)setTimeout(()=>toast('Tap Connect to Xero once more so Business costs can read your real overheads'),2600);
     if(!silent)toast('Synced '+((d&&d.synced)||0)+' invoice'+(((d&&d.synced)===1)?'':'s')+(nq?' and '+nq+' quote'+(nq===1?'':'s'):'')+' from Xero');
     xeroLoad();
   }catch(e){XERO.busy=false;if(!silent)toast('Xero sync failed — '+((e&&e.message)||'try again'));schedule();}
