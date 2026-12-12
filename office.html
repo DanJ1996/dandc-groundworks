@@ -727,7 +727,7 @@ const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''));
 const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
-const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
+const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['summary','Week summary'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
 const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings','hire_checks','inv_chases','crew_moves'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
@@ -1323,7 +1323,7 @@ views.overview=()=>{
   hireOnDay(today).forEach(h=>TL('--ev-plant',`<button type="button" class="link sdl-t" data-act="hireGo" data-id="${h.b.id}">${/^Collect/.test(h.k)?'⬆ '+h.k:'⬇ '+h.k}${h.time?' '+esc(h.time):''} · ${esc(h.nm)}</button>`,[h.chk?'<b class="good-t">✓ Checklist in'+((h.chk.photos||[]).length?' · '+(h.chk.photos||[]).length+' photos':'')+(h.chk.signer?' · signed':'')+'</b>':(h.b.driver&&!/✓/.test(h.k)?'Checklist to do':''),'Plant hire',h.b.customer?esc(h.b.customer):'',h.drv?esc(h.drv.split(' ')[0]):'',h.b.site?esc(h.b.site)+mapLink(h.b.site):''].filter(Boolean).join(' · ')));
   dayNoteItems(today).forEach(n=>TL('--note',`<span class="sdl-t td-note">${esc(n.text)}</span>`,'Note'));
   const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="thisWeek">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
-  return `${cdownHtml(cdownPick(list('company_dates')),' data-act="tab" data-tab="crew" role="button" tabindex="0"')}<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${dwTrialNudge()}${newEnq}${statsSec}${todaySec}${attention}${projects}${diary}${timeoff}${setup}`;
+  return `${cdownHtml(cdownPick(list('company_dates')),' data-act="tab" data-tab="crew" role="button" tabindex="0"')}<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${dwTrialNudge()}${newEnq}${statsSec}${todaySec}${postReadyList(true)}${attention}${projects}${diary}${timeoff}${setup}`;
 };
 
 views.schedule=()=>{
@@ -1527,6 +1527,50 @@ views.schedule=()=>{
   return head+`<section class="panel"><div class="panel-h"><h3>The week</h3>${viewSw}${legend}</div><div class="scroll-x" id="sx-sched"><table class="grid sched gantt"><thead><tr>${th}</tr></thead><tbody>${jobRows}${hireRow}${evRows}${cdRows}${holRows}${dueRow}${visitRow}${notesRow}${addRow}</tbody></table></div><div id="jbin" class="jbin" data-jbin aria-hidden="true"><span class="jbin-ic">🗑</span><span>Drop here to move the job to the Bin</span></div><div class="panel-b sub">Tap any day to see everything on it in full. Swipe to scroll the week. Drag a job bar to move it to another day (on a phone, press and hold it first); drag its right-hand grip to set how many days it runs; drop it on the Bin to remove it; tap a job for a quick preview (open it or move it from there).</div></section>`+dayPanel+addEv+(pend?`<section class="panel"><div class="panel-b">${pill('warn',pend+' holiday request'+(pend>1?'s':'')+' waiting')} ${goBtn('crew','Review in Holidays')}</div></section>`:'');
 };
 
+/* ---- Week summary: what happened last week (Mon–Sun) and what's coming this week.
+   The Monday morning phone alert (office-weekly-summary.sql) opens this page. ---- */
+function weekSummary(wk){
+  const end=addDays(wk,6),inW=x=>!!x&&String(x).slice(0,10)>=wk&&String(x).slice(0,10)<=end;const all=list('quotes');
+  const newQ=all.filter(q=>inW(q.received));
+  const visitsDone=all.filter(q=>q.visitDone&&inW(q.visitDate));
+  const sentApp=all.filter(q=>inW(q.quotedAt));const sentRefs=new Set(sentApp.map(q=>q.xeroQuote).filter(Boolean));
+  const sentX=(XERO.quotes||[]).filter(x=>inW(x.date)&&!/DRAFT/i.test(x.status||'')&&num(x.total)>0&&!sentRefs.has(x.ref));
+  const sent=[...sentApp.map(q=>({who:q.client||q.job||'Enquiry',what:q.job||'',v:quoteValue(q)})),...sentX.map(x=>({who:x.contact||'Xero quote',what:x.number||'',v:num(x.total)}))];
+  const won=all.filter(q=>q.status==='Won'&&inW(q.decidedAt)),lost=all.filter(q=>q.status==='Lost'&&inW(q.decidedAt));
+  const xs=x=>String(x.status||'').toUpperCase();
+  const paid=(XERO.rows||[]).filter(x=>xs(x)==='PAID'&&inW(x.paid_date));
+  const owed=(XERO.rows||[]).filter(x=>(xs(x)==='AUTHORISED'||xs(x)==='SUBMITTED')&&num(x.amount_due)>0);
+  const today=todayISO();const late=owed.filter(x=>x.due_date&&String(x.due_date)<today);
+  const hireBack=hireBookings().filter(b=>b.status==='returned'&&inW(b.collectedAt||b.offHire||b.to));
+  const hireOut=hireBookings().filter(b=>inW(b.deliveredAt||(b.status!=='booked'?b.from:'')));
+  const L=weekAll(wk);
+  const hb=hoursByProject();const overBudget=list('projects').filter(p=>p.status==='Live'&&p.basis!=='dayworks').map(p=>({p,j:jobProfit(p,hb[p.id])})).filter(x=>x.j.level==='bad');
+  return {wk,end,newQ,visitsDone,sent,sentV:sent.reduce((t,x)=>t+x.v,0),won,wonV:won.reduce((t,q)=>t+quoteValue(q),0),lost,
+    paidV:paid.reduce((t,x)=>t+(num(x.amount_paid)||num(x.total)),0),paid,owedV:owed.reduce((t,x)=>t+num(x.amount_due),0),owed,lateV:late.reduce((t,x)=>t+num(x.amount_due),0),late,
+    hireBack,hireV:hireBack.reduce((t,b)=>t+hireBill(b).sub,0),hireOut,L,overBudget};}
+views.summary=()=>{
+  const today=todayISO(),thisWk=mondayOf(today);const wk=ui.sumWk||addDays(thisWk,-7);const W=weekSummary(wk);
+  const nav=`<div class="week"><button type="button" class="btn ghost sm" data-act="sumWk" data-d="-7" aria-label="Previous week">‹</button><h2 style="white-space:nowrap">w/c ${fmtD(wk,true)}</h2><button type="button" class="btn ghost sm" data-act="sumWk" data-d="7" aria-label="Next week"${wk>=thisWk?' disabled':''}>›</button></div>`;
+  const tile=(k,v,sub,cls,tab)=>`<div class="stat${cls?' '+cls:''}"${tab?` data-act="tab" data-tab="${tab}" role="button" tabindex="0"`:''}><span class="k">${k}</span><span class="v">${v}</span><span class="sub">${sub||''}</span></div>`;
+  const tiles=`<div class="stats">${tile('Quotes sent',money0(W.sentV),W.sent.length+' quote'+(W.sent.length===1?'':'s'),'','quotes')}${tile('Won',money0(W.wonV),W.won.length+' won · '+W.lost.length+' lost','','quotes')}${tile('Money in',money0(W.paidV),W.paid.length+' invoice'+(W.paid.length===1?'':'s')+' paid','','invoices')}${tile('Owed to you now',money0(W.owedV),W.late.length?money0(W.lateV)+' overdue':'none overdue',W.late.length?'bad':'','invoices')}${tile('Hire',money0(W.hireV),W.hireBack.length+' back · '+W.hireOut.length+' out','','hire')}${tile('Labour',hrs(W.L.hours)+' h',money(bizRates().set?W.L.full:W.L.cost)+(bizRates().set?' true cost':' wages'),'','timesheets')}</div>`;
+  const li=(main,sub,amt)=>`<li class="item"><div class="item-main"><strong>${main}</strong>${sub?`<div class="sub">${sub}</div>`:''}</div>${amt?`<div class="item-amt"><span class="amt">${amt}</span></div>`:''}</li>`;
+  const sec=(t,items,emptyTxt)=>`<section class="panel"><div class="panel-h"><h3>${t}</h3></div>${items.length?`<ul class="items">${items.join('')}</ul>`:`<div class="panel-b sub">${emptyTxt}</div>`}</section>`;
+  const enq=sec('Enquiries',[
+    ...W.won.map(q=>li('✅ Won · '+esc(q.client||''),esc(q.job||''),quoteValue(q)?money0(quoteValue(q)):'')),
+    ...W.lost.map(q=>li('✖ Lost · '+esc(q.client||''),esc(q.job||''),quoteValue(q)?money0(quoteValue(q)):'')),
+    ...W.sent.map(x=>li('📤 Sent · '+esc(x.who),esc(x.what),x.v?money0(x.v):'')),
+    ...(W.newQ.length?[li(W.newQ.length+' new enquir'+(W.newQ.length===1?'y':'ies'),W.newQ.map(q=>esc(q.client||q.job||'')).join(', '))]:[]),
+    ...(W.visitsDone.length?[li(W.visitsDone.length+' site visit'+(W.visitsDone.length===1?'':'s')+' done',W.visitsDone.map(q=>esc(q.client||'')).join(', '))]:[])],'Nothing logged this week.');
+  const jobs=W.overBudget.length?sec('Jobs to watch',W.overBudget.map(x=>`<li class="item"><div class="item-main"><strong>${esc(x.p.name)}</strong><div class="sub">spent ${money0(x.j.spent)} of ${money0(x.j.price)}${x.j.fcMargin!=null?' · heading for '+pctTxt(x.j.fcMargin)+' margin':''}</div></div><div class="item-act"><button type="button" class="btn sm ghost" data-act="openProject" data-id="${x.p.id}">Open</button></div></li>`),''):'';
+  // the week after the summary week: what's booked in
+  const isLast=wk===addDays(thisWk,-7);const nx=isLast?today:addDays(wk,7),nxEnd=addDays(nx,6),inN=d=>d&&d>=nx&&d<=nxEnd;const up=[];
+  list('quotes').filter(q=>q.visitDate&&!q.visitDone&&inN(q.visitDate)).forEach(q=>up.push([q.visitDate+(q.visitTime||''),li('Site visit · '+esc(q.client||''),dayLabel(q.visitDate,today)+(q.visitTime?' '+esc(q.visitTime):'')+(q.site?' · '+esc(q.site):''))]));
+  for(let i=0;i<7;i++){const dd=addDays(nx,i);hireOnDay(dd).forEach(h=>up.push([dd+(h.time||''),li((/^Collect/.test(h.k)?'⬆ ':'⬇ ')+esc(h.k)+' · '+esc(h.nm),dayLabel(dd,today)+(h.time?' '+esc(h.time):'')+(h.b.customer?' · '+esc(h.b.customer):''))]));}
+  list('projects').filter(p=>p.status!=='Complete'&&inN(p.startDate)).forEach(p=>up.push([p.startDate,li('Job starts · '+esc(p.name||''),dayLabel(p.startDate,today)+(p.site?' · '+esc(p.site):''))]));
+  const coming=sec(isLast?'Coming up — next 7 days':'The week after',up.sort((a,b)=>a[0].localeCompare(b[0])).map(x=>x[1]),'Nothing booked in yet.');
+  const mk=typeof postReadyList==='function'?postReadyList():'';
+  return `<div class="head"><div>${nav}<p class="sub">Mon ${fmtD(wk)} – Sun ${fmtD(W.end)}${XERO.loaded?'':' · Xero figures load when you\u2019re connected'}</p></div></div>${tiles}${enq}${jobs}${mk}${coming}`;
+};
 views.bin=()=>{
   const jobs=binnedJobs();
   const emptyCtl=jobs.length?(ui.confirm==='bin-empty'
@@ -3078,6 +3122,9 @@ const actions={
     if(v==='off'){ui.bookOpen=true;go('crew','timeoff-from');return;}
     if(v==='inv'){ui.fold=ui.fold||{};ui.fold.newInv=true;go('invoices','invoice-number');return;}},
   openCamera(d){openCamera(d.id);},
+  postMake(d){socialOpen(d.id,false,{auto:true});},
+  postSkip(d){write('projects',d.id,'update',{postSkip:todayISO()});toast('Skipped — it\u2019ll come back when there are new photos');},
+  sumWk(d){const thisWk=mondayOf(todayISO());const cur=ui.sumWk||addDays(thisWk,-7);const n=addDays(cur,+d.d);ui.sumWk=n>thisWk?thisWk:n;},
   enqView(d){if(!ui.enqView){ui.listY=window.scrollY;try{history.pushState({enq:d.id},'',location.hash||'#quotes');}catch(e){}}ui.enqView=d.id;ui.siteQ=d.id;ui.tab='quotes';window.scrollTo(0,0);},
   enqBack(){if(history.state&&history.state.enq){history.back();return;}enqClose();},
   async sharePhotos(d){const q=S.quotes[d.id]&&{...S.quotes[d.id],id:d.id};if(!q||!(q.photos||[]).length||typeof signDocUrl!=='function')return;let st=EQPH[q.id];if(st&&st.busy)return;
@@ -4211,6 +4258,10 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:11,d:'12 Dec 2026',items:[
+    {who:'director',t:'\ud83d\udcca Week summary (under More): last week\u2019s quotes sent, won and lost, money in, what\u2019s owed, hire, labour, jobs to watch and what\u2019s coming up in the next 7 days. A phone alert with the headline numbers comes every Monday at 7am \u2014 tap it to open the summary.'},
+    {who:'director',t:'\ud83d\udcf8 Ready to post on Today: jobs with fresh photos show up by themselves. Tap Make post \u2014 the newest photos are already picked and the caption written \u2014 then Post to Instagram or LinkedIn. Once posted (or skipped) it drops off until there are new photos.'},
+    {who:'director',t:'Enquiries: the numbers now include quotes you send from Xero, Site visits booked only counts ones still to come (and flags any past visits not marked done).'}]},
   {v:10,d:'11 Dec 2026',items:[
     {who:'director',t:'Enquiries: tap the client\u2019s name (Open \u203a) or the photo strip to open that enquiry on its own page \u2014 details, notes, photos and the next step in one place. Tap a photo to see it full screen and swipe through. \u2039 All enquiries takes you back where you were.'},
     {who:'director',t:'Enquiries: \ud83d\udce4 Export / copy photos under the site visit photos \u2014 save them to your camera roll, copy them to paste anywhere, or send them to a sub (e.g. tarmac) by WhatsApp or email with the site address and your notes, never the client\u2019s name or number. On a computer it downloads them.'},
@@ -5558,7 +5609,7 @@ function socCaption(plat,c){
     +tags.join(' ');
 }
 const SOC_PHONE=[];   // photos picked from the phone for this post (not uploaded anywhere)
-function socialOpen(pid,keep){
+function socialOpen(pid,keep,o){o=o||{};
   const p=(pid&&S.projects[pid])||{name:'',site:'',status:''};
   const old=document.getElementById('socov');if(old)old.remove();
   if(!keep)SOC_PHONE.length=0;
@@ -5624,6 +5675,7 @@ function socialOpen(pid,keep){
   const post=pl=>{
     const text=capFor(pl),fs=files(),name=pl==='li'?'LinkedIn':'Instagram';
     if(pl==='ig'&&!fs.length){toast('Pick at least one photo for Instagram');return;}
+    if(pid&&S.projects[pid]){const q=S.projects[pid];write('projects',pid,'update',{postedAt:todayISO(),postedOn:{...(q.postedOn||{}),[pl]:todayISO()}});}
     socCopy(text);
     if(desk){
       const url=pl==='li'?'https://www.linkedin.com/feed/?shareActive=true&text='+encodeURIComponent(text):'https://www.instagram.com/';
@@ -5646,7 +5698,7 @@ function socialOpen(pid,keep){
     if(t.hasAttribute('data-scopy')){socCopy(cap.value).then(ok=>toast(ok?(st.plat==='li'?'LinkedIn':'Instagram')+' caption copied':'Couldn’t copy — select the caption and copy it'));return;}
     if(t.dataset.spost){if(t.disabled)return;post(t.dataset.spost);return;}
   });
-  $('[data-sjob]').addEventListener('change',e=>socialOpen(e.target.value,true));
+  $('[data-sjob]').addEventListener('change',e=>socialOpen(e.target.value,true,{auto:true}));
   const addFiles=list=>{
     const fs=[...(list||[])].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|heic|webp)$/i.test(f.name));
     fs.forEach(f=>{const key='p:'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const u=URL.createObjectURL(f);
@@ -5666,7 +5718,10 @@ function socialOpen(pid,keep){
   // day works sheets filed under this job: its linked Dayworks folder (p.dwJob) or its own name
   const keys=new Set([dwKey(p),String(p.name||'').trim().toLowerCase()].filter(Boolean));
   const ids=(DWDATA.sheets||[]).filter(x=>keys.has(String(x.project||'').trim().toLowerCase())).slice(0,60).map(x=>x.id);
-  const fin=()=>{items.sort((a,b)=>String(b.date).localeCompare(String(a.date)));SOC_PHONE.forEach(it=>{st.blob[it.key]=it.blob;});st.items=SOC_PHONE.concat(items);st.sel=SOC_PHONE.map(x=>x.key).slice(0,10);st.loading=false;drawGrid();showCap();};
+  const fin=()=>{items.sort((a,b)=>String(b.date).localeCompare(String(a.date)));SOC_PHONE.forEach(it=>{st.blob[it.key]=it.blob;});st.items=SOC_PHONE.concat(items);st.sel=SOC_PHONE.map(x=>x.key).slice(0,10);
+    // from "Ready to post": tick the newest photos since the last post (up to 6) so it's ready to go
+    if(o.auto&&!st.sel.length&&items.length){const since=postMark(p);const fresh=items.filter(x=>String(x.date||'')>since);(fresh.length?fresh:items).slice(0,6).forEach(it=>{st.sel.push(it.key);getBlob(it);});}
+    st.loading=false;drawGrid();showCap();};
   if(!pid){fin();return;}
   st.nSheets=ids.length;
   if(!ids.length||!SB){fin();return;}
@@ -5676,6 +5731,20 @@ function socialOpen(pid,keep){
         let u=null;items.push({key:'s:'+s.id+':'+i,date:s.work_date||'',url:()=>u||(u=a.data?Promise.resolve(a.data):dwSignPath(a.path))});});});
     fin();}).catch(()=>fin());
 }
+/* ---- "Ready to post": jobs with fresh photos since their last post (or last skip) ----
+   Counts photos on day works sheets from the last 3 weeks + photos added to the job's documents. */
+const SOCQ={loaded:false,busy:false,rows:[]};
+function socQLoad(){if(SOCQ.loaded||SOCQ.busy||!SB||DWME.role!=='director')return;SOCQ.busy=true;
+  SB.from('sheets').select('project,work_date,att:data->attachments').gte('work_date',addDays(todayISO(),-21)).then(r=>{SOCQ.busy=false;SOCQ.loaded=true;
+    SOCQ.rows=((r&&r.data)||[]).map(x=>({key:String(x.project||'').trim().toLowerCase(),date:x.work_date||'',n:(Array.isArray(x.att)?x.att:[]).filter(a=>a&&a.kind==='image').length})).filter(x=>x.n);schedule();}).catch(()=>{SOCQ.busy=false;});}
+const postMark=p=>[p.postedAt||'',p.postSkip||''].sort().pop();
+function postQueue(){socQLoad();const since21=addDays(todayISO(),-21);
+  return list('projects').filter(p=>p&&p.name&&!p.binned&&!/^(pricing|quoted)$/i.test(p.status||'')).map(p=>{const m=postMark(p);const keys=new Set([dwKey(p),String(p.name||'').trim().toLowerCase()]);
+    const sh=SOCQ.rows.filter(x=>keys.has(x.key)&&x.date>m);const dc=(p.docs||[]).filter(d=>d&&/\.(jpe?g|png|webp|heic)$/i.test(d.name||'')&&String(d.added||'')>m&&String(d.added||'')>=since21);
+    const n=sh.reduce((t,x)=>t+x.n,0)+dc.length;const last=[...sh.map(x=>x.date),...dc.map(d=>d.added)].sort().pop()||'';return {p,n,last};})
+    .filter(x=>x.n>=3).sort((a,b)=>String(b.last).localeCompare(String(a.last))).slice(0,3);}
+function postReadyList(compact){const Q=postQueue();if(!Q.length)return '';
+  return `<section class="panel"><div class="panel-h"><h3>📸 Ready to post</h3><span class="sub">fresh job photos — one tap makes the post</span></div><ul class="items">${Q.map(x=>`<li class="item"><div class="item-main"><strong>${esc(x.p.name)}</strong><div class="sub">${x.n} new photo${x.n===1?'':'s'}${x.last?' · latest '+esc(fmtD(String(x.last).slice(0,10),true)):''}${x.p.postedAt?' · last posted '+esc(fmtD(x.p.postedAt,true)):''}</div></div><div class="item-act"><button type="button" class="btn sm" data-act="postMake" data-id="${x.p.id}">Make post</button><button type="button" class="btn sm ghost" data-act="postSkip" data-id="${x.p.id}" aria-label="Not this one">Skip</button></div></li>`).join('')}</ul></section>`;}
 function socCopy(t){try{if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(t).then(()=>true,()=>socCopyOld(t));}catch(e){}return Promise.resolve(socCopyOld(t));}
 function socCopyOld(t){try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;left:-9999px';document.body.appendChild(a);a.select();const ok=document.execCommand('copy');a.remove();return ok;}catch(e){return false;}}
 const pdfKitScript=(name,sel)=>{preloadPdfLibs();return '<script>('+pdfKit.toString()+')('+JSON.stringify(String(name||'Document'))+','+JSON.stringify(sel)+');<\/script>';};
