@@ -5586,6 +5586,17 @@ window.__makePdf=function(html,sel,noImg){
         const J=L.j.jsPDF,pdf=new J({unit:'mm',format:'a4'}),W=190,H=277;let first=true;
         const els=[...d.querySelectorAll(sel)];if(!els.length)throw new Error('empty');
         els.forEach(el=>{el.style.width='760px';el.style.maxWidth='760px';el.style.margin='0';});
+        // html2canvas ignores object-fit, so a "crop to fit" photo gets STRETCHED into its box. Swap each such
+        // picture for a box with the photo as a cover/contain background (which it draws properly), same size.
+        const fw=f.contentWindow;[...d.images].forEach(i=>{try{const cs=fw.getComputedStyle(i),fit=cs.objectFit;if(fit!=='cover'&&fit!=='contain')return;
+          const r=i.getBoundingClientRect();if(!r.width||!r.height||!i.naturalWidth)return;const v=d.createElement('div');
+          ['marginTop','marginRight','marginBottom','marginLeft','borderTopLeftRadius','borderTopRightRadius','borderBottomLeftRadius','borderBottomRightRadius',
+           'borderTopWidth','borderRightWidth','borderBottomWidth','borderLeftWidth','borderTopStyle','borderRightStyle','borderBottomStyle','borderLeftStyle',
+           'borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','verticalAlign','alignSelf'].forEach(k=>{v.style[k]=cs[k];});
+          v.style.boxSizing='border-box';v.style.width=r.width+'px';v.style.height=r.height+'px';v.style.flex='0 0 auto';
+          v.style.display=cs.display==='inline'?'inline-block':cs.display;
+          v.style.backgroundImage='url("'+String(i.currentSrc||i.src).replace(/"/g,'%22')+'")';v.style.backgroundSize=fit;
+          v.style.backgroundPosition=cs.objectPosition||'50% 50%';v.style.backgroundRepeat='no-repeat';i.replaceWith(v);}catch(e){}});
         return els.reduce((pr,el)=>pr.then(()=>L.h(el,{scale:2,useCORS:true,backgroundColor:'#ffffff',logging:false}).then(cv=>{
           const ph=Math.floor(cv.width*H/W);
           for(let y=0;y<cv.height;y+=ph){const h=Math.min(ph,cv.height-y),part=document.createElement('canvas');part.width=cv.width;part.height=h;part.getContext('2d').drawImage(cv,0,y,cv.width,h,0,0,cv.width,h);
