@@ -149,7 +149,7 @@ body:has(.enq-bar) #fab{display:none}
 .hc-row{display:flex;align-items:center;gap:12px;padding:12px 2px;border-top:1px solid var(--line);font-size:1.05rem;cursor:pointer}.hc-row:first-of-type{border-top:0}
 .hc-row input[type=checkbox],.hc-row input[type=radio]{width:24px;height:24px;flex:0 0 auto;margin:0}
 .hc-fuel{flex-wrap:wrap}.hc-fuel>span{flex:1 1 100%}.hc-fuel label{display:flex;align-items:center;gap:8px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
-.hp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hp-fuel-h{display:flex;flex-direction:column;margin:0 0 8px}
 .hp-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:4/3;border:2px dashed var(--line);border-radius:10px;overflow:hidden;position:relative;cursor:pointer;background:var(--sunk)}
 .hp-tile.ok{border-style:solid;border-color:#2e7d32}.hp-tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hp-ic{font-size:1.8rem}.hp-l{position:relative;z-index:1;font-weight:700;font-size:.9rem;background:rgba(255,255,255,.88);border-radius:6px;padding:2px 8px}
@@ -2429,7 +2429,9 @@ const HIREIMG={};
 /* ===== shared delivery / collection checklist (driver's app AND directors' office) =====
    env = {uid, jobs(), render(), upload(path,blob), sign(path), send(job,data), after()} */
 const HR={open:null,drafts:{},img:{}};
-const HSIDES=['Front','Back','Left side','Right side'];
+const HSIDES=['Front','Back','Left side','Right side','Fuel gauge'];
+const HFUEL=4;   // the fuel-gauge photo — proof to the customer of the fuel level (skip only if the machine has no gauge)
+const hrNeedSides=(d,mi)=>HSIDES.map((x,i)=>i).filter(i=>i!==HFUEL||!(d.nogauge&&d.nogauge[mi]));
 const hrKey=j=>j.id+'__'+j.kind;
 const hrEnv=()=>document.body.classList.contains('crew-mode')?window.__hrCrewEnv:HR_OFFICE;
 function hrDraft(k){if(!HR.drafts[k]){let d=null;try{d=JSON.parse(localStorage.getItem('dc-hd-'+k)||'null');}catch(e){}HR.drafts[k]=d||{done:false,fuel:'',note:'',photos:{},sig:'',signer:'',nosig:false};}return HR.drafts[k];}
@@ -2437,7 +2439,7 @@ function hrKeep(k){const d=HR.drafts[k];if(!d)return;const keep={...d,photos:{}}
 const hrMaps=a=>(/iPhone|iPad|iPod/i.test(navigator.userAgent)?'https://maps.apple.com/?q=':'https://www.google.com/maps/search/?api=1&query=')+encodeURIComponent(a||'');
 const hrDay=d=>{if(!d)return '';const t=todayISO();if(d===t)return 'Today';if(d===addDays(t,1))return 'Tomorrow';if(d<t)return 'Overdue · '+fmtD(d,true);return fmtD(d,true);};
 const hrMachines=j=>(j.machines&&j.machines.length?j.machines:['Machine']);
-function hrReady(j){const d=hrDraft(hrKey(j)),ms=hrMachines(j);const need=ms.length*HSIDES.length;const got=ms.reduce((n,m,mi)=>n+HSIDES.filter((x,si)=>d.photos[mi+'|'+si]&&d.photos[mi+'|'+si].path).length,0);
+function hrReady(j){const d=hrDraft(hrKey(j)),ms=hrMachines(j);const need=ms.reduce((n,m,mi)=>n+hrNeedSides(d,mi).length,0);const got=ms.reduce((n,m,mi)=>n+hrNeedSides(d,mi).filter(si=>d.photos[mi+'|'+si]&&d.photos[mi+'|'+si].path).length,0);
   const signed=d.nosig||(!!d.sig&&!!(d.signer||'').trim());return {d,need,got,signed,ok:d.done&&!!d.fuel&&got===need&&signed};}
 function hrView(env,title,intro){
   if(!env)return '';
@@ -2452,7 +2454,7 @@ function hrView(env,title,intro){
       <button type="button" class="btn hj-go" data-hgo="${esc(hrKey(j))}">${del?'Start delivery checklist':'Start collection checklist'}</button></div></li>`;};
   return `<div class="head"><div><h2>${esc(title)}</h2><p class="sub">${intro||'Plant to drop off and collect. Tap the address for directions, then do the checklist on site.'}</p></div></div><section class="panel">${rows.length?`<ul class="items">${rows.map(card).join('')}</ul>`:empty('Nothing to move','When plant is booked out with you as the driver, it shows here.')}</section>`;
 }
-function hrLeft(j,R){const del=j.kind==='delivery',d=R.d;const left=[!d.done?'tick '+(del?'delivered':'collected'):'',!d.fuel?'answer the fuel':'',R.got<R.need?(R.need-R.got)+' photo'+(R.need-R.got>1?'s':'')+' to take':'',!R.signed?'customer signature':''].filter(Boolean);
+function hrLeft(j,R){const del=j.kind==='delivery',d=R.d;const left=[!d.done?'tick '+(del?'delivered':'collected'):'',!d.fuel?'answer the fuel':'',R.got<R.need?(R.need-R.got)+' photo'+(R.need-R.got>1?'s':'')+' to take'+(hrMachines(j).some((m,mi)=>hrNeedSides(d,mi).includes(HFUEL)&&!(d.photos[mi+'|'+HFUEL]&&d.photos[mi+'|'+HFUEL].path))?' (incl. fuel gauge)':''):'',!R.signed?'customer signature':''].filter(Boolean);
   return left.length?'Still to do: '+left.join(' · '):'All done — ready to send.';}
 function hrCheckView(j){return '<div class="hr-wrap">'+hrCheckView0(j)+'</div>';}
 function hrCheckView0(j){
@@ -2472,7 +2474,7 @@ function hrCheckView0(j){
     <label class="hc-row"><input type="checkbox" data-hdone="${esc(k)}"${d.done?' checked':''}> <span>${del?'Delivered to site':'Collected from site'}</span></label>
     ${fuelQ}
   </div></section>
-  ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">photo of all 4 sides</span></div><div class="panel-b hp-grid">${HSIDES.map((x,si)=>tile(mi,si)).join('')}</div><div class="panel-b" style="padding-top:0"><label class="f full hh"><span>Hours meter reading (optional)</span><input id="hh-${esc(k)}-${mi}" inputmode="decimal" placeholder="e.g. 1234.5" data-hhours="${esc(k)}" data-m="${mi}" value="${esc((d.hours||{})[mi]||'')}"></label></div></section>`).join('')}
+  ${ms.map((m,mi)=>`<section class="panel"><div class="panel-h"><h3>${esc(m)}</h3><span class="sub">all 4 sides + the fuel gauge</span></div><div class="panel-b hp-grid">${HSIDES.slice(0,HFUEL).map((x,si)=>tile(mi,si)).join('')}</div><div class="panel-b hp-fuel" style="padding-top:0"><div class="hp-fuel-h"><b>⛽ Fuel gauge</b><span class="sub">close-up so the customer can see the level</span></div>${(d.nogauge||{})[mi]?'':`<div class="hp-grid">${tile(mi,HFUEL)}</div>`}<label class="hc-row" style="margin-top:6px"><input type="checkbox" data-hnogauge="${esc(k)}" data-m="${mi}"${(d.nogauge||{})[mi]?' checked':''}> <span>No fuel gauge on this machine</span></label></div><div class="panel-b" style="padding-top:0"><label class="f full hh"><span>Hours meter reading (optional)</span><input id="hh-${esc(k)}-${mi}" inputmode="decimal" placeholder="e.g. 1234.5" data-hhours="${esc(k)}" data-m="${mi}" value="${esc((d.hours||{})[mi]||'')}"></label></div></section>`).join('')}
   <section class="panel"><div class="panel-b"><label class="f full"><span>Anything to note? (damage, marks)</span><textarea id="hs-note-${esc(k)}" rows="2" data-hnote="${esc(k)}">${esc(d.note||'')}</textarea></label></div></section>
   ${sigBox}
   <section class="panel"><div class="panel-b"><p class="sub" style="margin:0 0 8px" data-hleft>${esc(hrLeft(j,R))}</p>
@@ -2496,16 +2498,17 @@ async function hrPhoto(k,mi,si,file){const env=hrEnv();if(!env)return;const d=hr
 async function hrOpen(k){const env=hrEnv();if(!env)return;HR.open=k;env.render();window.scrollTo(0,0);const d=hrDraft(k);const need=Object.values(d.photos).map(x=>x&&x.path).filter(p=>p&&!HR.img[p]);
   if(need.length){await Promise.all(need.map(p=>env.sign(p).then(r=>{if(r&&r.data&&r.data.signedUrl)HR.img[p]=r.data.signedUrl;}).catch(()=>{})));env.render();}}
 function hrSend(k){const env=hrEnv();if(!env)return;const j=(env.jobs()||[]).find(x=>hrKey(x)===k);if(!j)return;const R=hrReady(j);if(!R.ok){toast('Finish the checklist first');return;}const d=R.d;
-  const photos=[];hrMachines(j).forEach((m,mi)=>HSIDES.forEach((x,si)=>{const ph=d.photos[mi+'|'+si];if(ph&&ph.path)photos.push({machine:m,side:x,path:ph.path});}));
+  const photos=[];hrMachines(j).forEach((m,mi)=>hrNeedSides(d,mi).forEach(si=>{const ph=d.photos[mi+'|'+si];if(ph&&ph.path)photos.push({machine:m,side:HSIDES[si],path:ph.path});}));
+  const noGauge=hrMachines(j).filter((m,mi)=>(d.nogauge||{})[mi]);
   const b=document.querySelector('[data-hsend]');if(b){b.disabled=true;b.textContent='Sending…';}
   const hours=hrMachines(j).map((m,mi)=>({machine:m,reading:String((d.hours||{})[mi]||'').trim()})).filter(h=>h.reading);
-  const data={done:true,fuel:d.fuel,note:(d.note||'').trim(),photos,hours,signature:d.nosig?'':d.sig,signer:d.nosig?'':(d.signer||'').trim(),nosig:!!d.nosig};
+  const data={done:true,fuel:d.fuel,note:(d.note||'').trim(),photos,hours,signature:d.nosig?'':d.sig,signer:d.nosig?'':(d.signer||'').trim(),nosig:!!d.nosig,...(noGauge.length?{noGauge}:{})};
   Promise.resolve().then(()=>env.send(j,data)).then(()=>{try{localStorage.removeItem('dc-hd-'+k);}catch(e){}delete HR.drafts[k];HR.open=null;toast(j.kind==='delivery'?'Delivery logged — the office has it':'Collection logged — the office has it');return env.after();})
     .catch(()=>{toast('Not sent — check your signal and try again');env.render();});}
 /* tap a photo tile: the in-app camera (with 0.5x wide angle) runs through that machine's sides, then closes */
 function hrCam(k,mi,si){const env=hrEnv();if(!env)return;const d=hrDraft(k);const j=(env.jobs()||[]).find(x=>hrKey(x)===k);const m=j?hrMachines(j)[mi]:'';
-  const q=[si].concat(HSIDES.map((x,i)=>i).filter(i=>i!==si&&!(d.photos[mi+'|'+i]&&d.photos[mi+'|'+i].path)));let done=0;
-  openCamera(null,{label:()=>q.length?(m?m+' · ':'')+HSIDES[q[0]]+' — '+(done+1)+' of '+(done+q.length):'All sides done',
+  const q=[si].concat(hrNeedSides(d,mi).filter(i=>i!==si&&!(d.photos[mi+'|'+i]&&d.photos[mi+'|'+i].path)));let done=0;
+  openCamera(null,{label:()=>q.length?(m?m+' · ':'')+HSIDES[q[0]]+' — '+(done+1)+' of '+(done+q.length):'All photos done',
     onFile:fs=>fs.forEach(f=>{const s=q.shift();if(s!=null){done++;hrPhoto(k,mi,s,f);}}),
     after:()=>!q.length,onClose:()=>env.render()});}
 document.addEventListener('click',e=>{const t=e.target;if(!t||!t.closest)return;
@@ -2518,6 +2521,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t||!t.hasAttribute)r
   if(t.hasAttribute('data-hphoto')){const f=t.files&&t.files[0];t.value='';if(f)hrPhoto(t.getAttribute('data-hphoto'),+t.getAttribute('data-m'),+t.getAttribute('data-s'),f);return;}
   if(t.hasAttribute('data-hdone')){const k=t.getAttribute('data-hdone');hrDraft(k).done=t.checked;hrKeep(k);if(env)env.render();return;}
   if(t.hasAttribute('data-hfuel')){const k=t.getAttribute('data-hfuel');hrDraft(k).fuel=t.type==='checkbox'?(t.checked?'full':''):t.value;hrKeep(k);if(env)env.render();return;}
+  if(t.hasAttribute('data-hnogauge')){const k=t.getAttribute('data-hnogauge');const d=hrDraft(k);d.nogauge={...(d.nogauge||{}),[t.getAttribute('data-m')]:t.checked};hrKeep(k);if(env)env.render();return;}
   if(t.hasAttribute('data-hnosig')){const k=t.getAttribute('data-hnosig');hrDraft(k).nosig=t.checked;hrKeep(k);if(env)env.render();return;}});
 document.addEventListener('input',e=>{const t=e.target;if(!t||!t.hasAttribute)return;
   if(t.hasAttribute('data-hnote')){const k=t.getAttribute('data-hnote');hrDraft(k).note=t.value;hrKeep(k);return;}
@@ -2614,9 +2618,11 @@ async function hireNotePrint(b,kind){const c=hireCheck(b.id,kind);if(!c){toast('
   if(typeof signDocUrl==='function')await Promise.all(ph.filter(x=>!HIREIMG[x.path]).map(x=>signDocUrl(x.path).then(u=>{const v=u&&(u.signedUrl||(u.data&&u.data.signedUrl)||u);if(typeof v==='string')HIREIMG[x.path]=v;}).catch(()=>{})));
   const [on,off,col]=hdWhen(b);const when=new Date(c.at);const hrs=(c.hours||[]).filter(h=>h&&h.reading!=='');
   const B=hireBill(b);
+  const fg=ph.filter(x=>x.side==='Fuel gauge');
   const inner=hdWrap(hdHead(kind==='delivery'?'HIRE — DELIVERY NOTE':'HIRE — COLLECTION NOTE',`Ref ${esc(hireRef(b))} · ${when.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})} ${when.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}`)
     +hdBox([['Customer',esc(b.customer||'')],['Site',esc(b.site||'')],['Equipment',esc(hireLineNames(b).join(', '))],['On hire',on],['Off hire',off],['Collection',col],['Hire price',kind==='delivery'&&!b.rolling&&num(b.price)?money(num(b.price))+' + VAT':''],[kind==='delivery'?'Delivered by':'Collected by',esc(String(c.by||'').trim().split(/\s+/)[0])],['Fuel',c.fuel==='full'?'Full':c.fuel==='not_full'?'Not full':''],['Hours meter',hrs.map(h=>esc(h.machine)+': '+esc(h.reading)).join(' · ')],['Notes',esc(c.note||'')]])
-    +(ph.length?`<div style="padding:12px 24px 0"><div style="font-weight:700;color:${HD.navy};margin-bottom:6px">Condition photos</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${ph.map(x=>`<div style="font-size:10px;color:${HD.muted}">${HIREIMG[x.path]?`<img src="${esc(HIREIMG[x.path])}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;border:1px solid ${HD.line}">`:''}${esc((x.machine?x.machine+' · ':'')+(x.side||''))}</div>`).join('')}</div></div>`:'')
+    +(fg.length?`<div style="padding:12px 24px 0"><div style="font-weight:700;color:${HD.navy};margin-bottom:6px">Fuel level at ${kind==='delivery'?'delivery':'collection'}${c.fuel==='full'?' — full':c.fuel==='not_full'?' — not full':''}</div><div style="display:grid;grid-template-columns:repeat(${Math.min(2,fg.length)},minmax(0,260px));gap:10px">${fg.map(x=>`<div style="font-size:11px;color:${HD.muted}">${HIREIMG[x.path]?`<img src="${esc(HIREIMG[x.path])}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;border:1px solid ${HD.line}">`:''}Fuel gauge${x.machine?' · '+esc(x.machine):''}</div>`).join('')}</div></div>`:'')
+    +(ph.filter(x=>x.side!=='Fuel gauge').length?`<div style="padding:12px 24px 0"><div style="font-weight:700;color:${HD.navy};margin-bottom:6px">Condition photos</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">${ph.filter(x=>x.side!=='Fuel gauge').map(x=>`<div style="font-size:10px;color:${HD.muted}">${HIREIMG[x.path]?`<img src="${esc(HIREIMG[x.path])}" style="width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:4px;border:1px solid ${HD.line}">`:''}${esc((x.machine?x.machine+' · ':'')+(x.side||''))}</div>`).join('')}</div></div>`:'')
     +(kind==='delivery'?`<div style="margin:14px 24px 0;background:${HD.band};border-radius:8px;padding:12px 14px;font-size:11.5px;white-space:pre-line"><b style="color:${HD.navy}">Hire terms</b>\n${esc(cfg.terms.replace(/\{fuel\}/g,cfg.fuel.toFixed(2)))}</div>`:'')
     +`<div style="margin:14px 24px 0;display:flex;gap:20px;align-items:flex-end;flex-wrap:wrap"><div>${c.signature?`<img src="${esc(c.signature)}" style="height:70px;border-bottom:1px solid ${HD.ink}">`:`<div style="height:70px;width:220px;border-bottom:1px solid ${HD.ink}"></div>`}<div style="font-size:12px;color:${HD.muted}">${c.signer?'Signed by '+esc(c.signer)+(kind==='delivery'?' — accepts the equipment in the condition shown and the hire terms':' — confirms the collection'):c.nosig?'Customer not on site to sign':'Customer signature'}</div></div></div>`
     +`<div style="margin:16px 24px 0;color:${HD.muted};font-size:12px">D&amp;C Groundworks &amp; Civils Ltd · dandcgroundworks.com</div>`);
@@ -4336,6 +4342,10 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:12,d:'14 Dec 2026',items:[
+    {who:'driver',t:'\u26fd Hire checklists now ask for a close-up photo of each machine\u2019s fuel gauge, on delivery and on collection \u2014 it\u2019s the customer\u2019s proof of the fuel level. Tick \u201cNo fuel gauge on this machine\u201d if it hasn\u2019t got one.'},
+    {who:'director',t:'\u26fd Hire: the driver now photographs each machine\u2019s fuel gauge on delivery and collection. It shows as its own \u201cFuel level\u201d section on the customer\u2019s delivery and collection notes, and side by side in Compare.'},
+    {who:'director',t:'Enquiries: once a quote is marked Quoted you can set the date it was actually sent (Quote sent on), so the numbers and the Monday summary land in the right week.'}]},
   {v:11,d:'12 Dec 2026',items:[
     {who:'director',t:'\ud83d\udcb7 Business costs (Team page) now run on your REAL overheads from Xero \u2014 the last 12 months of running costs, refreshed every sync. Directors\u2019 pay and entertainment are left out; untick any other line. Overheads are now spread over billable days only (85%, change it under % of days billable), the same as your spreadsheet.'},
     {who:'director',t:'\ud83d\udcca Week summary (under More): last week\u2019s quotes sent, won and lost, money in, what\u2019s owed, hire, labour, jobs to watch and what\u2019s coming up in the next 7 days. A phone alert with the headline numbers comes every Monday at 7am \u2014 tap it to open the summary.'},
