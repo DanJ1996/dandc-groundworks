@@ -81,6 +81,7 @@ tr.inactive td{opacity:.55}
 .lab-hist{margin-top:10px}.lab-wk{display:flex;justify-content:space-between;width:100%;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card,#fff);font:inherit;cursor:pointer;min-height:40px}
 .bc-list .item{gap:8px;flex-wrap:wrap}.bc-name{width:100%;min-width:140px}.bc-amt{display:flex;align-items:center;gap:6px}.bc-amt .rt{width:6.5em}
 .bc-grp{margin:0 0 10px}.bc-grp-h{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.hol-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;margin:0 0 4px;-webkit-overflow-scrolling:touch}.hol-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.hol-chip.on{background:var(--navy,#273E57);color:#fff;border-color:transparent}.hol-n{background:var(--good,#2e7d32);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px}.hol-chip.on .hol-n{background:#fff;color:var(--navy,#273E57)}.hol-clash{color:#b45309;font-weight:600}.hol-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 14px;padding:12px 14px;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px}.hol-sum b{flex:1 1 100%;font-size:17px}.hol-sum span{color:var(--muted)}.hol-sum .hol-w{color:#b45309;font-weight:600}.hol-sum .btn{margin-left:auto}.hol-dec summary{list-style:none}.hol-dec summary::-webkit-details-marker{display:none}
 .bc-off .bc-xn{text-decoration:line-through;opacity:.6}.bc-off .amt{opacity:.5}
 .xpl{list-style:none;margin:0;padding:0}.xpl-r{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}.xpl-r input{width:18px;height:18px;margin:2px 0 0}.xpl-a{text-align:right;display:flex;flex-direction:column;white-space:nowrap}.xpl-use{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-weight:600}.xpl-use input{width:18px;height:18px}
 .lab-plant{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-weight:600}.lab-plant input{width:20px;height:20px}
@@ -1209,11 +1210,16 @@ const cdCard=(c,today,acts)=>{const k=cdKind(c.kind),e=cdEnd(c),n=dayDiff(e,c.fr
   return `<li class="cdcard${e<today?' past':''}" style="--c:var(${k[2]})"><div class="cd-date"><span class="cd-dow">${DOW[(f.getUTCDay()+6)%7]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="cd-body"><div class="cd-top"><span class="cd-kind">${esc(k[1])}</span>${w?`<span class="cd-when">${esc(w)}</span>`:''}</div><div class="cd-title">${esc(c.title||k[1])}</div><div class="cd-meta">${esc(span)}${t?' · '+esc(t):''}</div>${c.place?`<div class="cd-meta">${esc(c.place)}${mapLink(c.place)}</div>`:''}${c.note?`<div class="cd-note">${esc(c.note)}</div>`:''}${acts?`<div class="cd-acts">${acts}</div>`:''}</div></li>`;};
 /* Holiday request as the same card: status as the coloured type, who (or "Time off") as the
    title, full span + day count, note, who decided it, then the buttons. */
+/* Mon–Fri days in a holiday (weekends don't count); a part day counts as ½ */
+const holEnd=h=>(h.to&&h.to>=h.from)?h.to:h.from;
+const holWorkDays=h=>{if(!h||!h.from)return 0;if((h.time||'').trim()&&holEnd(h)===h.from)return 0.5;let n=0;const d=parse(h.from),e=parse(holEnd(h));for(let i=0;i<400&&d<=e;i++){const w=d.getUTCDay();if(w!==0&&w!==6)n++;d.setUTCDate(d.getUTCDate()+1);}return n;};
+const holKey=n=>String(n||'').trim().toLowerCase().split(/\s+/)[0]||'';
+const holSame=(a,b)=>{const x=holKey(a),y=holKey(b);return !!x&&!!y&&(x===y||x.startsWith(y)||y.startsWith(x));};
 const holCard=(h,today,title,acts)=>{const st=h.status==='approved'?['Approved','--good']:h.status==='declined'?['Declined','--bad']:['Pending','--warn'];
   const e=(h.to&&h.to>=h.from)?h.to:h.from,n=dayDiff(e,h.from)+1,f=parse(h.from),t=String(h.time||'').trim();
-  const span=n>1?`${cdFull(h.from)} → ${cdFull(e)} · ${n} days`:cdFull(h.from)+(t?' · part day, '+t:' · 1 day');
+  const wd=holWorkDays(h),span=n>1?`${cdFull(h.from)} → ${cdFull(e)} · ${wd} working day${wd===1?'':'s'}`:cdFull(h.from)+(t?' · part day, '+t:' · 1 day');
   const d=dayDiff(h.from,today),w=(d<=0&&e>=today)?'Off now':d===0?'Today':d===1?'Tomorrow':d>1?'In '+d+' days':'';
-  return `<li class="cdcard${e<today?' past':''}" style="--c:var(${st[1]})"><div class="cd-date"><span class="cd-dow">${DOW[(f.getUTCDay()+6)%7]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="cd-body"><div class="cd-top"><span class="cd-kind">${esc(st[0])}</span>${w?`<span class="cd-when">${esc(w)}</span>`:''}</div><div class="cd-title">${esc(title)}</div><div class="cd-meta">${esc(span)}</div>${h.note?`<div class="cd-note">${esc(h.note)}</div>`:''}${h.decidedBy&&h.status!=='pending'?`<div class="cd-note">${h.status==='approved'?'Approved':'Declined'} by ${esc(h.decidedBy)}</div>`:''}${acts?`<div class="cd-acts">${acts}</div>`:''}</div></li>`;};
+  return `<li class="cdcard${e<today?' past':''}" style="--c:var(${st[1]})"><div class="cd-date"><span class="cd-dow">${DOW[(f.getUTCDay()+6)%7]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="cd-body"><div class="cd-top"><span class="cd-kind">${esc(st[0])}</span>${w?`<span class="cd-when">${esc(w)}</span>`:''}</div><div class="cd-title">${esc(title)}</div><div class="cd-meta">${esc(span)}</div>${h.note?`<div class="cd-note">${esc(h.note)}</div>`:''}${h._clash?`<div class="cd-note hol-clash">⚠ Also off: ${esc(h._clash)}</div>`:''}${h.decidedBy&&h.status!=='pending'?`<div class="cd-note">${h.status==='approved'?'Approved':'Declined'} by ${esc(h.decidedBy)}</div>`:''}${acts?`<div class="cd-acts">${acts}</div>`:''}</div></li>`;};
 const holDur=h=>{const t=(h.time||'').trim();if(t&&h.from===h.to)return 'part day · '+t;const n=num(h.days)||1;return n+' day'+(n>1?'s':'');};
 const evEnd=e=>(e.to&&e.to>=e.from)?e.to:e.from;
 /* Reminder due times are plain local 'YYYY-MM-DDTHH:MM' strings, so they sort and compare as text. */
@@ -2373,9 +2379,26 @@ function crewNoticesPanel(){
    the lad sees the decision in their app. Rows live in office_docs 'holidays'
    keyed <uid>__<id>, loaded live like everything else. */
 views.crew=()=>{
-  const hols=list('holidays').sort((a,b)=>String(b.created||0)-String(a.created||0)||String(b.from||'').localeCompare(String(a.from||'')));
-  const pending=hols.filter(h=>h.status==='pending').sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')));
-  const decidedAll=hols.filter(h=>h.status!=='pending'),decided=ui.holAll?decidedAll:decidedAll.slice(0,10);
+  const today0=todayISO(),yr=today0.slice(0,4);
+  const allHols=list('holidays').filter(h=>h&&h.from);
+  // people: everyone who's booked time off, plus the active team (Dan / Daniel James count as one)
+  const people=[];[...allHols.map(h=>h.name),...list('employees').filter(e=>e.active!==false).map(e=>e.name)].forEach(n=>{n=String(n||'').trim();if(n&&!people.some(p=>holSame(p,n)))people.push(n);});
+  const hw=ui.holWho&&people.find(p=>p===ui.holWho)?ui.holWho:'';
+  const hols=hw?allHols.filter(h=>holSame(h.name,hw)):allHols;
+  // who else is off at the same time (approved or waiting)
+  const clash=h=>allHols.filter(o=>o!==h&&o.status!=='declined'&&!holSame(o.name,h.name)&&o.from<=holEnd(h)&&holEnd(o)>=h.from).map(o=>holKey(o.name).replace(/^./,c=>c.toUpperCase())+' ('+(o.from===holEnd(o)?fmtD(o.from):fmtD(o.from)+'–'+fmtD(holEnd(o)))+')').join(', ');
+  const withClash=h=>{const c=h.status!=='declined'&&holEnd(h)>=today0?clash(h):'';return c?{...h,_clash:c}:h;};
+  const asc=(a,b)=>String(a.from).localeCompare(String(b.from)),desc=(a,b)=>String(b.from).localeCompare(String(a.from));
+  const pending=hols.filter(h=>h.status==='pending').sort(asc).map(withClash);
+  const upcoming=hols.filter(h=>h.status==='approved'&&holEnd(h)>=today0).sort(asc).map(withClash);
+  const pastAll=hols.filter(h=>h.status==='approved'&&holEnd(h)<today0).sort(desc),past=ui.holAll||hw?pastAll:pastAll.slice(0,5);
+  const declined=hols.filter(h=>h.status==='declined').sort(desc);
+  const decidedAll=pastAll,decided=past;void decided;void decidedAll;
+  const daysIn=(arr,y)=>arr.filter(h=>h.status==='approved'&&String(h.from).slice(0,4)===y).reduce((t,h)=>t+holWorkDays(h),0);
+  const chips=people.length>1?`<div class="hol-chips">${['',...people].map(p=>{const up=allHols.filter(h=>h.status!=='declined'&&holEnd(h)>=today0&&(!p||holSame(h.name,p))).length;return `<button type="button" class="hol-chip${p===hw?' on':''}" data-act="holWho" data-v="${esc(p)}">${p?esc(p.split(' ')[0]):'Everyone'}${up?` <span class="hol-n">${up}</span>`:''}</button>`;}).join('')}</div>`:'';
+  const nf1=n=>String(Math.round(n*2)/2);
+  const offYr=daysIn(pastAll,yr)+upcoming.filter(h=>h.from<=today0).reduce((t,h)=>t+holWorkDays(h),0),toCome=upcoming.filter(h=>h.from>today0).reduce((t,h)=>t+holWorkDays(h),0);
+  const whoSum=hw?`<div class="hol-sum"><b>${esc(hw)}</b><span>${nf1(offYr)} day${offYr===1?'':'s'} off in ${yr}</span><span>${nf1(toCome)} day${toCome===1?'':'s'} booked to come</span>${pending.length?`<span class="hol-w">${pending.length} waiting for you</span>`:''}<button type="button" class="btn sm ghost" data-act="holWho" data-v="${esc(hw)}">✕ Show everyone</button></div>`:'';
   const span=h=>h.from===h.to?fmtD(h.from):fmtD(h.from)+' – '+fmtD(h.to);
   const row=h=>{
     const st=h.status==='approved'?pill('good','Approved'):h.status==='declined'?pill('bad','Declined'):pill('warn','Pending');
@@ -2399,11 +2422,14 @@ views.crew=()=>{
   const cdSec=`<section class="panel"><div class="panel-h"><h3>Company dates${cdUp.length?' <span class="sub">'+cdUp.length+' coming up</span>':''}</h3><span class="sub">Every lad sees these in their app's Dates tab.</span>${cdShowForm?'':'<button type="button" class="btn sm" data-act="cdAddToggle">+ Add a date</button>'}</div>${cdShowForm?cdForm:''}${cdUp.length?`<ul class="cdlist">${cdUp.map(cdItem).join('')}</ul>`:''}${cdPast.length?`<div class="cd-past-h">Been and gone</div><ul class="cdlist">${cdPast.map(cdItem).join('')}</ul>`:''}</section>`;
   return `<div class="head"><div><h2>Holidays</h2><p class="sub">Holiday requests from the lads — approve or decline and they'll see it straight away.</p></div><div class="item-act"><button type="button" class="btn" data-act="cnOpen" data-v="1">📣 Crew reminder</button></div></div>`
     +(ui.cnOpen||list('crew_notices').some(n=>n.date>=today)?crewNoticesPanel():'')
-    +sec('Awaiting your decision',pending,'No requests waiting')
+    +chips+whoSum
+    +(hw&&!pending.length?'':sec('Awaiting your decision',pending,'No requests waiting'))
+    +sec('Coming up',upcoming,hw?'Nothing booked':'Nobody booked off')
     +(ui.cnOpen||list('crew_notices').some(n=>n.date>=today)?'':crewNoticesPanel())
     +(ui.bookOpen?book:`<div style="margin:0 0 14px"><button type="button" class="btn" data-act="bookOpen">+ Book time off</button></div>`)
     +cdSec
-    +(decided.length?sec('Decided',decided,'')+(decidedAll.length>10?`<div style="margin:-6px 0 14px"><button type="button" class="btn sm ghost" data-act="holAll">${ui.holAll?'Show fewer':'Show all '+decidedAll.length}</button></div>`:''):'');
+    +(pastAll.length?sec('Been and gone',past,'')+(!hw&&pastAll.length>5?`<div style="margin:-6px 0 14px"><button type="button" class="btn sm ghost" data-act="holAll">${ui.holAll?'Show fewer':'Show all '+pastAll.length}</button></div>`:''):'')
+    +(declined.length?`<details class="panel hol-dec"><summary class="panel-h" style="cursor:pointer"><h3>Declined <span class="sub">${declined.length}</span></h3></summary><ul class="cdlist">${declined.map(row).join('')}</ul></details>`:'');
 };
 
 /* ---------- actions ---------- */
@@ -2987,6 +3013,7 @@ const actions={
   labWk(d){ui.labWk=d.v;render();},
   bookOpen(){ui.bookOpen=!ui.bookOpen;render();},
   holAll(){ui.holAll=!ui.holAll;render();},
+  holWho(d){ui.holWho=ui.holWho===d.v?'':d.v;render();setTimeout(()=>{const c=document.querySelector('.hol-chips'),on=c&&c.querySelector('.hol-chip.on');if(c&&on)c.scrollLeft=Math.max(0,on.offsetLeft-c.offsetLeft-(c.clientWidth-on.offsetWidth)/2);const h=c&&c.getBoundingClientRect();if(h&&h.top<0)window.scrollBy(0,h.top-70);},0);},
   cnOpen(d){ui.cnOpen=d.v==='1'?true:!ui.cnOpen;if(ui.cnOpen){ui.focusNext='cnotice-text';setTimeout(()=>{const el=document.getElementById('cn-panel');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},60);}},
   cnPast(){ui.cnPast=!ui.cnPast;},
   fold(d){ui.fold=ui.fold||{};ui.fold[d.v]=!ui.fold[d.v];render();},
@@ -4342,6 +4369,8 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:13,d:'16 Dec 2026',items:[
+    {who:'director',t:'\ud83c\udfd6 Holidays: now in date order \u2014 waiting for you, coming up (soonest first), then been and gone. Tap a name along the top to see just that person and their days off this year. Days now count working days only (no weekends), and a \u26a0 shows if someone else is off at the same time.'}]},
   {v:12,d:'14 Dec 2026',items:[
     {who:'driver',t:'\u26fd Hire checklists now ask for a close-up photo of each machine\u2019s fuel gauge, on delivery and on collection \u2014 it\u2019s the customer\u2019s proof of the fuel level. Tick \u201cNo fuel gauge on this machine\u201d if it hasn\u2019t got one.'},
     {who:'director',t:'\u26fd Hire: the driver now photographs each machine\u2019s fuel gauge on delivery and collection. It shows as its own \u201cFuel level\u201d section on the customer\u2019s delivery and collection notes, and side by side in Compare.'},
