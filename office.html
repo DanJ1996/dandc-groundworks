@@ -81,7 +81,9 @@ tr.inactive td{opacity:.55}
 .lab-hist{margin-top:10px}.lab-wk{display:flex;justify-content:space-between;width:100%;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card,#fff);font:inherit;cursor:pointer;min-height:40px}
 .bc-list .item{gap:8px;flex-wrap:wrap}.bc-name{width:100%;min-width:140px}.bc-amt{display:flex;align-items:center;gap:6px}.bc-amt .rt{width:6.5em}
 .bc-grp{margin:0 0 10px}.bc-grp-h{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
-.hol-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;margin:0 0 4px;-webkit-overflow-scrolling:touch}.hol-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.hol-chip.on{background:var(--navy,#273E57);color:#fff;border-color:transparent}.hol-n{background:var(--good,#2e7d32);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px}.hol-chip.on .hol-n{background:#fff;color:var(--navy,#273E57)}.hol-clash{color:#b45309;font-weight:600}.hol-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 14px;padding:12px 14px;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px}.hol-sum b{flex:1 1 100%;font-size:17px}.hol-sum span{color:var(--muted)}.hol-sum .hol-w{color:#b45309;font-weight:600}.hol-sum .btn{margin-left:auto}.hol-dec summary{list-style:none}.hol-dec summary::-webkit-details-marker{display:none}
+.hol-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;margin:0 0 4px;-webkit-overflow-scrolling:touch}.hol-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.hol-chip.on{background:var(--navy,#273E57);color:#fff;border-color:transparent}.hol-n{background:var(--good,#2e7d32);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px}.hol-chip.on .hol-n{background:#fff;color:var(--navy,#273E57)}.hol-view{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 12px}.hol-vb{border:0;background:var(--card,#fff);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}.hol-vb.on{background:var(--navy,#273E57);color:#fff}
+.hcal-h{display:flex;align-items:center;justify-content:space-between}.hcal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.hcal-dow{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}.hcal-cell{min-height:62px;border:1px solid var(--line);border-radius:6px;padding:3px;display:flex;flex-direction:column;gap:2px;overflow:hidden;background:var(--card,#fff)}.hcal-blank{border:0;background:none}.hcal-we{background:var(--sunk,#efe9e1)}.hcal-bh{background:#fdf0e1}.hcal-today{outline:2px solid var(--navy,#273E57);outline-offset:-2px}.hcal-d{font-size:11px;font-weight:700;color:var(--muted)}.hcal-tag{font-size:9px;line-height:1.2;color:#8a5a14;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hcal-co{color:#2f6f9f}.hcal-p{font-size:10px;line-height:1.3;font-weight:700;color:#fff;background:var(--pc);border-radius:4px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hcal-pend{background:transparent;color:var(--pc);border:1px dashed var(--pc)}
+.hol-clash{color:#b45309;font-weight:600}.hol-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 14px;padding:12px 14px;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px}.hol-sum b{flex:1 1 100%;font-size:17px}.hol-sum span{color:var(--muted)}.hol-sum .hol-w{color:#b45309;font-weight:600}.hol-sum .btn{margin-left:auto}.hol-dec summary{list-style:none}.hol-dec summary::-webkit-details-marker{display:none}
 .bc-off .bc-xn{text-decoration:line-through;opacity:.6}.bc-off .amt{opacity:.5}
 .xpl{list-style:none;margin:0;padding:0}.xpl-r{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:start;padding:9px 0;border-bottom:1px solid var(--line)}.xpl-r input{width:18px;height:18px;margin:2px 0 0}.xpl-a{text-align:right;display:flex;flex-direction:column;white-space:nowrap}.xpl-use{display:flex;align-items:center;gap:8px;margin:4px 0 6px;font-weight:600}.xpl-use input{width:18px;height:18px}
 .lab-plant{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0 0;font-weight:600}.lab-plant input{width:20px;height:20px}
@@ -1212,14 +1214,39 @@ const cdCard=(c,today,acts)=>{const k=cdKind(c.kind),e=cdEnd(c),n=dayDiff(e,c.fr
    title, full span + day count, note, who decided it, then the buttons. */
 /* Mon–Fri days in a holiday (weekends don't count); a part day counts as ½ */
 const holEnd=h=>(h.to&&h.to>=h.from)?h.to:h.from;
-const holWorkDays=h=>{if(!h||!h.from)return 0;if((h.time||'').trim()&&holEnd(h)===h.from)return 0.5;let n=0;const d=parse(h.from),e=parse(holEnd(h));for(let i=0;i<400&&d<=e;i++){const w=d.getUTCDay();if(w!==0&&w!==6)n++;d.setUTCDate(d.getUTCDate()+1);}return n;};
+/* England & Wales bank holidays, worked out for any year (Easter by the Gregorian computus; weekend days move to the next weekday) */
+const _BH={};
+function ukBankHols(y){if(_BH[y])return _BH[y];const iso=d=>d.toISOString().slice(0,10),D=(m,dd)=>new Date(Date.UTC(y,m,dd)),out={};
+  const add=(d,n)=>{out[iso(d)]=n;};const wk=d=>d.getUTCDay();
+  const ny=D(0,1);while(wk(ny)===0||wk(ny)===6)ny.setUTCDate(ny.getUTCDate()+1);add(ny,"New Year's Day");
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mo=Math.floor((h+l-7*m+114)/31),dy=((h+l-7*m+114)%31)+1;
+  const ea=D(mo-1,dy);add(new Date(ea.getTime()-2*864e5),'Good Friday');add(new Date(ea.getTime()+864e5),'Easter Monday');
+  const firstMon=mm=>{const x=D(mm,1);while(wk(x)!==1)x.setUTCDate(x.getUTCDate()+1);return x;},lastMon=mm=>{const x=D(mm+1,0);while(wk(x)!==1)x.setUTCDate(x.getUTCDate()-1);return x;};
+  add(firstMon(4),'Early May bank holiday');add(lastMon(4),'Spring bank holiday');add(lastMon(7),'Summer bank holiday');
+  const xm=D(11,25),bx=D(11,26);if(wk(xm)===6){add(D(11,27),'Christmas Day (moved)');add(D(11,28),'Boxing Day (moved)');}else if(wk(xm)===0){add(D(11,26),'Boxing Day');add(D(11,27),'Christmas Day (moved)');}else{add(xm,'Christmas Day');if(wk(bx)===6)add(D(11,28),'Boxing Day (moved)');else add(bx,'Boxing Day');}
+  return (_BH[y]=out);}
+const bankHol=iso=>iso?ukBankHols(+String(iso).slice(0,4))[String(iso).slice(0,10)]||'':'';
+const holWorkDays=h=>{if(!h||!h.from)return 0;if((h.time||'').trim()&&holEnd(h)===h.from)return 0.5;let n=0;const d=parse(h.from),e=parse(holEnd(h));for(let i=0;i<400&&d<=e;i++){const w=d.getUTCDay();if(w!==0&&w!==6&&!bankHol(d.toISOString().slice(0,10)))n++;d.setUTCDate(d.getUTCDate()+1);}return n;};
 const holKey=n=>String(n||'').trim().toLowerCase().split(/\s+/)[0]||'';
 const holSame=(a,b)=>{const x=holKey(a),y=holKey(b);return !!x&&!!y&&(x===y||x.startsWith(y)||y.startsWith(x));};
+/* Who's off — a month grid. Approved = solid name chip, waiting = dashed. Bank holidays and company dates marked. */
+const HOL_COLS=['#2f6f9f','#b45309','#2e7d32','#7b3fa0','#c0392b','#00838f','#6d4c41','#ad1457'];
+function holCal(hols,people,mon,today){
+  const [Y,M]=mon.split('-').map(Number),first=new Date(Date.UTC(Y,M-1,1)),days=new Date(Date.UTC(Y,M,0)).getUTCDate(),lead=(first.getUTCDay()+6)%7;
+  const col=n=>{const i=people.findIndex(p=>holSame(p,n));return HOL_COLS[(i<0?0:i)%HOL_COLS.length];};
+  const cds=list('company_dates').filter(c=>c&&c.from);
+  let cells='';for(let i=0;i<lead;i++)cells+='<div class="hcal-cell hcal-blank"></div>';
+  for(let dd=1;dd<=days;dd++){const iso=`${Y}-${String(M).padStart(2,'0')}-${String(dd).padStart(2,'0')}`,w=new Date(Date.UTC(Y,M-1,dd)).getUTCDay(),we=w===0||w===6,bh=bankHol(iso);
+    const offs=hols.filter(h=>h.status!=='declined'&&h.from<=iso&&holEnd(h)>=iso);const cd=cds.filter(c=>c.from<=iso&&((c.to&&c.to>=c.from)?c.to:c.from)>=iso);
+    cells+=`<div class="hcal-cell${we?' hcal-we':''}${bh?' hcal-bh':''}${iso===today?' hcal-today':''}"><span class="hcal-d">${dd}</span>${bh?`<span class="hcal-tag" title="${esc(bh)}">BH</span>`:''}${cd.map(c=>`<span class="hcal-tag hcal-co" title="${esc(c.title||'')}">${esc(String(c.title||'').slice(0,14))}</span>`).join('')}${offs.map(h=>`<span class="hcal-p${h.status==='pending'?' hcal-pend':''}" style="--pc:${col(h.name)}" title="${esc((h.name||'')+(h.status==='pending'?' (waiting)':''))}">${esc(holKey(h.name).replace(/^./,c=>c.toUpperCase()))}</span>`).join('')}</div>`;}
+  const prev=new Date(Date.UTC(Y,M-2,1)).toISOString().slice(0,7),next=new Date(Date.UTC(Y,M,1)).toISOString().slice(0,7);
+  const monName=first.toLocaleDateString('en-GB',{month:'long',year:'numeric',timeZone:'UTC'});
+  return `<section class="panel"><div class="panel-h hcal-h"><button type="button" class="btn sm ghost" data-act="holMon" data-v="${prev}" aria-label="Previous month">‹</button><h3>${esc(monName)}</h3><button type="button" class="btn sm ghost" data-act="holMon" data-v="${next}" aria-label="Next month">›</button></div><div class="panel-b"><div class="hcal-grid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="hcal-dow">${x}</div>`).join('')}${cells}</div><p class="sub" style="margin:8px 0 0">Solid = booked · dashed = waiting for you · BH = bank holiday</p></div></section>`;}
 const holCard=(h,today,title,acts)=>{const st=h.status==='approved'?['Approved','--good']:h.status==='declined'?['Declined','--bad']:['Pending','--warn'];
   const e=(h.to&&h.to>=h.from)?h.to:h.from,n=dayDiff(e,h.from)+1,f=parse(h.from),t=String(h.time||'').trim();
   const wd=holWorkDays(h),span=n>1?`${cdFull(h.from)} → ${cdFull(e)} · ${wd} working day${wd===1?'':'s'}`:cdFull(h.from)+(t?' · part day, '+t:' · 1 day');
   const d=dayDiff(h.from,today),w=(d<=0&&e>=today)?'Off now':d===0?'Today':d===1?'Tomorrow':d>1?'In '+d+' days':'';
-  return `<li class="cdcard${e<today?' past':''}" style="--c:var(${st[1]})"><div class="cd-date"><span class="cd-dow">${DOW[(f.getUTCDay()+6)%7]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="cd-body"><div class="cd-top"><span class="cd-kind">${esc(st[0])}</span>${w?`<span class="cd-when">${esc(w)}</span>`:''}</div><div class="cd-title">${esc(title)}</div><div class="cd-meta">${esc(span)}</div>${h.note?`<div class="cd-note">${esc(h.note)}</div>`:''}${h._clash?`<div class="cd-note hol-clash">⚠ Also off: ${esc(h._clash)}</div>`:''}${h.decidedBy&&h.status!=='pending'?`<div class="cd-note">${h.status==='approved'?'Approved':'Declined'} by ${esc(h.decidedBy)}</div>`:''}${acts?`<div class="cd-acts">${acts}</div>`:''}</div></li>`;};
+  return `<li class="cdcard${e<today?' past':''}" style="--c:var(${st[1]})"><div class="cd-date"><span class="cd-dow">${DOW[(f.getUTCDay()+6)%7]}</span><span class="cd-day">${f.getUTCDate()}</span><span class="cd-mon">${MON[f.getUTCMonth()]}</span></div><div class="cd-body"><div class="cd-top"><span class="cd-kind">${esc(st[0])}</span>${w?`<span class="cd-when">${esc(w)}</span>`:''}</div><div class="cd-title">${esc(title)}</div><div class="cd-meta">${esc(span)}</div>${h.note?`<div class="cd-note">${esc(h.note)}</div>`:''}${h._clash?`<div class="cd-note hol-clash">⚠ Also off: ${esc(h._clash)}</div>`:''}${h._job?`<div class="cd-note hol-clash">⚠ On a job then: ${esc(h._job)}</div>`:''}${h.decidedBy&&h.status!=='pending'?`<div class="cd-note">${h.status==='approved'?'Approved':'Declined'} by ${esc(h.decidedBy)}</div>`:''}${acts?`<div class="cd-acts">${acts}</div>`:''}</div></li>`;};
 const holDur=h=>{const t=(h.time||'').trim();if(t&&h.from===h.to)return 'part day · '+t;const n=num(h.days)||1;return n+' day'+(n>1?'s':'');};
 const evEnd=e=>(e.to&&e.to>=e.from)?e.to:e.from;
 /* Reminder due times are plain local 'YYYY-MM-DDTHH:MM' strings, so they sort and compare as text. */
@@ -2383,11 +2410,15 @@ views.crew=()=>{
   const allHols=list('holidays').filter(h=>h&&h.from);
   // people: everyone who's booked time off, plus the active team (Dan / Daniel James count as one)
   const people=[];[...allHols.map(h=>h.name),...list('employees').filter(e=>e.active!==false).map(e=>e.name)].forEach(n=>{n=String(n||'').trim();if(n&&!people.some(p=>holSame(p,n)))people.push(n);});
+  const rank=n=>holSame(n,'Daniel')?0:holSame(n,'Chris')?1:2;people.sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
   const hw=ui.holWho&&people.find(p=>p===ui.holWho)?ui.holWho:'';
   const hols=hw?allHols.filter(h=>holSame(h.name,hw)):allHols;
   // who else is off at the same time (approved or waiting)
   const clash=h=>allHols.filter(o=>o!==h&&o.status!=='declined'&&!holSame(o.name,h.name)&&o.from<=holEnd(h)&&holEnd(o)>=h.from).map(o=>holKey(o.name).replace(/^./,c=>c.toUpperCase())+' ('+(o.from===holEnd(o)?fmtD(o.from):fmtD(o.from)+'–'+fmtD(holEnd(o)))+')').join(', ');
-  const withClash=h=>{const c=h.status!=='declined'&&holEnd(h)>=today0?clash(h):'';return c?{...h,_clash:c}:h;};
+  // jobs this person is down for during the holiday (ticked on the job, or their gang's job)
+  const jobsFor=h=>{const u=(PEOPLE.find(x=>holSame(x.full_name,h.name))||{}).id;if(!u)return '';
+    return list('projects').filter(p=>p&&!p.binned&&p.status!=='Complete'&&jobCrew(p).includes(u)&&jobSpans(p).some(sp=>sp.s<=holEnd(h)&&sp.e>=h.from)).map(p=>p.name||'Job').slice(0,3).join(', ');};
+  const withClash=h=>{if(h.status==='declined'||holEnd(h)<today0)return h;const c=clash(h),j=jobsFor(h);return c||j?{...h,_clash:c,_job:j}:h;};
   const asc=(a,b)=>String(a.from).localeCompare(String(b.from)),desc=(a,b)=>String(b.from).localeCompare(String(a.from));
   const pending=hols.filter(h=>h.status==='pending').sort(asc).map(withClash);
   const upcoming=hols.filter(h=>h.status==='approved'&&holEnd(h)>=today0).sort(asc).map(withClash);
@@ -2423,13 +2454,14 @@ views.crew=()=>{
   return `<div class="head"><div><h2>Holidays</h2><p class="sub">Holiday requests from the lads — approve or decline and they'll see it straight away.</p></div><div class="item-act"><button type="button" class="btn" data-act="cnOpen" data-v="1">📣 Crew reminder</button></div></div>`
     +(ui.cnOpen||list('crew_notices').some(n=>n.date>=today)?crewNoticesPanel():'')
     +chips+whoSum
+    +`<div class="hol-view"><button type="button" class="hol-vb${ui.holView==='cal'?'':' on'}" data-act="holView" data-v="list">☰ List</button><button type="button" class="hol-vb${ui.holView==='cal'?' on':''}" data-act="holView" data-v="cal">📅 Calendar</button></div>`
     +(hw&&!pending.length?'':sec('Awaiting your decision',pending,'No requests waiting'))
-    +sec('Coming up',upcoming,hw?'Nothing booked':'Nobody booked off')
+    +(ui.holView==='cal'?holCal(hols,people,ui.holMon||today0.slice(0,7),today0):sec('Coming up',upcoming,hw?'Nothing booked':'Nobody booked off'))
     +(ui.cnOpen||list('crew_notices').some(n=>n.date>=today)?'':crewNoticesPanel())
     +(ui.bookOpen?book:`<div style="margin:0 0 14px"><button type="button" class="btn" data-act="bookOpen">+ Book time off</button></div>`)
     +cdSec
-    +(pastAll.length?sec('Been and gone',past,'')+(!hw&&pastAll.length>5?`<div style="margin:-6px 0 14px"><button type="button" class="btn sm ghost" data-act="holAll">${ui.holAll?'Show fewer':'Show all '+pastAll.length}</button></div>`:''):'')
-    +(declined.length?`<details class="panel hol-dec"><summary class="panel-h" style="cursor:pointer"><h3>Declined <span class="sub">${declined.length}</span></h3></summary><ul class="cdlist">${declined.map(row).join('')}</ul></details>`:'');
+    +(ui.holView==='cal'?'':(pastAll.length?sec('Been and gone',past,'')+(!hw&&pastAll.length>5?`<div style="margin:-6px 0 14px"><button type="button" class="btn sm ghost" data-act="holAll">${ui.holAll?'Show fewer':'Show all '+pastAll.length}</button></div>`:''):'')
+    +(declined.length?`<details class="panel hol-dec"><summary class="panel-h" style="cursor:pointer"><h3>Declined <span class="sub">${declined.length}</span></h3></summary><ul class="cdlist">${declined.map(row).join('')}</ul></details>`:''));
 };
 
 /* ---------- actions ---------- */
@@ -3013,6 +3045,8 @@ const actions={
   labWk(d){ui.labWk=d.v;render();},
   bookOpen(){ui.bookOpen=!ui.bookOpen;render();},
   holAll(){ui.holAll=!ui.holAll;render();},
+  holView(d){ui.holView=d.v;render();},
+  holMon(d){ui.holMon=d.v;render();},
   holWho(d){ui.holWho=ui.holWho===d.v?'':d.v;render();setTimeout(()=>{const c=document.querySelector('.hol-chips'),on=c&&c.querySelector('.hol-chip.on');if(c&&on)c.scrollLeft=Math.max(0,on.offsetLeft-c.offsetLeft-(c.clientWidth-on.offsetWidth)/2);const h=c&&c.getBoundingClientRect();if(h&&h.top<0)window.scrollBy(0,h.top-70);},0);},
   cnOpen(d){ui.cnOpen=d.v==='1'?true:!ui.cnOpen;if(ui.cnOpen){ui.focusNext='cnotice-text';setTimeout(()=>{const el=document.getElementById('cn-panel');if(el&&el.scrollIntoView)el.scrollIntoView({block:'start',behavior:'smooth'});},60);}},
   cnPast(){ui.cnPast=!ui.cnPast;},
@@ -4370,7 +4404,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:13,d:'16 Dec 2026',items:[
-    {who:'director',t:'\ud83c\udfd6 Holidays: now in date order \u2014 waiting for you, coming up (soonest first), then been and gone. Tap a name along the top to see just that person and their days off this year. Days now count working days only (no weekends), and a \u26a0 shows if someone else is off at the same time.'}]},
+    {who:'director',t:'\ud83c\udfd6 Holidays: now in date order \u2014 waiting for you, coming up (soonest first), then been and gone. Tap a name along the top to see just that person and their days off this year. Days count working days only (no weekends or bank holidays). A \u26a0 shows if someone else is off at the same time, or if they\u2019re down for a job then. Tap \ud83d\udcc5 Calendar for a month view of who\u2019s off.'}]},
   {v:12,d:'14 Dec 2026',items:[
     {who:'driver',t:'\u26fd Hire checklists now ask for a close-up photo of each machine\u2019s fuel gauge, on delivery and on collection \u2014 it\u2019s the customer\u2019s proof of the fuel level. Tick \u201cNo fuel gauge on this machine\u201d if it hasn\u2019t got one.'},
     {who:'director',t:'\u26fd Hire: the driver now photographs each machine\u2019s fuel gauge on delivery and collection. It shows as its own \u201cFuel level\u201d section on the customer\u2019s delivery and collection notes, and side by side in Compare.'},
