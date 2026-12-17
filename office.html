@@ -81,7 +81,8 @@ tr.inactive td{opacity:.55}
 .lab-hist{margin-top:10px}.lab-wk{display:flex;justify-content:space-between;width:100%;padding:10px 12px;margin:0 0 6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card,#fff);font:inherit;cursor:pointer;min-height:40px}
 .bc-list .item{gap:8px;flex-wrap:wrap}.bc-name{width:100%;min-width:140px}.bc-amt{display:flex;align-items:center;gap:6px}.bc-amt .rt{width:6.5em}
 .bc-grp{margin:0 0 10px}.bc-grp-h{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
-.hol-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;margin:0 0 4px;-webkit-overflow-scrolling:touch}.hol-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.hol-chip.on{background:var(--navy,#273E57);color:#fff;border-color:transparent}.hol-n{background:var(--good,#2e7d32);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px}.hol-chip.on .hol-n{background:#fff;color:var(--navy,#273E57)}.hol-view{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 12px}.hol-vb{border:0;background:var(--card,#fff);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}.hol-vb.on{background:var(--navy,#273E57);color:#fff}
+.hol-chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 12px;margin:0 0 4px;-webkit-overflow-scrolling:touch}.hol-chip{flex:0 0 auto;border:1px solid var(--line);background:var(--card,#fff);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}.hol-chip.on{background:var(--navy,#273E57);color:#fff;border-color:transparent}.hol-n{background:var(--good,#2e7d32);color:#fff;border-radius:999px;font-size:11px;padding:1px 7px}.hol-chip.on .hol-n{background:#fff;color:var(--navy,#273E57)}.dc{margin:10px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card,#fff)}.dc-h{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px}.dc-top{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dc-sec{margin-top:10px}.dc-st{font-weight:600;margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}.dc-men{display:flex;flex-wrap:wrap;gap:6px}.dc-man{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer}.dc-man.on{border-color:var(--navy,#273E57);background:rgba(39,62,87,.06)}.dc-man input[type=checkbox]{width:auto;flex:0 0 auto;margin:0}.dc-man span{white-space:nowrap}.dc-man .dc-pd{width:3.2em;flex:0 0 auto;padding:2px 4px;margin:0}.dc-sum{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}.dc-l{display:flex;justify-content:space-between;gap:10px;padding:3px 0}.dc-b{border-top:1px solid var(--line);font-weight:700;margin-top:2px;padding-top:5px}
+.hol-view{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:0 0 12px}.hol-vb{border:0;background:var(--card,#fff);padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}.hol-vb.on{background:var(--navy,#273E57);color:#fff}
 .hcal-h{display:flex;align-items:center;justify-content:space-between}.hcal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.hcal-dow{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}.hcal-cell{min-height:62px;border:1px solid var(--line);border-radius:6px;padding:3px;display:flex;flex-direction:column;gap:2px;overflow:hidden;background:var(--card,#fff)}.hcal-blank{border:0;background:none}.hcal-we{background:var(--sunk,#efe9e1)}.hcal-bh{background:#fdf0e1}.hcal-today{outline:2px solid var(--navy,#273E57);outline-offset:-2px}.hcal-d{font-size:11px;font-weight:700;color:var(--muted)}.hcal-tag{font-size:9px;line-height:1.2;color:#8a5a14;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hcal-co{color:#2f6f9f}.hcal-p{font-size:10px;line-height:1.3;font-weight:700;color:#fff;background:var(--pc);border-radius:4px;padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hcal-pend{background:transparent;color:var(--pc);border:1px dashed var(--pc)}
 .hol-clash{color:#b45309;font-weight:600}.hol-sum{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 14px;padding:12px 14px;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px}.hol-sum b{flex:1 1 100%;font-size:17px}.hol-sum span{color:var(--muted)}.hol-sum .hol-w{color:#b45309;font-weight:600}.hol-sum .btn{margin-left:auto}.hol-dec summary{list-style:none}.hol-dec summary::-webkit-details-marker{display:none}
 .bc-off .bc-xn{text-decoration:line-through;opacity:.6}.bc-off .amt{opacity:.5}
@@ -1083,6 +1084,32 @@ function invPill(i,st,today){
   return pill('warn',i.sendBy?'Send by '+fmtD(i.sendBy):'To send');
 }
 const projName=id=>(S.projects[id]||{}).name||'';
+/* 🧮 Day-rate calculator on an enquiry: men × days at their TRUE day cost (wage + overheads + Hudson),
+   our machines at their hire rates, materials / subcontract at cost — then the price at your margin. */
+function dayCalc(q){const c=q.calc||{},R=bizRates(),days=num(c.days),margin=c.margin!=null&&c.margin!==''?num(c.margin)/100:R.margin;
+  const men=list('employees').filter(e=>e.active!==false).sort((a,b)=>{const k=n=>holSame(n,'Daniel')||holSame(n,'Dan')?0:holSame(n,'Chris')?1:2;return k(a.name)-k(b.name)||String(a.name).localeCompare(String(b.name));});
+  const picked=men.filter(e=>(c.men||{})[e.name]);
+  const manDay=e=>{const dir=/director/i.test(e.role||'')||isDirName(e.name);return num(e.rate)*R.hpd+R.ohDay+(dir?0:R.hudson);};
+  const labCost=picked.reduce((t,e)=>t+manDay(e),0)*days;
+  const kit=hireItems().filter(it=>(c.plant||{})[it.id]);const pDays=k=>num(((c.plantDays||{})[k.id]))||days;
+  const plantPrice=kit.reduce((t,it)=>t+hireBandRate(it,pDays(it)),0);
+  const mat=num(c.mat),sub=num(c.sub),m=1-Math.min(.9,Math.max(0,margin));
+  const cost=labCost+mat+sub,price=cost/m+plantPrice;
+  return {c,R,days,margin,men,picked,manDay,labCost,kit,pDays,plantPrice,mat,sub,cost,price,profit:price-cost-plantPrice+plantPrice*0,m};}
+function dayCalcPanel(q){const D=dayCalc(q),c=D.c,id=q.id;
+  const gangBtn=GANGS.filter(g=>D.men.some(e=>e.gang===g.k)).map(g=>`<button type="button" class="btn sm ghost" data-act="dcGang" data-id="${id}" data-v="${g.k}">${esc(g.name.replace(/ - .*/,''))}</button>`).join('')+`<button type="button" class="btn sm ghost" data-act="dcGang" data-id="${id}" data-v="all">Everyone</button><button type="button" class="btn sm ghost" data-act="dcGang" data-id="${id}" data-v="none">Clear</button>`;
+  const man=e=>`<label class="dc-man${(c.men||{})[e.name]?' on':''}"><input type="checkbox" data-chg="dcMan" data-id="${id}" data-n="${esc(e.name)}"${(c.men||{})[e.name]?' checked':''}> <span>${esc(String(e.name||'').split(' ')[0])}</span><span class="sub">${money0(D.manDay(e))}/day</span></label>`;
+  const kit=hireItems().map(it=>`<label class="dc-man${(c.plant||{})[it.id]?' on':''}"><input type="checkbox" data-chg="dcPlant" data-id="${id}" data-n="${esc(it.id)}"${(c.plant||{})[it.id]?' checked':''}> <span>${esc(it.name||'Machine')}</span>${(c.plant||{})[it.id]?`<input class="dc-pd" inputmode="decimal" placeholder="${D.days||'days'}" value="${esc(nf((c.plantDays||{})[it.id]||''))}" data-chg="dcPlantDays" data-id="${id}" data-n="${esc(it.id)}" aria-label="Days for ${esc(it.name||'machine')}"><span class="sub">days</span>`:''}</label>`).join('');
+  const inp=(k,l,ph)=>`<label class="f"><span>${l}</span><input inputmode="decimal" value="${esc(nf(c[k]||''))}" placeholder="${ph}" data-chg="dcSet" data-id="${id}" data-k="${k}"></label>`;
+  const line=(l,v,b)=>`<div class="dc-l${b?' dc-b':''}"><span>${l}</span><span>${v}</span></div>`;
+  const pct=Math.round(D.margin*100);
+  return `<div class="dc"><div class="dc-h"><b>🧮 Price from day rates</b><button type="button" class="btn sm ghost" data-act="dcOpen" data-id="${id}">Close</button></div>
+  <div class="form dc-top">${inp('days','Days on site','e.g. 4')}${inp('mat','Materials £ (cost)','0')}${inp('sub','Subcontract / muck away £','0')}${inp('margin','Margin %',String(Math.round(D.R.margin*100)||20))}</div>
+  <div class="dc-sec"><div class="dc-st">Who's going ${gangBtn}</div><div class="dc-men">${D.men.map(man).join('')}</div></div>
+  ${hireItems().length?`<div class="dc-sec"><div class="dc-st">Our plant <span class="sub">at your hire rates</span></div><div class="dc-men">${kit}</div></div>`:''}
+  <div class="dc-sum">${line(`Labour — ${D.picked.length} m${D.picked.length===1?'an':'en'} × ${nf(D.days)} day${D.days===1?'':'s'} (true cost)`,money(D.labCost))}${D.mat?line('Materials',money(D.mat)):''}${D.sub?line('Subcontract / muck away',money(D.sub)):''}${line('Cost',money(D.cost),1)}${line(`+ ${pct}% margin`,money(D.cost/D.m-D.cost))}${D.plantPrice?line('Plant at hire rates',money(D.plantPrice)):''}${line('Price (ex VAT)','<b>'+money(D.price)+'</b>',1)}
+  <p class="sub" style="margin:6px 0 0">Profit £${nf(Math.round(D.price-D.cost))} after paying the men and covering overheads${D.plantPrice?' (plant hire counted as profit on the kit)':''}.</p>
+  <button type="button" class="btn" style="margin-top:8px" data-act="dcUse" data-id="${id}"${D.price>0?'':' disabled'}>Use ${money0(D.price)} as the quote price</button></div></div>`;}
 const quoteValue=q=>{const p=q.projectId&&S.projects[q.projectId];const t=p?(num(p.tender)||projTotals(p).total):0;return t>0?t:num(q.value);};
 const VAT={std:'20% VAT',drc:'Reverse charge',zero:'Zero rated'};
 // A project's VAT treatment. Stored on the project as vatRate — now a code (std/red/drc/zero);
@@ -1895,8 +1922,8 @@ views.quotes=()=>{
     if(stage===1&&!vBooked&&siteOpen){nextT='On site now — take photos and notes, then finish.';nextB=`${B('finishVisit','Finish visit')}${B('siteOpen','Close',{ghost:1})}`;}
     else if(stage===1&&!vBooked){nextT='Book a site visit — or skip it if you can price from what they’ve told you.';nextB=`<button type="button" class="btn" data-act="edit" data-key="${vkey}">Book site visit</button>${B('siteOpen','On site now',{ghost:1})}${B('priceQuote','No visit — price it',{ghost:1})}`;}
     else if(stage===1){nextT=`Site visit <b>${esc(vWhen)}</b>${q.visitNotes?' — '+esc(q.visitNotes):''}`;nextB=siteOpen?`${B('finishVisit','Finish visit')}${B('siteOpen','Close',{ghost:1})}`:`${B('siteOpen','Start site visit')}<button type="button" class="btn ghost" data-act="edit" data-key="${vkey}">Change date</button>`;}
-    else if(stage===2){nextT=(vDone?'Visited'+(q.visitDate?' '+fmtD(q.visitDate):'')+'. ':'')+'Price it up — the photos and notes go with it.';nextB=`${B('priceQuote',linked?'Open pricing':'Price it')}${xqBtn}`;}
-    else if(stage===3){nextT=`Priced at <b>${money(v)}</b>. Send it, then mark it sent.`;nextB=`${B('qSent','Mark quote sent')}${B('priceQuote','Open pricing',{ghost:1})}${B('emailQuote','Email me',{ghost:1})}`;}
+    else if(stage===2){nextT=(vDone?'Visited'+(q.visitDate?' '+fmtD(q.visitDate):'')+'. ':'')+'Price it up — the photos and notes go with it.';nextB=`${B('priceQuote',linked?'Open pricing':'Price it')}${B('dcOpen','🧮 Day rates',{ghost:1})}${xqBtn}`;}
+    else if(stage===3){nextT=`Priced at <b>${money(v)}</b>. Send it, then mark it sent.`;nextB=`${B('qSent','Mark quote sent')}${B('priceQuote','Open pricing',{ghost:1})}${B('dcOpen','🧮 Day rates',{ghost:1})}${B('emailQuote','Email me',{ghost:1})}`;}
     else if(stage===4){
       const qo=quotedOn(q), qd=qo?dayDiff(today,qo):null, cd=chaseDue(q,today);
       const sentTxt=qo?(q.quotedAt?'Sent '+(qd===0?'today':qd===1?'yesterday':qd+' days ago'):'Sent around '+fmtD(qo)):'Quote sent';
@@ -1918,6 +1945,7 @@ views.quotes=()=>{
       ${q.notes?`<div class="enq-notes">${esc(q.notes)}</div>`:''}
       ${stepBar}
       <div class="enq-next"><div class="enq-next-t">${nextT}</div>${nextB?`<div class="enq-next-b">${nextB}</div>`:''}</div>
+      ${ui.dcOpen===q.id?dayCalcPanel(q):''}
       ${siteOpen?sitePanel.replace('</div>`','</div>')+finish:siteSum}
       ${q.docs&&q.docs.length?`<div class="sub enq-docs">Attached: ${q.docs.map(d=>`<a href="/_blob/${esc(d.id)}" target="_blank" rel="noopener">${esc(d.name)}</a> ${del('qdoc/'+q.id+'/'+d.id,'×')}`).join(' · ')}</div>`:''}
       <details class="enq-more"${ui.enqView===q.id?' open':''}><summary>More</summary><div class="enq-more-b"><label class="f"><span>Status</span><select id="qs-${q.id}" data-chg="qstatus" data-id="${q.id}">${QSTATUS.map(x=>`<option${x===q.status?' selected':''}>${x}</option>`).join('')}</select></label>${['New','Visit booked','Pricing'].includes(q.status||'New')?'':`<label class="f"><span>Quote sent on</span><input type="date" value="${esc(String(q.quotedAt||qXeroDate(q)||'').slice(0,10))}" max="${todayISO()}" data-chg="qsentOn" data-id="${q.id}"></label>`}<div class="item-act"><button type="button" class="btn sm ghost" id="qe-${q.id}" data-act="edit" data-key="${key}">Edit details</button>${q.visitDate?`<button type="button" class="btn sm ghost" data-act="edit" data-key="${vkey}">Change site visit</button>`:''}<label class="btn sm ghost filebtn">Attach file<input type="file" accept=".eml,.pdf,image/png,image/jpeg,message/rfc822" multiple data-chg="enqFiles" data-id="${q.id}" hidden></label>${stage!==2&&stage<3?xqBtn:''}${v?B('emailQuote','Email me',{ghost:1,sm:1}):''}${B('quoteToReminder','Make a reminder',{ghost:1,sm:1})}${del(key)}</div></div></details>
@@ -3249,6 +3277,9 @@ const actions={
     if(st&&st.files&&st.n===(q.photos||[]).length){eqSendPhotos(q,st);return;}
     st=await eqFetchPhotos(q);if(st&&!st.phone)eqSendPhotos(q,st);else if(st)toast('Photos ready — tap the button again, then Save Images, Copy, WhatsApp or Mail');},
   finishVisit(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{visitDone:true,visitDate:q.visitDate||todayISO(),status:(q.status==='New'||q.status==='Visit booked')?'Pricing':q.status});ui.siteQ=null;toast('Visit done — next, price it');},
+  dcOpen(d){ui.dcOpen=ui.dcOpen===d.id?null:d.id;render();},
+  dcGang(d){const q=S.quotes[d.id];if(!q)return;const c={...(q.calc||{})};const men={};if(d.v!=='none')list('employees').filter(e=>e.active!==false&&(d.v==='all'||e.gang===d.v)).forEach(e=>{men[e.name]=true;});c.men=d.v==='none'||d.v==='all'?men:{...(c.men||{}),...men};write('quotes',d.id,'update',{calc:c});},
+  dcUse(d){const q=S.quotes[d.id];if(!q)return;const P=Math.round(dayCalc({...q,id:d.id}).price*100)/100;if(!(P>0))return;const up={value:P};if(['New','Visit booked'].includes(q.status||'New'))up.status='Pricing';write('quotes',d.id,'update',up);toast('Quote price set to '+money(P));},
   qSent(d){changes.qstatus({id:d.id},'Quoted');toast('Marked as sent — we\'ll flag a chase in 7 days');},
   qChased(d){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{chasedAt:todayISO(),chaseCount:(q.chaseCount||0)+1});toast('Chase logged — next reminder in 7 days');},
   qWon(d){changes.qstatus({id:d.id},'Won');},
@@ -3379,6 +3410,10 @@ const changes={
   ts(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].h=H(rows[i]);rows[i].h[+d.d]=Math.max(0,Math.min(24,num(v)));saveSheet(ui.week,d.e,rows);},
   tsp(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].p=v;saveSheet(ui.week,d.e,rows);},
   xqChoose(d,v){ui.xqPick2=ui.xqPick2||{};ui.xqPick2[d.ref]=v;},
+  dcSet(d,v){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{calc:{...(q.calc||{}),[d.k]:v===''?'':num(v)}});},
+  dcMan(d,v,el){const q=S.quotes[d.id];if(!q)return;const c={...(q.calc||{})};c.men={...(c.men||{}),[d.n]:!!(el&&el.checked)};write('quotes',d.id,'update',{calc:c});},
+  dcPlant(d,v,el){const q=S.quotes[d.id];if(!q)return;const c={...(q.calc||{})};c.plant={...(c.plant||{}),[d.n]:!!(el&&el.checked)};write('quotes',d.id,'update',{calc:c});},
+  dcPlantDays(d,v){const q=S.quotes[d.id];if(!q)return;const c={...(q.calc||{})};c.plantDays={...(c.plantDays||{}),[d.n]:v===''?'':num(v)};write('quotes',d.id,'update',{calc:c});},
   qsentOn(d,v){if(!S.quotes[d.id]||!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return;write('quotes',d.id,'update',{quotedAt:v});toast('Quote sent on '+fmtD(v));},
   qstatus(d,v){
     const q=S.quotes[d.id];const up={status:v};
@@ -4403,6 +4438,8 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:14,d:'17 Dec 2026',items:[
+    {who:'director',t:'\ud83e\uddee Enquiries: tap \u201cDay rates\u201d on an enquiry at Visit booked or Pricing to price it from your real costs. Put in days on site, tick who\u2019s going (or tap a gang), tick any of our plant, add materials and subbies. It works out the true cost of each man per day (wage + overheads + Hudson), adds your margin, then plant at your hire rates \u2014 and one tap puts the price on the enquiry.'}]},
   {v:13,d:'16 Dec 2026',items:[
     {who:'director',t:'\ud83c\udfd6 Holidays: now in date order \u2014 waiting for you, coming up (soonest first), then been and gone. Tap a name along the top to see just that person and their days off this year. Days count working days only (no weekends or bank holidays). A \u26a0 shows if someone else is off at the same time, or if they\u2019re down for a job then. Tap \ud83d\udcc5 Calendar for a month view of who\u2019s off.'}]},
   {v:12,d:'14 Dec 2026',items:[
