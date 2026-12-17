@@ -163,6 +163,7 @@ body:has(.enq-bar) #fab{display:none}
 .hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hj-time{font-weight:700}
 .item:has(>.chase-box){flex-wrap:wrap}.chase-box{flex:1 0 100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}.chase-msg{margin:0 0 8px;white-space:pre-wrap;font-size:14px}
+.be-b{padding:6px 0 10px}.be-b+.be-b{border-top:1px solid var(--line);padding-top:10px}.be-t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.be-ok{color:var(--good,#2e7d32);font-weight:600}.be-no{color:var(--bad,#c62828);font-weight:600}.be-bar{height:10px;border-radius:6px;background:rgba(127,127,127,.18);overflow:hidden}.be-bar i{display:block;height:100%;background:var(--bad,#c62828)}.be-bar i.ok{background:var(--good,#2e7d32)}.be-l{display:flex;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}.be-s{font-size:.82rem;margin:4px 0 0}.dropdown-fig.be-ok{color:var(--good,#2e7d32)}.dropdown-fig.be-no{color:var(--bad,#c62828)}
 @media (max-width:700px){.ov-num .stat{padding:10px 12px}.ov-num .stat .v{font-size:1.3rem}.ov-num .stat .sub{font-size:.8rem;line-height:1.3}.ov-num .stat .k{font-size:.68rem}}
 .btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.btn.wa.ghost{background:transparent;color:#1f8f4e;border-color:#1f8f4e}.wa-link{color:#1f8f4e;font-weight:600;white-space:nowrap}.em-link{font-weight:600;white-space:nowrap}.hb-msg{margin-top:6px}
 :root[data-theme="dark"] .btn.wa.ghost,:root[data-theme="dark"] .wa-link{color:#5fd391;border-color:#5fd391}
@@ -1320,6 +1321,28 @@ const goBtn=(tab,label)=>`<button type="button" class="btn sm" data-act="tab" da
 const dropSec=(key,title,fig,body)=>{const o=!!ui.ovOpen[key];
   return `<section class="panel dropdown${o?' open':''}"><button type="button" class="dropdown-h" data-act="ovSec" data-k="${key}" aria-expanded="${o}"><span class="dropdown-t">${title}</span>${fig?`<span class="dropdown-fig">${fig}</span>`:''}<span class="chev">${o?'▴':'▾'}</span></button>${o?body:''}</section>`;};
 
+/* Break-even on Today: what's been invoiced (Xero, ex VAT) against what the business has cost
+   so far — the lads' wages from their hours, Hudson, and overheads + plant for the working days
+   gone. Directors' pay isn't a cost here: whatever's left over is what you two earn. */
+const isWD=d=>{const x=parse(d).getUTCDay();return x>0&&x<6&&!ukBankHols(+d.slice(0,4))[d];};
+const wdBetween=(a,b)=>{let n=0;for(let d=a;d<=b;d=addDays(d,1))if(isWD(d))n++;return n;};
+function breakEven(from,to,ohShare){const R=bizRates();let wages=0;const ladDays=new Set();
+  for(const wk of labourWeeks()){if(addDays(wk,6)<from||wk>to)continue;weekEntries(wk).rows.forEach(r=>{const d=addDays(wk,r.d);if(d<from||d>to||isDirName(r.name))return;wages+=r.h*r.rate;ladDays.add(r.name+'|'+d);});}
+  const hud=ladDays.size*R.hudson,oh=(R.alwaysM+R.plantM)*ohShare;
+  const xr=(XERO.rows||[]).filter(x=>(!x.kind||x.kind==='invoice')&&x.date&&x.date>=from&&x.date<=to&&!/VOIDED|DELETED|DRAFT/i.test(x.status||''));
+  const inc=xr.reduce((t,x)=>t+(x.sub_total!=null?num(x.sub_total):num(x.total)/1.2),0);
+  return {wages,hud,oh,cost:wages+hud+oh,inc,n:xr.length,left:inc-(wages+hud+oh),set:R.set};}
+function breakEvenPanel(today){if(!XERO.loaded)return '';
+  const m0=today.slice(0,8)+'01',mEnd=addDays(addDays(m0,32).slice(0,8)+'01',-1),wk=mondayOf(today);
+  const mShare=wdBetween(m0,today)/Math.max(1,wdBetween(m0,mEnd)),wShare=Math.min(5,wdBetween(wk,today))/(52/12*5);
+  const M=breakEven(m0,today,mShare),W=breakEven(wk,today,wShare);
+  const row=(t,X)=>{const pct=X.cost>0?Math.min(100,X.inc/X.cost*100):X.inc>0?100:0,ok=X.left>=0;
+    return `<div class="be-b"><div class="be-t"><b>${t}</b><span class="${ok?'be-ok':'be-no'}">${ok?'Covered · '+money0(X.left)+' left for you':'Short by '+money0(-X.left)}</span></div>
+    <div class="be-bar"><i style="width:${pct.toFixed(0)}%" class="${ok?'ok':''}"></i></div>
+    <div class="be-l"><span>Invoiced ${money0(X.inc)} <span class="sub">(${X.n}, ex VAT)</span></span><span>Costs ${money0(X.cost)}</span></div>
+    <div class="sub be-s">Lads ${money0(X.wages)} · Hudson ${money0(X.hud)} · Overheads &amp; plant ${money0(X.oh)}</div></div>`;};
+  const o=!!ui.ovOpen.be;
+  return `<section class="panel dropdown${o?' open':''}"><button type="button" class="dropdown-h" data-act="ovSec" data-k="be" aria-expanded="${o}"><span class="dropdown-t">Break-even</span><span class="dropdown-fig ${M.left>=0?'be-ok':'be-no'}">${M.left>=0?'+':'−'}${money0(Math.abs(M.left))} this month</span><span class="chev">${o?'▴':'▾'}</span></button>${o?`<div class="panel-b">${row('This month so far',M)}${row('This week so far',W)}<p class="sub be-s">Invoiced is from Xero by invoice date. Work done but not invoiced yet isn\u2019t counted, so it catches up when you bill. Directors\u2019 pay isn\u2019t in the costs \u2014 what\u2019s left is yours. Overheads come from Business costs on the Team page.</p></div>`:''}</section>`;}
 /* ---------- views ---------- */
 const views={};
 
@@ -1421,7 +1444,7 @@ views.overview=()=>{
   hireOnDay(today).forEach(h=>TL('--ev-plant',`<button type="button" class="link sdl-t" data-act="hireGo" data-id="${h.b.id}">${/^Collect/.test(h.k)?'⬆ '+h.k:'⬇ '+h.k}${h.time?' '+esc(h.time):''} · ${esc(h.nm)}</button>`,[h.chk?'<b class="good-t">✓ Checklist in'+((h.chk.photos||[]).length?' · '+(h.chk.photos||[]).length+' photos':'')+(h.chk.signer?' · signed':'')+'</b>':(h.b.driver&&!/✓/.test(h.k)?'Checklist to do':''),'Plant hire',h.b.customer?esc(h.b.customer):'',h.drv?esc(h.drv.split(' ')[0]):'',h.b.site?esc(h.b.site)+mapLink(h.b.site):''].filter(Boolean).join(' · ')));
   dayNoteItems(today).forEach(n=>TL('--note',`<span class="sdl-t td-note">${esc(n.text)}</span>`,'Note'));
   const todaySec=`<section class="panel td"><div class="panel-h"><h3>On today</h3><button type="button" class="btn sm ghost" data-act="thisWeek">The week ›</button></div>${tLines.length?`<ul class="td-list">${tLines.join('')}</ul>`:`<div class="panel-b sub">Nothing booked on the schedule today.</div>`}</section>`;
-  return `${cdownHtml(cdownPick(list('company_dates')),' data-act="tab" data-tab="crew" role="button" tabindex="0"')}<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${dwTrialNudge()}${newEnq}${statsSec}${todaySec}${postReadyList(true)}${attention}${projects}${diary}${timeoff}${setup}`;
+  return `${cdownHtml(cdownPick(list('company_dates')),' data-act="tab" data-tab="crew" role="button" tabindex="0"')}<div class="head"><div><h2>Today</h2><p class="sub">${fmtD(today,true)}</p></div>${ui.ovEnq?'':'<button type="button" class="btn" data-act="ovEnq">+ New enquiry</button>'}</div>${dwTrialNudge()}${newEnq}${statsSec}${breakEvenPanel(today)}${todaySec}${postReadyList(true)}${attention}${projects}${diary}${timeoff}${setup}`;
 };
 
 views.schedule=()=>{
@@ -4439,6 +4462,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:14,d:'17 Dec 2026',items:[
+    {who:'director',t:'\u2696 Today: new \u201cBreak-even\u201d drop-down. It shows what you\u2019ve invoiced in Xero this month and this week (ex VAT) against what the business has cost so far \u2014 the lads\u2019 wages from their hours, Hudson, and overheads + plant for the working days gone. Green means covered, and it says what\u2019s left for you two.'},
     {who:'director',t:'\ud83e\uddee Enquiries: tap \u201cDay rates\u201d on an enquiry at Visit booked or Pricing to price it from your real costs. Put in days on site, tick who\u2019s going (or tap a gang), tick any of our plant, add materials and subbies. It works out the true cost of each man per day (wage + overheads + Hudson), adds your margin, then plant at your hire rates \u2014 and one tap puts the price on the enquiry.'}]},
   {v:13,d:'16 Dec 2026',items:[
     {who:'director',t:'\ud83c\udfd6 Holidays: now in date order \u2014 waiting for you, coming up (soonest first), then been and gone. Tap a name along the top to see just that person and their days off this year. Days count working days only (no weekends or bank holidays). A \u26a0 shows if someone else is off at the same time, or if they\u2019re down for a job then. Tap \ud83d\udcc5 Calendar for a month view of who\u2019s off.'}]},
