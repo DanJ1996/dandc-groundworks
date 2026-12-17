@@ -50,6 +50,50 @@ async function accessToken(db: ReturnType<typeof admin>) {
   return { token: r.access_token as string, tenant: t.tenant_id as string };
 }
 
+
+// --- Hire final bill -> DRAFT sales invoice in Xero ---------------------------------
+// Called by the office's "Create draft in Xero" button with { action: "draft_invoice", ... }.
+// Always DRAFT: nothing goes to the customer until a director checks it and sends it in Xero.
+// Needs the accounting.invoices (+ accounting.contacts) scopes — an older connection gets
+// { error: "reconnect" } and the office says to reconnect Xero.
+type DraftLine = { desc?: unknown; qty?: unknown; unit?: unknown };
+async function draftInvoice(at: { token: string; tenant: string }, b: Record<string, unknown>) {
+  const str = (v: unknown, n: number) => String(v ?? "").trim().slice(0, n);
+  const name = str(b.contact, 255);
+  if (!name) return { error: "Customer name missing" };
+  const raw = Array.isArray(b.lines) ? (b.lines as DraftLine[]).slice(0, 40) : [];
+  const lines = raw.map((l) => ({
+    Description: str(l.desc, 4000) || "Hire",
+    Quantity: Number(l.qty) || 1,
+    UnitAmount: Math.round((Number(l.unit) || 0) * 100) / 100,
+    TaxType: "OUTPUT2", // UK 20% VAT on sales
+    ...(b.account ? { AccountCode: str(b.account, 10) } : {}),
+  })).filter((l) => isFinite(l.UnitAmount) && isFinite(l.Quantity));
+  if (!lines.length) return { error: "No lines to invoice" };
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || "")) ? String(b.date) : new Date().toISOString().slice(0, 10);
+  const email = str(b.email, 255);
+  const inv = {
+    Type: "ACCREC", Status: "DRAFT", LineAmountTypes: "Exclusive", Date: date,
+    Reference: str(b.reference, 255),
+    Contact: { Name: name, ...(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { EmailAddress: email } : {}) },
+    LineItems: lines,
+  };
+  const r = await fetch("https://api.xero.com/api.xro/2.0/Invoices", {
+    method: "POST",
+    headers: { authorization: `Bearer ${at.token}`, "xero-tenant-id": at.tenant, accept: "application/json", "content-type": "application/json" },
+    body: JSON.stringify({ Invoices: [inv] }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (r.status === 401 || r.status === 403) return { error: "reconnect" };
+  const j = await r.json().catch(() => null);
+  const out = j?.Invoices?.[0];
+  if (!r.ok || !out?.InvoiceID) {
+    const ve = j?.Elements?.[0]?.ValidationErrors?.map((e: { Message?: string }) => e.Message).filter(Boolean).join("; ");
+    return { error: ve || j?.Message || j?.Detail || `Xero said ${r.status}` };
+  }
+  return { ok: true, id: out.InvoiceID, number: out.InvoiceNumber || "", total: out.Total ?? null };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
@@ -71,6 +115,13 @@ Deno.serve(async (req) => {
     at = await accessToken(db);
   } catch (e) {
     return json({ connected: false, reason: (e as Error).message });
+  }
+
+  // One-off actions ride on this function (it already has the director check + token refresh).
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (body && body.action === "draft_invoice") {
+    try { return json(await draftInvoice(at, body)); }
+    catch (e) { return json({ error: (e as Error)?.message || "draft failed" }); }
   }
 
   // Pull sales invoices (newest first). One page of 100 is plenty for a small firm;

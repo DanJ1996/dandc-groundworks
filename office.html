@@ -2523,7 +2523,7 @@ const bcSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.main)||{};write('biz_co
    Kit the lads hire out. Items hold the rate schedule (1 day / 2 day / 3–5 day / week). Bookings
    link a customer + dates to an item; the band rate is suggested from the days booked. One place:
    Bookings · Schedule · Rates, with a one-tap Rate Schedule PDF to send to anyone who enquires. */
-const hireCfg=()=>{const h=(S.biz_costs&&S.biz_costs.hire)||{};return {delivery:h.delivery!=null&&h.delivery!==''?num(h.delivery):40,radius:h.radius!=null?h.radius:'10 miles',extra:h.extra||'',validity:h.validity!=null&&h.validity!==''?num(h.validity):30,notes:h.notes||'',fuel:h.fuel!=null&&h.fuel!==''?num(h.fuel):3.5,terms:h.terms||HIRE_TERMS,raw:h};};
+const hireCfg=()=>{const h=(S.biz_costs&&S.biz_costs.hire)||{};return {delivery:h.delivery!=null&&h.delivery!==''?num(h.delivery):40,radius:h.radius!=null?h.radius:'10 miles',extra:h.extra||'',validity:h.validity!=null&&h.validity!==''?num(h.validity):30,notes:h.notes||'',fuel:h.fuel!=null&&h.fuel!==''?num(h.fuel):3.5,terms:h.terms||HIRE_TERMS,xeroAcc:String(h.xeroAcc||''),raw:h};};
 const HIRE_TERMS='1. The hirer is responsible for the equipment from delivery until it is collected, and must keep it secure and use it only for its intended purpose.\n2. The hirer is liable for any severe damage or marks made to the machine, and for loss or theft while on hire.\n3. Equipment is supplied full of fuel. Any machine returned without a full tank is charged a fuel surcharge of £{fuel} per litre.\n4. Hire is charged from the on-hire date to the off-hire date inclusive. Extensions are charged at the standard rates.\n5. Machines must only be operated by competent, trained persons.\n6. All prices exclude VAT. Payment is due on receipt of invoice.';
 const hireSave=patch=>{const cur=(S.biz_costs&&S.biz_costs.hire)||{};write('biz_costs','hire','set',{...cur,...patch});};
 const hireItems=()=>list('hire_items').sort((a,b)=>(num(a.order)-num(b.order))||byName(a,b));
@@ -2688,7 +2688,7 @@ function hireBillHtml(b,items){
       <table class="hb-t"><tbody>${B.lines.map(l=>`<tr><td>${esc(l.desc)}</td><td class="n">${money(l.amt)}</td></tr>`).join('')}
         <tr class="hb-s"><td>Subtotal (ex VAT)</td><td class="n">${money(B.sub)}</td></tr><tr><td>VAT 20%</td><td class="n">${money(B.vat)}</td></tr><tr class="hb-tot"><td>Total</td><td class="n">${money(B.total)}</td></tr></tbody></table>
       ${B.deposit?`<label class="hc-row" style="margin-top:6px"><input type="checkbox" data-chg="hireBook" data-id="${b.id}" data-k="depBack"${b.depBack?' checked':''}> <span>Deposit of ${money(B.deposit)} returned to the customer</span></label>`:''}
-      <div class="hb-act"><button type="button" class="btn sm" data-act="hireBillPdf" data-id="${b.id}">Final total PDF</button></div>
+      <div class="hb-act"><button type="button" class="btn sm" data-act="hireBillPdf" data-id="${b.id}">Final total PDF</button>${b.xeroDraftId?`<span class="sub">\u2714 Draft ${esc(b.xeroRef||'')} made in Xero${b.xeroDraftAt?' '+fmtD(b.xeroDraftAt):''} \u2014 check it and send it from Xero</span>`:`<button type="button" class="btn sm ghost" data-act="hireXeroDraft" data-id="${b.id}"${ui.hxBusy===b.id?' disabled':''}>${ui.hxBusy===b.id?'Sending\u2026':'\u2197 Create draft in Xero'}</button>`}</div>
       <div class="hb-st"><span class="sub">In Xero:</span>
         ${[['','Not invoiced'],['invoiced','Invoiced'],['paid','Paid']].map(([k,l])=>`<button type="button" class="btn sm${(b.bill||'')===k?'':' ghost'}" data-act="hireBillSt" data-id="${b.id}" data-v="${k}">${l}</button>`).join('')}
         <input value="${esc(b.xeroRef||'')}" placeholder="Xero invoice no." data-chg="hireBook" data-id="${b.id}" data-k="xeroRef" aria-label="Xero invoice number" style="max-width:150px">
@@ -3011,6 +3011,7 @@ function hireRatesTab(items){
     ${cinp('extra','Beyond that','placeholder="e.g. £1.20 / mile"')}
     ${cinp('validity','Prices valid (days)','inputmode="numeric"')}
     ${cinp('fuel','Fuel surcharge £ / litre','inputmode="decimal" placeholder="3.50"')}
+    ${cinp('xeroAcc','Xero sales account code (optional)','placeholder="e.g. 200" inputmode="numeric"')}
     <label class="f wide"><span>Notes (foot of PDF)</span><textarea rows="3" data-chg="hireSet" data-k="notes" aria-label="Notes" placeholder="All rates exclude VAT and are subject to availability…">${esc(cfg.notes)}</textarea></label>
     <label class="f wide"><span>Hire terms (printed on the customer's delivery note — {fuel} becomes your fuel rate)</span><textarea rows="7" data-chg="hireSet" data-k="terms" aria-label="Hire terms">${esc(cfg.terms)}</textarea></label>
   </div></section>`;
@@ -3078,6 +3079,18 @@ const actions={
   hireReopen(d){write('hire_bookings',d.id,'update',{status:'booked',offHire:''});},
   hireEdit(d){ui.hireEdit=d.id;render();},
   hireBillOpen(d){ui.hireBill=ui.hireBill===d.id?null:d.id;render();},
+  async hireXeroDraft(d){const b=S.hire_bookings[d.id];if(!b||ui.hxBusy)return;if(!SB){toast('Not connected');return;}
+    if(!(b.customer||'').trim()){toast('Add the customer\u2019s name first');return;}
+    const B=hireBill({...b,id:d.id});if(!B.lines.length){toast('Nothing on the bill yet');return;}
+    if(!confirm('Create a DRAFT invoice in Xero for '+(b.customer||'')+' \u2014 '+money(B.total)+' inc VAT?\n\nNothing is sent to the customer. You check it and send it from Xero.'))return;
+    ui.hxBusy=d.id;render();
+    try{const r=await SB.functions.invoke('xero-sync',{body:{action:'draft_invoice',contact:(b.customer||'').trim(),email:(b.email||'').trim(),reference:hireRef({...b,id:d.id})+(b.site?' \u00b7 '+b.site:''),date:todayISO(),account:(hireCfg().xeroAcc||'').trim(),lines:B.lines.map(l=>({desc:l.desc,qty:l.qty,unit:l.unit}))}});
+      const x=r&&r.data||{};
+      if(x.ok){write('hire_bookings',d.id,'update',{xeroDraftId:x.id,xeroRef:x.number||b.xeroRef||'',xeroDraftAt:todayISO(),bill:b.bill==='paid'?'paid':'invoiced',billAt:b.billAt||todayISO()});toast('Draft '+(x.number||'')+' made in Xero \u2014 check it and send it from there');}
+      else if(x.error==='reconnect'||x.connected===false)toast('Xero needs reconnecting to allow drafts \u2014 Invoices page \u2192 Connect to Xero');
+      else toast('Xero didn\u2019t take it: '+(x.error||(r&&r.error&&r.error.message)||'unknown error'));
+    }catch(e){toast('Couldn\u2019t reach Xero: '+(e&&e.message||e));}
+    ui.hxBusy=null;render();},
   hireBillSt(d){write('hire_bookings',d.id,'update',{bill:d.v,billAt:d.v?todayISO():''});toast(d.v==='paid'?'Marked paid':d.v==='invoiced'?'Marked invoiced in Xero':'Back to not invoiced');},
   hireBillPdf(d){const b=hireBookings().find(x=>x.id===d.id);if(b)hireBillPrint(b);},
   hireNote(d){const b=hireBookings().find(x=>x.id===d.id);if(b)hireNotePrint(b,d.v);},
@@ -4462,6 +4475,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:14,d:'17 Dec 2026',items:[
+    {who:'director',t:'\u2197 Hire: on a returned hire\u2019s final bill, tap \u201cCreate draft in Xero\u201d. It makes a DRAFT sales invoice in Xero with every line (hire, delivery, fuel, extras, VAT) and the customer\u2019s name and email, and marks the hire invoiced. Nothing goes to the customer until you check it and send it from Xero. You can set your Xero sales account code on Hire \u2192 Rates.'},
     {who:'director',t:'\u2696 Today: new \u201cBreak-even\u201d drop-down. It shows what you\u2019ve invoiced in Xero this month and this week (ex VAT) against what the business has cost so far \u2014 the lads\u2019 wages from their hours, Hudson, and overheads + plant for the working days gone. Green means covered, and it says what\u2019s left for you two.'},
     {who:'director',t:'\ud83e\uddee Enquiries: tap \u201cDay rates\u201d on an enquiry at Visit booked or Pricing to price it from your real costs. Put in days on site, tick who\u2019s going (or tap a gang), tick any of our plant, add materials and subbies. It works out the true cost of each man per day (wage + overheads + Hudson), adds your margin, then plant at your hire rates \u2014 and one tap puts the price on the enquiry.'}]},
   {v:13,d:'16 Dec 2026',items:[
