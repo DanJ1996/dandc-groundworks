@@ -2317,7 +2317,7 @@ views.invoices=()=>{
     const linkedList=(!xFind&&xLinked.length)?`<div class="panel-b"><p class="sub" style="margin:.2rem 0 .4rem"><strong>Linked to jobs</strong> — ${xLinked.length} invoice${xLinked.length>1?'s':''}</p><ul class="items">${xLinked.map(xRow).join('')}</ul></div>`:'';
     xBody=linkedList+search;
   }
-  const xero=`<section class="panel"><div class="panel-h"><h3>Xero <span class="sub">invoiced &amp; paid, straight from your books</span></h3><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroConnect">Connect to Xero</button><button type="button" class="btn sm" data-act="xeroSync"${XERO.busy?' disabled':''}>${XERO.busy?'Refreshing…':'Refresh from Xero'}</button></div></div>${xBody}</section>`;
+  const xero=dropSec('inv:xero','Xero invoices',XERO.busy?'Refreshing…':XERO.rows.length?XERO.rows.length+' synced':'',`<div class="panel-b" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="sub" style="flex:1 1 12em">Invoiced &amp; paid, straight from your books</span><button type="button" class="btn sm ghost" data-act="xeroConnect">Connect to Xero</button><button type="button" class="btn sm" data-act="xeroSync"${XERO.busy?' disabled':''}>${XERO.busy?'Refreshing…':'Refresh from Xero'}</button></div>${xBody}`);
   const row=i=>{
     const key='invoices/'+i.id;
     if(ui.edit===key)return `<li class="item editing"><form class="form" data-form="invoiceEdit">${invFields('invoiceEdit',i,true)}<div class="go"><button class="btn">Save</button><button type="button" class="btn ghost" data-act="cancel">Cancel</button></div></form></li>`;
@@ -2326,7 +2326,8 @@ views.invoices=()=>{
       :`<button type="button" class="btn sm" id="is-${i.id}" data-act="invSet" data-id="${i.id}" data-k="sent" data-v="today">Mark sent</button>`;
     return `<li class="item" data-inv="${esc(i.id)}"><div class="item-main"><strong>${esc(i.number||'No number')}</strong> · ${esc(i.client||'No client')}<div class="sub">${[invLinks(i).length?linksLabel(invLinks(i),i.net):'',i.desc].filter(Boolean).map(esc).join(' · ')}</div>${stepBarHTML(['To send','Sent','Paid'],i.st==='paid'?2:(i.st==='awaiting'||i.st==='overdue')?1:0,i.st==='paid')}</div><div>${invPill(i,i.st,today)}</div><div class="item-amt"><span class="amt">${money(num(i.net))}</span><span class="sub">${i.vat==='std'?money(gross(i))+' inc VAT':VAT[i.vat]||''}</span></div><div class="item-act">${act}${i.st==='overdue'?`<button type="button" class="btn sm${ui.chase==='i:'+i.id?' ghost':''}" data-act="chaseOpen" data-k="i:${esc(i.id)}">${ui.chase==='i:'+i.id?'Close':'Chase'}${(chaseLog('i:'+i.id).at||[]).length?' ('+chaseLog('i:'+i.id).at.length+')':''}</button>`:''}<button type="button" class="btn sm ghost" id="ie-${i.id}" data-act="edit" data-key="${key}">Edit</button>${del(key)}</div>${ui.chase==='i:'+i.id?chaseInvBox('i:'+i.id,{number:i.number,client:i.client,amount:gross(i),due:addDays(i.sent,termsOf(i))}):''}</li>`;
   };
-  const sec=(title,rows,emptyT,emptyD)=>`<section class="panel"><div class="panel-h"><h3>${title}</h3><span class="sub">${rows.length?money(rows.reduce((t,i)=>t+num(i.net),0))+' net':''}</span></div>${rows.length?`<ul class="items">${rows.map(row).join('')}</ul>`:empty(emptyT,emptyD)}</section>`;
+  // Each section folds shut (tap its header) so the page isn't one long scroll.
+  const sec=(title,rows,emptyT,emptyD)=>dropSec('inv:'+title,title,rows.length?rows.length+' · '+money0(rows.reduce((t,i)=>t+num(i.net),0))+' net':'None',rows.length?`<ul class="items">${rows.map(row).join('')}</ul>`:empty(emptyT,emptyD));
   const headHtml=`<div class="head"><div><h2>Invoices</h2><p class="sub">What needs sending, what has been sent, and what has been paid.</p></div></div>`;
   // A card was tapped — show just those invoices (both the app's own and the live Xero ones)
   // in one focused list, newest/most-relevant first, with a clear way back to the full page.
@@ -2341,7 +2342,7 @@ views.invoices=()=>{
       const n=M.app.length+M.x.length;
       const dOf=i=>String(ui.invFilter==='paid'?(i.paid||i.paid_date||''):(i.sent||i.date||i.sendBy||'')),srt=M.app.map(i=>[dOf(i),row(i)]).concat(M.x.map(x=>[dOf(x),xRow(x)])).sort((a,b)=>b[0].localeCompare(a[0]));
       const body=n?`<ul class="items">${srt.map(r=>r[1]).join('')}</ul>`:empty('Nothing here','No invoices in "'+M.t+'" right now.');
-      const focusSec=`<section class="panel"><div class="panel-h"><h3>${M.t} <span class="sub">${money0(M.tot)} · ${n} invoice${n===1?'':'s'}</span></h3><button type="button" class="btn sm ghost" data-act="invFilter" data-f="${ui.invFilter}">← Show everything</button></div><p class="dw-xhint" style="padding:0 16px 4px">${M.note}</p>${body}</section>`;
+      const focusSec=`<section class="panel"><div class="panel-h"><h3>${M.t} <span class="sub">${money0(M.tot)} · ${n} invoice${n===1?'':'s'}</span></h3><button type="button" class="btn sm ghost" data-act="invFilter" data-f="${ui.invFilter}">← Show everything</button></div><p class="dw-xhint" style="padding:0 16px 4px">${M.note}</p>${body}<div class="panel-b" style="text-align:center"><button type="button" class="btn sm ghost" data-act="invFilter" data-f="${ui.invFilter}">\u2715 Close this list</button></div></section>`;
       return `${headHtml}${stats}${focusSec}`;
     }
   }
@@ -4480,7 +4481,8 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:15,d:'21 Dec 2026',items:[
-    {who:'director',t:'\u2715 Invoices: a Xero invoice that isn\u2019t really owed (paid another way, written off, or wrong in Xero) now has a \u201cNot owed\u201d button. It comes off Awaiting payment, Overdue and chasing, but still counts as invoiced. Changed your mind? Search the invoice number on the Invoices page and tap \u201cUndo not owed\u201d. Xero dates now show the year, and the Awaiting / Overdue / Paid lists are newest first.'}]},
+    {who:'director',t:'\u2715 Invoices: a Xero invoice that isn\u2019t really owed (paid another way, written off, or wrong in Xero) now has a \u201cNot owed\u201d button. It comes off Awaiting payment, Overdue and chasing, but still counts as invoiced. Changed your mind? Search the invoice number on the Invoices page and tap \u201cUndo not owed\u201d. Xero dates now show the year, and the Awaiting / Overdue / Paid lists are newest first.'},
+    {who:'director',t:'Invoices: To send, Sent and Xero now open and close \u2014 tap a heading. Tapping a figure card at the top shows just those invoices, with \u201cClose this list\u201d at the bottom too.'}]},
   {v:14,d:'17 Dec 2026',items:[
     {who:'director',t:'\u2197 Hire: on a returned hire\u2019s final bill, tap \u201cCreate draft in Xero\u201d. It makes a DRAFT sales invoice in Xero with every line (hire, delivery, fuel, extras, VAT) and the customer\u2019s name and email, and marks the hire invoiced. Nothing goes to the customer until you check it and send it from Xero. You can set your Xero sales account code on Hire \u2192 Rates.'},
     {who:'director',t:'\u2696 Today: new \u201cBreak-even\u201d drop-down. It shows what you\u2019ve invoiced in Xero this month and this week (ex VAT) against what the business has cost so far \u2014 the lads\u2019 wages from their hours, Hudson, and overheads + plant for the working days gone. Green means covered, and it says what\u2019s left for you two.'},
