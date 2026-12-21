@@ -736,7 +736,7 @@ const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
 const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['summary','Week summary'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
-const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings','hire_checks','inv_chases','crew_moves'];
+const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings','hire_checks','inv_chases','crew_moves','xero_cleared'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
 let db=null, assets=null, mode='connecting';
@@ -2287,9 +2287,9 @@ views.invoices=()=>{
     const linked=x.project_id?linksLabel(xLinks(x),x.total):'';
     const editing=ui.xlink===x.ref;
     const href=xHref(x);
-    const subs=[x.date?fmtD(x.date):'',(x.ref&&x.ref!==x.number)?esc(x.ref):'',linked?'Linked to '+esc(linked):''].filter(Boolean).join(' · ');
+    const subs=[x.date?fmtD(x.date,true):'',(x.ref&&x.ref!==x.number)?esc(x.ref):'',linked?'Linked to '+esc(linked):''].filter(Boolean).join(' · ');
     return `<li class="item"><div class="item-main"><strong>${esc(x.number||x.ref||'—')}</strong>${x.contact?' · '+esc(x.contact):''}${subs?`<div class="sub">${subs}</div>`:''}${editing?(()=>{const L=xLinks(x);const rows=L.concat([{id:'',amt:null}]).map((l,k)=>`<div class="xl-row"><select data-xl-p aria-label="Job ${k+1}">${projOpts(l.id)}</select><input data-xl-a inputmode="decimal" placeholder="£ ex VAT (optional)" value="${l.amt!=null?esc(String(l.amt)):''}" aria-label="Amount for job ${k+1}"></div>`).join('');
-      return `<div class="xlinks"><div class="sub">One job, or several if this is a combined invoice. Leave the £ blank to split it evenly.</div>${rows}<div class="go"><button type="button" class="btn sm" data-act="xlinkSave" data-ref="${esc(x.ref)}">Save</button><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">Cancel</button></div></div>`;})():''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${num(x.amount_due)>0?`<span class="sub">${money(num(x.amount_due))} due${x.paid_date?' · part-paid '+fmtD(x.paid_date):''}${x.due_date&&String(x.due_date)<todayISO()?' · overdue':''}</span>`:x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Close':x.project_id?(xLinks(x).length>1?'Change jobs':'Change job'):'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}${num(x.amount_due)>0&&x.due_date&&String(x.due_date)<todayISO()?`<button type="button" class="btn sm${ui.chase==='x:'+x.ref?' ghost':''}" data-act="chaseOpen" data-k="x:${esc(x.ref)}">${ui.chase==='x:'+x.ref?'Close':'Chase'}${(chaseLog('x:'+x.ref).at||[]).length?' ('+chaseLog('x:'+x.ref).at.length+')':''}</button>`:''}</div>${ui.chase==='x:'+x.ref?chaseInvBox('x:'+x.ref,{number:x.number||x.ref,client:x.contact,amount:num(x.amount_due),due:x.due_date}):''}</li>`;
+      return `<div class="xlinks"><div class="sub">One job, or several if this is a combined invoice. Leave the £ blank to split it evenly.</div>${rows}<div class="go"><button type="button" class="btn sm" data-act="xlinkSave" data-ref="${esc(x.ref)}">Save</button><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">Cancel</button></div></div>`;})():''}</div><div>${xPill(x.status)}</div><div class="item-amt"><span class="amt">${money(num(x.total))}</span>${num(x.amount_due)>0?`<span class="sub">${money(num(x.amount_due))} due${x.paid_date?' · part-paid '+fmtD(x.paid_date):''}${x.due_date&&String(x.due_date)<todayISO()?' · overdue':''}</span>`:x.paid_date?`<span class="sub">Paid ${fmtD(x.paid_date)}</span>`:''}${x._cleared?`<span class="sub">Marked not owed \u00b7 was ${money(num(x._due0))} due</span>`:''}</div><div class="item-act"><button type="button" class="btn sm ghost" data-act="xeroLink" data-ref="${esc(x.ref)}">${editing?'Close':x.project_id?(xLinks(x).length>1?'Change jobs':'Change job'):'Link to job'}</button>${href?`<a class="btn sm ghost" href="${href}" target="_blank" rel="noopener">Open in Xero</a>`:''}${num(x.amount_due)>0&&x.due_date&&String(x.due_date)<todayISO()?`<button type="button" class="btn sm${ui.chase==='x:'+x.ref?' ghost':''}" data-act="chaseOpen" data-k="x:${esc(x.ref)}">${ui.chase==='x:'+x.ref?'Close':'Chase'}${(chaseLog('x:'+x.ref).at||[]).length?' ('+chaseLog('x:'+x.ref).at.length+')':''}</button>`:''}${x._cleared?`<button type="button" class="btn sm ghost" data-act="xNotOwed" data-ref="${esc(x.ref)}" data-v="">Undo not owed</button>`:num(x.amount_due)>0?`<button type="button" class="btn sm ghost" data-act="xNotOwed" data-ref="${esc(x.ref)}" data-v="1">\u2715 Not owed</button>`:''}</div>${ui.chase==='x:'+x.ref?chaseInvBox('x:'+x.ref,{number:x.number||x.ref,client:x.contact,amount:num(x.amount_due),due:x.due_date}):''}</li>`;
   };
   const xLinked=XERO.rows.filter(x=>x.project_id);
   const xFind=String(ui.xfind||'').trim().toLowerCase();
@@ -2333,13 +2333,14 @@ views.invoices=()=>{
   if(ui.invFilter){
     const M={
       tosend:{t:'To send',app:toSend,x:xDraft,tot:g(toSend)+xDraftSum,note:'Drafts in Xero plus any invoices you still need to send.'},
-      awaiting:{t:'Awaiting payment',app:awaiting,x:xSent,tot:g(awaiting)+xAwaitSum,note:'Sent and still owed to you.'},
+      awaiting:{t:'Awaiting payment',app:awaiting,x:xSent,tot:g(awaiting)+xAwaitSum,note:'Sent and still owed to you, newest first. Tap \u2715 Not owed on any that aren\u2019t really owed.'},
       overdue:{t:'Overdue',app:overdue,x:xOver,tot:g(overdue)+xOverSum,note:'Past their payment terms.'},
       paid:{t:'Paid in '+MON[+month.slice(5)-1],app:paidM,x:xPaidM,tot:g(paidM)+xPaidSum,note:'Money received this month.'}
     }[ui.invFilter];
     if(M){
       const n=M.app.length+M.x.length;
-      const body=n?`<ul class="items">${M.app.map(row).join('')}${M.x.map(xRow).join('')}</ul>`:empty('Nothing here','No invoices in "'+M.t+'" right now.');
+      const dOf=i=>String(ui.invFilter==='paid'?(i.paid||i.paid_date||''):(i.sent||i.date||i.sendBy||'')),srt=M.app.map(i=>[dOf(i),row(i)]).concat(M.x.map(x=>[dOf(x),xRow(x)])).sort((a,b)=>b[0].localeCompare(a[0]));
+      const body=n?`<ul class="items">${srt.map(r=>r[1]).join('')}</ul>`:empty('Nothing here','No invoices in "'+M.t+'" right now.');
       const focusSec=`<section class="panel"><div class="panel-h"><h3>${M.t} <span class="sub">${money0(M.tot)} · ${n} invoice${n===1?'':'s'}</span></h3><button type="button" class="btn sm ghost" data-act="invFilter" data-f="${ui.invFilter}">← Show everything</button></div><p class="dw-xhint" style="padding:0 16px 4px">${M.note}</p>${body}</section>`;
       return `${headHtml}${stats}${focusSec}`;
     }
@@ -3091,6 +3092,10 @@ const actions={
       else toast('Xero didn\u2019t take it: '+(x.error||(r&&r.error&&r.error.message)||'unknown error'));
     }catch(e){toast('Couldn\u2019t reach Xero: '+(e&&e.message||e));}
     ui.hxBusy=null;render();},
+  xNotOwed(d){const x=(XERO.rows||[]).find(r=>r.ref===d.ref);if(!x)return;const k=xcKey(x.ref);
+    if(d.v){if(!confirm('Take '+(x.number||x.ref)+(x.contact?' ('+x.contact+')':'')+' off what you\u2019re owed?\n\n'+money(num(x._due0!=null?x._due0:x.amount_due))+' will stop counting in Awaiting payment and Overdue, and won\u2019t be chased. It still counts as invoiced. Xero itself isn\u2019t changed \u2014 void it or write it off there too if it\u2019s wrong in your books.'))return;
+      write('xero_cleared',k,'set',{ref:x.ref,number:x.number||'',contact:x.contact||'',due:num(x._due0!=null?x._due0:x.amount_due),at:todayISO()});toast((x.number||'Invoice')+' taken off what you\u2019re owed');}
+    else{write('xero_cleared',k,'delete');toast((x.number||'Invoice')+' back as owed');}},
   hireBillSt(d){write('hire_bookings',d.id,'update',{bill:d.v,billAt:d.v?todayISO():''});toast(d.v==='paid'?'Marked paid':d.v==='invoiced'?'Marked invoiced in Xero':'Back to not invoiced');},
   hireBillPdf(d){const b=hireBookings().find(x=>x.id===d.id);if(b)hireBillPrint(b);},
   hireNote(d){const b=hireBookings().find(x=>x.id===d.id);if(b)hireNotePrint(b,d.v);},
@@ -4474,6 +4479,8 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:15,d:'21 Dec 2026',items:[
+    {who:'director',t:'\u2715 Invoices: a Xero invoice that isn\u2019t really owed (paid another way, written off, or wrong in Xero) now has a \u201cNot owed\u201d button. It comes off Awaiting payment, Overdue and chasing, but still counts as invoiced. Changed your mind? Search the invoice number on the Invoices page and tap \u201cUndo not owed\u201d. Xero dates now show the year, and the Awaiting / Overdue / Paid lists are newest first.'}]},
   {v:14,d:'17 Dec 2026',items:[
     {who:'director',t:'\u2197 Hire: on a returned hire\u2019s final bill, tap \u201cCreate draft in Xero\u201d. It makes a DRAFT sales invoice in Xero with every line (hire, delivery, fuel, extras, VAT) and the customer\u2019s name and email, and marks the hire invoiced. Nothing goes to the customer until you check it and send it from Xero. You can set your Xero sales account code on Hire \u2192 Rates.'},
     {who:'director',t:'\u2696 Today: new \u201cBreak-even\u201d drop-down. It shows what you\u2019ve invoiced in Xero this month and this week (ex VAT) against what the business has cost so far \u2014 the lads\u2019 wages from their hours, Hudson, and overheads + plant for the working days gone. Green means covered, and it says what\u2019s left for you two.'},
@@ -7182,7 +7189,13 @@ document.addEventListener('cancel',e=>{if(e.target&&e.target.type==='file')pickD
    (e.g. £1,234,567 on an iPhone SE) instead of being cut off at the edge. */
 function fitFigures(root){(root||document).querySelectorAll('.stat .v, .fit-fig').forEach(el=>{el.style.fontSize='';if(el.scrollWidth<=el.clientWidth+1)return;let fs=parseFloat(getComputedStyle(el).fontSize)||20;while(el.scrollWidth>el.clientWidth+1&&fs>12){fs-=1;el.style.fontSize=fs+'px';}});}
 addEventListener('resize',()=>{clearTimeout(fitFigures.t);fitFigures.t=setTimeout(()=>fitFigures(document.getElementById('view')),150);});
+/* Xero invoices marked "not owed" in the app (written off, settled outside Xero, wrong in Xero):
+   their amount due is treated as 0 everywhere — Awaiting, Overdue, chasing, job balances —
+   but they still count as invoiced. Undo puts the Xero figure back. */
+const xcKey=r=>String(r||'').replace(/[^A-Za-z0-9_-]/g,'_');
+function xeroApplyCleared(){const C=S.xero_cleared||{};(XERO.rows||[]).forEach(x=>{if(x._due0===undefined)x._due0=x.amount_due;const c=C[xcKey(x.ref)];x._cleared=!!(c&&!c.off);x.amount_due=x._cleared?0:x._due0;});}
 function render(){
+  xeroApplyCleared();
   if(document.body.classList.contains('crew-mode'))return;
   if(PICK.t&&Date.now()-PICK.t<90000){PICK.again=true;return;}
   syncClientList();
