@@ -173,7 +173,7 @@ body:has(.enq-bar) #fab{display:none}
 @media (min-width:760px){.hb{max-width:640px}.hb-x input:first-child{max-width:360px}.hr-wrap{max-width:680px}.hp-grid{grid-template-columns:repeat(4,1fr)!important}}
 .hb{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-head .btn{margin-left:auto}
 .hb-b{margin-top:8px}.hb-fuel{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-fuel input{width:80px}.hb-x{display:flex;gap:6px;margin:0 0 6px}.hb-x input:first-child{flex:1;min-width:0}.hb-x input:nth-child(2){width:80px}
-.hb-t th{text-align:left;font-size:.75rem;color:var(--muted,#6b7280);font-weight:600;padding:4px 2px;border-bottom:1px solid var(--line)}.hb-t th.n{text-align:right}.hb-t tr.bad td{color:var(--bad,#c62828)}.hb-t{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:.9rem}.hb-t td{padding:5px 2px;border-bottom:1px solid var(--line)}.hb-t td.n{text-align:right;white-space:nowrap}.hb-s td{font-weight:700}.hb-tot td{font-weight:800;font-size:1rem;border-bottom:0}
+.hb-t th{text-align:left;font-size:.75rem;color:var(--muted,#6b7280);font-weight:600;padding:4px 2px;border-bottom:1px solid var(--line)}.hb-t th.n{text-align:right}.hb-t tr.bad td{color:var(--bad,#c62828)}.hb-t td.bad-t{color:var(--bad,#c62828)}.hb-t{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:.9rem}.hb-t td{padding:5px 2px;border-bottom:1px solid var(--line)}.hb-t td.n{text-align:right;white-space:nowrap}.hb-s td{font-weight:700}.hb-tot td{font-weight:800;font-size:1rem;border-bottom:0}
 .hb-act{margin-top:10px}.hb-st{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
 .hx{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hx-modes{display:flex;flex-direction:column;gap:8px}.hx-modes label{display:flex;gap:8px;align-items:center;font-weight:600}.hx-modes input{width:20px;height:20px}.hx-log{margin-top:4px}
 .hc-wait{margin-top:4px;color:#8a6100}.hc-done{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef6ee}.hc-tick{color:#2e7d32;font-weight:800}.bad-t{color:#b3402f}.good-t{color:#2e7d32}.hcmp{margin-top:8px}.hcmp-h,.hcmp-r{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hcmp-h{font-size:.75rem;font-weight:700;color:var(--muted);margin-bottom:4px}.hcmp-r{margin-bottom:8px}.hcmp-l{grid-column:1/-1;font-size:.78rem;font-weight:700;margin-bottom:-2px}.hcmp-x{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;border-radius:8px;background:var(--sunk);color:var(--muted);font-size:.72rem}.hcmp .hc-cap{display:none}.hc-sent{margin-top:4px}
@@ -1404,8 +1404,48 @@ function costDayworks(today){if(!DWDATA.loaded){if(typeof dwLoad==='function')dw
     <p class="sub be-s">True cost = each man\u2019s hours \u00d7 (wage + overheads + Hudson; no Hudson for directors) + materials at cost. Plant charged is counted as earnings on the kit, as in Day rates.${cur.noRate?' '+hh(cur.noRate)+' this month were for names not on the Team page \u2014 costed at the charged rate.':''} \u26a0 = under 10%.</p></div>`;
   return dropSec('c:dw','Day works margin',cur.grand?pct0(cur.profit/cur.grand)+' this month':'None this month',body);}
 
+
+// Per job: which days and which men actually worked on it (from hours).
+function jobDaysMen(){const out={};for(const wk of labourWeeks())weekEntries(wk).rows.forEach(r=>{if(!r.pid||r.pid==='YARD'||r.pid==='DRIVING'||!(r.h>0))return;const o=out[r.pid]||(out[r.pid]={dates:new Set(),men:new Set(),h:0});o.dates.add(addDays(wk,r.d));o.men.add(r.name);o.h+=r.h;});return out;}
+const qOfProj=()=>{const m={};list('quotes').forEach(q=>{if(q.projectId)m[q.projectId]=q;});return m;};
+const wtOf=(p,q)=>String((q&&q.workType)||p.workType||'').trim()||'Not set';
+
+// #8 Profit by client and by type of work — finished jobs (or far enough in to forecast).
+function costByClient(){const QP=qOfProj();const rows=list('projects').filter(p=>p.basis!=='dayworks'&&!p.binned).map(p=>({p,J:jobProfit(p)})).filter(({J})=>J.price>0&&J.spent>0&&J.through!=null&&J.through>=0.5);
+  const grp=key=>{const g={};rows.forEach(({p,J})=>{const k=key(p);const o=g[k]||(g[k]={price:0,cost:0,n:0});o.price+=J.price;o.cost+=J.through>=1?J.spent:J.fcCost;o.n++;});
+    return Object.entries(g).map(([k,o])=>[k,o,(o.price-o.cost)/o.price]).sort((a,b)=>b[2]-a[2]);};
+  const tbl=(title,G)=>`<div class="dc-st" style="margin-top:10px">${title}</div><table class="hb-t"><thead><tr><th></th><th class="n">Jobs</th><th class="n">Price</th><th class="n">Profit</th><th class="n">Margin</th></tr></thead><tbody>${G.map(([k,o,m])=>`<tr class="${m<0.1?'bad':''}"><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n">${money0(o.price)}</td><td class="n">${money0(o.price-o.cost)}</td><td class="n">${pct0(m)}</td></tr>`).join('')}</tbody></table>`;
+  const all=rows.reduce((t,{J})=>({price:t.price+J.price,cost:t.cost+(J.through>=1?J.spent:J.fcCost)}),{price:0,cost:0});
+  const body=!rows.length?empty('Not enough finished jobs yet','Jobs show here once they have a price, costs, and are at least half done (or Complete).'):`<div class="panel-b">${tbl('By client',grp(p=>p.client||'No client'))}${tbl('By type of work',grp(p=>wtOf(p,QP[p.id])))}
+    <p class="sub be-s">Jobs that are Complete use their real costs; jobs over half done use the forecast at the current pace. Labour is true cost (wage + overheads + Hudson). Type of work comes from the enquiry \u2014 \u201cNot set\u201d means it wasn\u2019t picked.</p></div>`;
+  return dropSec('c:cli','Profit by client',rows.length?pct0((all.price-all.cost)/all.price)+' \u00b7 '+rows.length+' job'+(rows.length===1?'':'s'):'',body);}
+
+// #2 Priced vs actual — jobs priced with Day rates, against what really happened.
+function costPricedActual(){const DM=jobDaysMen();const rows=list('quotes').filter(q=>q.projectId&&S.projects[q.projectId]&&q.calc&&num(q.calc.days)>0).map(q=>{const p={...S.projects[q.projectId],id:q.projectId},D=dayCalc(q),J=jobProfit(p),A=DM[p.id]||{dates:new Set(),men:new Set(),h:0};
+    return {q,p,D,J,days:A.dates.size,men:A.men.size};}).filter(x=>x.J.spent>0).sort((a,b)=>String(b.p.startDate||'').localeCompare(String(a.p.startDate||'')));
+  const li=({q,p,D,J,days,men})=>{const done=p.status==='Complete',estM=D.price?(D.price-D.cost-0)/D.price:NaN,actCost=J.spent,actM=J.price?(J.price-(done?actCost:(J.fcCost||actCost)))/J.price:NaN,dd=days-D.days;
+    return `<li class="item"><div class="item-main"><strong>${esc(p.name||q.job||'Job')}</strong>${p.client?' \u00b7 '+esc(p.client):''}<div class="sub">${done?'Complete':'In progress'+(J.through!=null?' \u00b7 '+pct0(J.through)+' through':'')}</div>
+      <table class="hb-t"><thead><tr><th></th><th class="n">Priced</th><th class="n">${done?'Actual':'So far'}</th></tr></thead><tbody>
+      <tr><td>Days on site</td><td class="n">${nf(D.days)}</td><td class="n${done&&dd>0?' bad-t':''}">${days}${done&&dd?` (${dd>0?'+':''}${dd})`:''}</td></tr>
+      <tr><td>Men</td><td class="n">${D.picked.length}</td><td class="n">${men}</td></tr>
+      <tr><td>Labour cost</td><td class="n">${money0(D.labCost)}</td><td class="n">${money0(J.labour)}</td></tr>
+      <tr><td>Materials &amp; other</td><td class="n">${money0(D.mat+D.sub)}</td><td class="n">${money0(J.other)}</td></tr>
+      <tr><td><b>Margin</b></td><td class="n">${pct0(estM)}</td><td class="n${actM<estM-0.05?' bad-t':''}"><b>${pct0(actM)}</b>${done?'':' <span class="sub">forecast</span>'}</td></tr></tbody></table></div></li>`;};
+  const body=!rows.length?empty('Nothing to compare yet','Price an enquiry with \u{1F9EE} Day rates, win it, and once hours go against the job it shows here.'):`<ul class="items">${rows.map(li).join('')}</ul><p class="sub be-s" style="padding:0 16px 12px">Only jobs priced with Day rates on the enquiry. Plant at hire rates is left out of the margins on both sides.</p>`;
+  return dropSec('c:pva','Priced vs actual',rows.length?rows.length+' job'+(rows.length===1?'':'s'):'',body);}
+
+// #12 Quote win rate — by size of quote, by type of work, and by the margin you priced at.
+function costWinRate(){const dec=list('quotes').filter(q=>(q.status==='Won'||q.status==='Lost')&&quoteValue(q)>0);
+  const grp=(key,order)=>{const g={};dec.forEach(q=>{const k=key(q);if(k==null)return;const o=g[k]||(g[k]={w:0,n:0,v:0});o.n++;o.v+=quoteValue(q);if(q.status==='Won')o.w++;});return (order||Object.keys(g).sort()).filter(k=>g[k]).map(k=>[k,g[k]]);};
+  const band=q=>{const v=quoteValue(q);return v<5000?'Under \u00a35k':v<15000?'\u00a35k\u2013\u00a315k':v<50000?'\u00a315k\u2013\u00a350k':'\u00a350k+';};
+  const mBand=q=>{if(!q.calc||!(num(q.calc.days)>0))return null;const m=dayCalc(q).margin;return m<0.15?'Under 15%':m<0.2?'15\u201320%':m<0.25?'20\u201325%':'25%+';};
+  const tbl=(title,G)=>G.length?`<div class="dc-st" style="margin-top:10px">${title}</div><table class="hb-t"><thead><tr><th></th><th class="n">Won</th><th class="n">Win rate</th><th class="n">Quoted</th></tr></thead><tbody>${G.map(([k,o])=>`<tr><td>${esc(k)}</td><td class="n">${o.w} of ${o.n}</td><td class="n">${pct0(o.w/o.n)}</td><td class="n">${money0(o.v)}</td></tr>`).join('')}</tbody></table>`:'';
+  const w=dec.filter(q=>q.status==='Won').length;
+  const body=!dec.length?empty('No decided quotes yet','Mark enquiries Won or Lost and this fills in.'):`<div class="panel-b">${tbl('By size of quote',grp(band,['Under \u00a35k','\u00a35k\u2013\u00a315k','\u00a315k\u2013\u00a350k','\u00a350k+']))}${tbl('By type of work',grp(q=>String(q.workType||'').trim()||'Not set'))}${tbl('By margin you priced at (Day rates only)',grp(mBand,['Under 15%','15\u201320%','20\u201325%','25%+']))}
+    <p class="sub be-s">All quotes marked Won or Lost that have a value. The margin table only covers quotes priced with \u{1F9EE} Day rates.</p></div>`;
+  return dropSec('c:win','Quote win rate',dec.length?pct0(w/dec.length)+' won ('+w+' of '+dec.length+')':'',body);}
 views.costs=()=>{const today=todayISO();
-  return `<div class="head"><div><h2>Costs</h2><p class="sub">Where the money goes, and what\u2019s really earning. Tap a heading to open it.</p></div></div>${costBillable(today)}${costLostDay()}${costDayworks(today)}`;};
+  return `<div class="head"><div><h2>Costs</h2><p class="sub">Where the money goes, and what\u2019s really earning. Tap a heading to open it.</p></div></div>${costBillable(today)}${costLostDay()}${costDayworks(today)}${costByClient()}${costPricedActual()}${costWinRate()}`;};
 
 views.overview=()=>{
   const today=todayISO(), wk=mondayOf(today), W=weekTotals(wk), WL=weekLabour(wk);
@@ -4547,6 +4587,7 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
   {v:17,d:'22 Dec 2026',items:[
+    {who:'director',t:'Costs page: Profit by client and by type of work (which customers and which work actually make money), Priced vs actual (jobs priced with Day rates against the real days, men and costs), and Quote win rate by size, type and the margin you priced at.'},
     {who:'director',t:'\ud83d\udcca New Costs page (More \u2192 Costs). Real billable time: how much of the lads\u2019 time is actually on a job vs yard and driving, and what that costs. Cost of a lost day: what a rained-off day really costs you. Day works margin: what you charged vs what the men really cost, by month and by job, with any job under 10% flagged.'}]},
   {v:16,d:'22 Dec 2026',items:[
     {who:'director',t:'\u2696 Break-even now shows day works you\u2019ve done but not ticked as invoiced yet (striped on the bar, and \u201c\u00a3X to bill\u201d on the heading). If billing them would cover you, it says \u201cCovered once billed\u201d. Tap \u201cBill them\u201d to go to Day works.'},
