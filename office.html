@@ -178,6 +178,7 @@ body:has(.enq-bar) #fab{display:none}
 @media (max-width:520px){.cpage .dropdown-h{display:grid;grid-template-columns:1fr auto;grid-template-areas:"t c" "f f";gap:2px 10px}.cpage .dropdown-t{grid-area:t;white-space:normal}.cpage .chev{grid-area:c}.cpage .dropdown-fig{grid-area:f;text-align:left;margin:0;font-size:.85rem}.cpage .hb-t{font-size:.82rem}}
 @media (min-width:900px){.cpage{max-width:980px}.cpage .hb-t{font-size:.95rem}}
 .oh-bars{display:flex;align-items:flex-end;gap:4px;height:90px;margin:6px 0 4px}.oh-b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.oh-b i{display:block;width:100%;max-width:28px;background:var(--navy,#273E57);border-radius:3px 3px 0 0;min-height:2px}.oh-b span{font-size:.7rem;color:var(--muted,#6b7280);margin-top:3px}.hb-t tr.hb-tot td{border-top:2px solid var(--line)}
+.bill-note{font-style:italic;margin-top:2px}.bill-sug{margin-top:6px;padding:6px 8px;border-radius:8px;background:rgba(39,62,87,.07);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 @media (max-width:700px){.ov-num .stat{padding:10px 12px}.ov-num .stat .v{font-size:1.3rem}.ov-num .stat .sub{font-size:.8rem;line-height:1.3}.ov-num .stat .k{font-size:.68rem}}
 .btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.btn.wa.ghost{background:transparent;color:#1f8f4e;border-color:#1f8f4e}.wa-link{color:#1f8f4e;font-weight:600;white-space:nowrap}.em-link{font-weight:600;white-space:nowrap}.hb-msg{margin-top:6px}
 :root[data-theme="dark"] .btn.wa.ghost,:root[data-theme="dark"] .wa-link{color:#5fd391;border-color:#5fd391}
@@ -1502,17 +1503,31 @@ function costPaySpeed(){const g=Object.values(payDaysBy()).filter(o=>o.n>0).map(
   return dropSec('c:pay','How fast customers pay',all.n?Math.round(all.d/all.n)+' days on average':'',body);}
 
 // #1 Supplier bills from Xero onto jobs.
+// Suggest a job from the address text on a bill (Xero reference + line descriptions). Only a
+// suggestion — nothing links until a director taps it.
+const BILL_GENERIC=new Set('road street lane close avenue drive way court place crescent gardens park view house farm site works ltd limited the and for with from delivery deliver unit new old north south east west upper lower hill green estate building plot plots job project extension external internal bournemouth poole christchurch dorset hampshire wimborne ferndown ringwood wareham swanage verwood highcliffe lymington'.split(' '));
+const pcOf=t=>{const m=String(t||'').toLowerCase().match(/\b([a-z]{1,2}\d[a-z\d]?)\s*(\d[a-z]{2})\b/);return m?m[1]+m[2]:'';};
+const wordsOf=t=>String(t||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(Boolean);
+function billSuggest(b,projs){const txt=String(b.note||'').toLowerCase();if(!txt)return null;const tw=new Set(wordsOf(txt)),pc=pcOf(txt);
+  const sc=projs.map(p=>{const src=(p.site||'')+' '+(p.name||'');let s=0,why='';const ppc=pcOf(src);if(pc&&ppc&&pc===ppc){s+=10;why=ppc.toUpperCase().replace(/(\d[A-Z]{2})$/,' $1');}
+    const W=[...new Set(wordsOf(src).filter(w=>w.length>=4&&!BILL_GENERIC.has(w)&&!/^\d+$/.test(w)))];const hit=W.filter(w=>tw.has(w));s+=hit.length*2;
+    const nums=wordsOf(p.site||'').filter(w=>/^\d{1,4}[a-z]?$/.test(w));if(hit.length&&nums.some(n=>tw.has(n)))s+=1;
+    if(!why&&hit.length)why=hit.join(' ');return {p,s,why};}).filter(x=>x.s>=3).sort((a,b)=>b.s-a.s);
+  if(!sc.length||(sc[1]&&sc[1].s===sc[0].s))return null;return sc[0];}
 function costBills(today){const B=(XERO.bills||[]).filter(b=>!xDead(b)&&b.date&&b.date>=addDays(today,-120));
   if(!(XERO.bills||[]).length)return dropSec('c:bills','Supplier bills on jobs','Needs Xero update',`<div class="panel-b sub">Supplier bills come through once the updated xero-sync is in Supabase and you\u2019ve tapped Refresh from Xero (Invoices page).</div>`);
   const projs=list('projects').filter(p=>!p.binned&&p.status!=='Complete').sort(byName).concat(list('projects').filter(p=>!p.binned&&p.status==='Complete').sort(byName));
   const opts=sel=>`<option value="">\u2014 not a job cost \u2014</option>`+projs.map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.name)}${p.client?' \u00b7 '+esc(p.client):''}${p.status==='Complete'?' (complete)':''}</option>`).join('');
   const f=ui.billF||'open',un=B.filter(b=>!xLinks(b).length),ln=B.filter(b=>xLinks(b).length),show=f==='linked'?ln:un;
-  const li=b=>{const L=xLinks(b);return `<li class="item"><div class="item-main"><strong>${esc(b.contact||'Supplier')}</strong>${b.number?' <span class="sub">'+esc(b.number)+'</span>':''}<div class="sub">${fmtD(b.date,true)} \u00b7 ${money(xNet(b))} ex VAT</div>
+  const sug=b=>xLinks(b).length?null:billSuggest(b,projs);
+  const li=b=>{const L=xLinks(b),g=sug(b);return `<li class="item"><div class="item-main"><strong>${esc(b.contact||'Supplier')}</strong>${b.number?' <span class="sub">'+esc(b.number)+'</span>':''}<div class="sub">${fmtD(b.date,true)} \u00b7 ${money(xNet(b))} ex VAT</div>${b.note?`<div class="sub bill-note">${esc(String(b.note).slice(0,140))}${String(b.note).length>140?'\u2026':''}</div>`:''}
+    ${g?`<div class="bill-sug">\u{1F4CD} Looks like <b>${esc(g.p.name)}</b> <span class="sub">(matched ${esc(g.why)})</span> <button type="button" class="btn sm" data-act="billUse" data-ref="${esc(b.ref)}" data-pid="${esc(g.p.id)}">\u2713 Link</button></div>`:''}
     <select class="dwmove" data-chg="billLink" data-ref="${esc(b.ref)}" aria-label="Job for this bill" style="margin-top:6px;width:100%">${opts(L[0]&&L[0].id)}</select></div></li>`;};
-  const body=`<div class="panel-b" style="padding-bottom:0"><div class="dc-st"><button type="button" class="btn sm${f==='open'?'':' ghost'}" data-act="billF" data-v="open">Not linked (${un.length})</button><button type="button" class="btn sm${f==='linked'?'':' ghost'}" data-act="billF" data-v="linked">Linked (${ln.length})</button></div></div>
+  const sugN=un.filter(b=>sug(b)).length;
+  const body=`<div class="panel-b" style="padding-bottom:0"><div class="dc-st"><button type="button" class="btn sm${f==='open'?'':' ghost'}" data-act="billF" data-v="open">Not linked (${un.length})</button>${f==='open'&&sugN>1?`<button type="button" class="btn sm" data-act="billUseAll">\u2713 Link all ${sugN} suggested</button>`:''}<button type="button" class="btn sm${f==='linked'?'':' ghost'}" data-act="billF" data-v="linked">Linked (${ln.length})</button></div></div>
     ${show.length?`<ul class="items">${show.slice(0,60).map(li).join('')}</ul>`:empty(f==='linked'?'Nothing linked yet':'All linked','')}
-    <p class="sub be-s" style="padding:0 16px 12px">Bills from the last 4 months. Pick the job a bill belongs to and it counts as a cost in that job\u2019s Job profit (ex VAT). Overheads (fuel, insurance, phones) don\u2019t need a job \u2014 leave them. If you\u2019d already typed a cost into the job by hand, remove it so it isn\u2019t counted twice.</p>`;
-  return dropSec('c:bills','Supplier bills on jobs',un.length?un.length+' to link':'All linked',body);}
+    <p class="sub be-s" style="padding:0 16px 12px">Bills from the last 4 months. Pick the job a bill belongs to and it counts as a cost in that job\u2019s Job profit (ex VAT). \u{1F4CD} = the address on the bill matches a job\u2019s site (postcode, or street name and number) \u2014 check it and tap Link. Overheads (fuel, insurance, phones) don\u2019t need a job \u2014 leave them. If you\u2019d already typed a cost into the job by hand, remove it so it isn\u2019t counted twice.</p>`;
+  return dropSec('c:bills','Supplier bills on jobs',un.length?un.length+' to link'+(sugN?' \u00b7 '+sugN+' matched':''):'All linked',body);}
 
 // #5 VAT pot — VAT on sales minus VAT on bills, this VAT quarter (invoice-date basis).
 function costVat(today){const b=(S.biz_costs&&S.biz_costs.main)||{},qm=num(b.vatQ)||3; // a quarter ends in month qm, qm+3, …
@@ -1548,6 +1563,8 @@ function costOverheads(today){const P=XERO.plm||[];if(!P.length)return dropSec('
     <p class="sub be-s">From Xero\u2019s Profit &amp; Loss, last three full months against the same three months last year. \u26a0 = up more than 20% and over \u00a3150. Includes cost of sales lines (materials etc.) if you use them.</p></div>`;
   const up=lines.filter(flag).length;
   return dropSec('c:oh','Overheads by month',up?up+' line'+(up===1?'':'s')+' up \u26a0':(tWas?(tNow>=tWas?'+':'')+Math.round((tNow/tWas-1)*100)+'% on last year':''),body);}
+function billSetLink(ref,v,quiet){const x=(XERO.bills||[]).find(b=>b.ref===ref);if(!x||!SB)return;const val=v?encodeLinks([{id:v,amt:null}]):null;x.project_id=val;render();
+  SB.from('xero_status').update({project_id:val}).eq('ref',ref).then(r=>{if(r.error){toast('Couldn\u2019t save \u2014 '+(r.error.message||'try again'));xeroLoad();return;}if(!quiet)toast(v?'Bill added to '+((S.projects[v]||{}).name||'the job'):'Bill taken off the job');});}
 views.costs=()=>{const today=todayISO();
   return `<div class="cpage"><div class="head"><div><h2>Costs</h2><p class="sub">Where the money goes, and what\u2019s really earning. Tap a heading to open it.</p></div></div>${costBillable(today)}${costLostDay()}${costDayworks(today)}${costByClient()}${costPricedActual()}${costWinRate()}${costMachines(today)}${costCashflow(today)}${costPaySpeed()}${costBills(today)}${costVat(today)}${costOverheads(today)}</div>`;};
 
@@ -3389,6 +3406,10 @@ const actions={
   // Rename a day-works folder (job). Open the inline editor…
   cMonth(d){ui.cMonth=d.v;},
   billF(d){ui.billF=d.v;},
+  billUse(d){billSetLink(d.ref,d.pid);},
+  billUseAll(){const projs=list('projects').filter(p=>!p.binned);const B=(XERO.bills||[]).filter(b=>!xDead(b)&&!xLinks(b).length&&b.date>=addDays(todayISO(),-120)).map(b=>[b,billSuggest(b,projs)]).filter(x=>x[1]);
+    if(!B.length||!confirm('Link '+B.length+' bill'+(B.length===1?'':'s')+' to the jobs suggested?\n\n'+B.slice(0,12).map(([b,g])=>'\u2022 '+(b.contact||'Supplier')+' '+money0(xNet(b))+' \u2192 '+g.p.name).join('\n')+(B.length>12?'\n\u2026':'')))return;
+    B.forEach(([b,g])=>billSetLink(b.ref,g.p.id,true));toast(B.length+' bill'+(B.length===1?'':'s')+' linked');},
   dwMoveAllAsk(d){ui.dwMoveAll=ui.dwMoveAll===d.job?null:d.job;ui.dwEdit=null;ui.moveDW=null;},
   dwMoveAllDo(d){const sel=document.getElementById('dwmoveall');const v=sel&&sel.value;if(!v){toast('Pick a job first');return;}const j=(DWDATA.jobs||[]).find(x=>x.id===v);if(!j)return;const from=d.job;
     if(!confirm('Move every day works sheet in \u201c'+from+'\u201d into \u201c'+j.title+'\u201d?'))return;ui.dwMoveAll=null;
@@ -3663,8 +3684,7 @@ const changes={
   ts(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].h=H(rows[i]);rows[i].h[+d.d]=Math.max(0,Math.min(24,num(v)));saveSheet(ui.week,d.e,rows);},
   tsp(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].p=v;saveSheet(ui.week,d.e,rows);},
   xqChoose(d,v){ui.xqPick2=ui.xqPick2||{};ui.xqPick2[d.ref]=v;},
-  billLink(d,v){const x=(XERO.bills||[]).find(b=>b.ref===d.ref);if(!x||!SB)return;const val=v?encodeLinks([{id:v,amt:null}]):null;x.project_id=val;render();
-    SB.from('xero_status').update({project_id:val}).eq('ref',d.ref).then(r=>{if(r.error){toast('Couldn\u2019t save \u2014 '+(r.error.message||'try again'));xeroLoad();return;}toast(v?'Bill added to '+((S.projects[v]||{}).name||'the job'):'Bill taken off the job');});},
+  billLink(d,v){billSetLink(d.ref,v);},
   cVatQ(d,v){write('biz_costs','main','update',{vatQ:num(v)});},
   cBank(d,v){const b=(S.biz_costs&&S.biz_costs.main)||{};write('biz_costs','main',S.biz_costs&&S.biz_costs.main?'update':'set',S.biz_costs&&S.biz_costs.main?{bank:v===''?'':num(v)}:{...b,bank:v===''?'':num(v)});},
   dcSet(d,v){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{calc:{...(q.calc||{}),[d.k]:v===''?'':num(v)}});},

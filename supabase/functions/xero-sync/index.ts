@@ -320,7 +320,10 @@ Deno.serve(async (req) => {
       if (!res || !Array.isArray(res.Invoices)) { if (page === 1) billError = res?.Message || res?.Detail || "no bills returned"; break; }
       for (const b of res.Invoices as Array<Record<string, unknown>>) {
         const st = String(b.Status || "");
-        billRows.push({
+        // Text that may hold the site address (reference + line descriptions) so the office can suggest the job.
+        const lines = Array.isArray(b.LineItems) ? (b.LineItems as Array<{ Description?: string }>).map((l) => l.Description || "") : [];
+        const note = [b.Reference, ...lines].map((t) => String(t || "").replace(/\s+/g, " ").trim()).filter(Boolean).join(" | ").slice(0, 600) || null;
+        billRows.push({ note,
           ref: "B:" + String(b.InvoiceID), kind: "bill", xero_id: b.InvoiceID, number: String(b.InvoiceNumber || b.Reference || ""),
           contact: ((b.Contact as { Name?: string })?.Name) || "", status: st, date: xdate(b.DateString || b.Date),
           total: b.Total ?? 0, sub_total: b.SubTotal ?? null,
@@ -331,7 +334,11 @@ Deno.serve(async (req) => {
       if ((res.Invoices as unknown[]).length < 100) break;
     }
     if (billRows.length) {
-      const { error: bErr } = await db.from("xero_status").upsert(billRows, { onConflict: "ref" });
+      let { error: bErr } = await db.from("xero_status").upsert(billRows, { onConflict: "ref" });
+      // "note" column not added yet (xero-bill-note.sql not run)? Save without it.
+      if (bErr && /note/.test(String(bErr.message || ""))) {
+        ({ error: bErr } = await db.from("xero_status").upsert(billRows.map(({ note: _n, ...r }) => r), { onConflict: "ref" }));
+      }
       if (bErr) billError = bErr.message || bErr.code || "save failed"; else billCount = billRows.length;
     }
   } catch (e) { billError = (e as Error)?.message || "bills failed"; }
