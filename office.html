@@ -163,7 +163,7 @@ body:has(.enq-bar) #fab{display:none}
 .hc-sig{margin-top:6px;display:flex;flex-direction:column;gap:2px}.hc-sig img{max-width:220px;max-height:80px;background:#fff;border:1px solid var(--line);border-radius:6px}
 .hj-time{font-weight:700}
 .item:has(>.chase-box){flex-wrap:wrap}.chase-box{flex:1 0 100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}.chase-msg{margin:0 0 8px;white-space:pre-wrap;font-size:14px}
-.be-b{padding:6px 0 10px}.be-b+.be-b{border-top:1px solid var(--line);padding-top:10px}.be-t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.be-ok{color:var(--good,#2e7d32);font-weight:600}.be-no{color:var(--bad,#c62828);font-weight:600}.be-bar{height:10px;border-radius:6px;background:rgba(127,127,127,.18);overflow:hidden}.be-bar i{display:block;height:100%;background:var(--bad,#c62828)}.be-bar i.ok{background:var(--good,#2e7d32)}.be-l{display:flex;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}.be-s{font-size:.82rem;margin:4px 0 0}.dropdown-fig.be-ok{color:var(--good,#2e7d32)}.dropdown-fig.be-no{color:var(--bad,#c62828)}
+.be-b{padding:6px 0 10px}.be-b+.be-b{border-top:1px solid var(--line);padding-top:10px}.be-t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.be-ok{color:var(--good,#2e7d32);font-weight:600}.be-no{color:var(--bad,#c62828);font-weight:600}.be-bar{height:10px;border-radius:6px;background:rgba(127,127,127,.18);overflow:hidden}.be-bar i{display:block;height:100%;background:var(--bad,#c62828)}.be-bar i.ok{background:var(--good,#2e7d32)}.be-bar{display:flex}.be-bar i.ub{background:repeating-linear-gradient(45deg,#c9892b 0 6px,#e0b46a 6px 12px)}.be-mid{color:#b07415;font-weight:600}.be-ub{color:#b07415}.be-l{display:flex;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}.be-s{font-size:.82rem;margin:4px 0 0}.dropdown-fig.be-ok{color:var(--good,#2e7d32)}.dropdown-fig.be-no{color:var(--bad,#c62828)}
 @media (max-width:700px){.ov-num .stat{padding:10px 12px}.ov-num .stat .v{font-size:1.3rem}.ov-num .stat .sub{font-size:.8rem;line-height:1.3}.ov-num .stat .k{font-size:.68rem}}
 .btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.btn.wa.ghost{background:transparent;color:#1f8f4e;border-color:#1f8f4e}.wa-link{color:#1f8f4e;font-weight:600;white-space:nowrap}.em-link{font-weight:600;white-space:nowrap}.hb-msg{margin-top:6px}
 :root[data-theme="dark"] .btn.wa.ghost,:root[data-theme="dark"] .wa-link{color:#5fd391;border-color:#5fd391}
@@ -1331,18 +1331,22 @@ function breakEven(from,to,ohShare){const R=bizRates();let wages=0;const ladDays
   const hud=ladDays.size*R.hudson,oh=(R.alwaysM+R.plantM)*ohShare;
   const xr=(XERO.rows||[]).filter(x=>(!x.kind||x.kind==='invoice')&&x.date&&x.date>=from&&x.date<=to&&!/VOIDED|DELETED|DRAFT/i.test(x.status||''));
   const inc=xr.reduce((t,x)=>t+(x.sub_total!=null?num(x.sub_total):num(x.total)/1.2),0);
-  return {wages,hud,oh,cost:wages+hud+oh,inc,n:xr.length,left:inc-(wages+hud+oh),set:R.set};}
-function breakEvenPanel(today){if(!XERO.loaded)return '';
+  // Day works done in the period but not ticked as invoiced yet: earned, just not billed.
+  const ub=(DWDATA.sheets||[]).filter(x=>x.work_date&&x.work_date>=from&&x.work_date<=to&&!(S.dw_invoiced[x.id]&&S.dw_invoiced[x.id].on)&&num(x.grand)>0);
+  const unb=ub.reduce((t,x)=>t+num(x.grand),0);
+  return {wages,hud,oh,cost:wages+hud+oh,inc,n:xr.length,left:inc-(wages+hud+oh),unb,un:ub.length,set:R.set};}
+function breakEvenPanel(today){if(!XERO.loaded)return '';if(!DWDATA.loaded&&typeof dwLoad==='function')dwLoad();
   const m0=today.slice(0,8)+'01',mEnd=addDays(addDays(m0,32).slice(0,8)+'01',-1),wk=mondayOf(today);
   const mShare=wdBetween(m0,today)/Math.max(1,wdBetween(m0,mEnd)),wShare=Math.min(5,wdBetween(wk,today))/(52/12*5);
   const M=breakEven(m0,today,mShare),W=breakEven(wk,today,wShare);
-  const row=(t,X)=>{const pct=X.cost>0?Math.min(100,X.inc/X.cost*100):X.inc>0?100:0,ok=X.left>=0;
-    return `<div class="be-b"><div class="be-t"><b>${t}</b><span class="${ok?'be-ok':'be-no'}">${ok?'Covered · '+money0(X.left)+' left for you':'Short by '+money0(-X.left)}</span></div>
-    <div class="be-bar"><i style="width:${pct.toFixed(0)}%" class="${ok?'ok':''}"></i></div>
+  const row=(t,X)=>{const pc=v=>X.cost>0?Math.min(100,v/X.cost*100):v>0?100:0,pct=pc(X.inc),pct2=Math.max(0,pc(X.inc+X.unb)-pct),ok=X.left>=0,ok2=X.left+X.unb>=0;
+    return `<div class="be-b"><div class="be-t"><b>${t}</b><span class="${ok?'be-ok':ok2&&X.unb?'be-mid':'be-no'}">${ok?'Covered · '+money0(X.left)+' left for you':ok2&&X.unb?'Covered once billed · '+money0(X.left+X.unb)+' left':'Short by '+money0(-(X.left+X.unb))}</span></div>
+    <div class="be-bar"><i style="width:${pct.toFixed(0)}%" class="${ok?'ok':''}"></i>${pct2>0?`<i class="ub" style="width:${pct2.toFixed(0)}%"></i>`:''}</div>
     <div class="be-l"><span>Invoiced ${money0(X.inc)} <span class="sub">(${X.n}, ex VAT)</span></span><span>Costs ${money0(X.cost)}</span></div>
+    ${X.unb?`<div class="be-l be-ub"><span>+ Earned, not billed yet ${money0(X.unb)} <span class="sub">(${X.un} day works sheet${X.un===1?'':'s'})</span></span><button type="button" class="link" data-act="tab" data-tab="dayworks">Bill them \u2192</button></div>`:''}
     <div class="sub be-s">Lads ${money0(X.wages)} · Hudson ${money0(X.hud)} · Overheads &amp; plant ${money0(X.oh)}</div></div>`;};
   const o=!!ui.ovOpen.be;
-  return `<section class="panel dropdown${o?' open':''}"><button type="button" class="dropdown-h" data-act="ovSec" data-k="be" aria-expanded="${o}"><span class="dropdown-t">Break-even</span><span class="dropdown-fig ${M.left>=0?'be-ok':'be-no'}">${M.left>=0?'+':'−'}${money0(Math.abs(M.left))} this month</span><span class="chev">${o?'▴':'▾'}</span></button>${o?`<div class="panel-b">${row('This month so far',M)}${row('This week so far',W)}<p class="sub be-s">Invoiced is from Xero by invoice date. Work done but not invoiced yet isn\u2019t counted, so it catches up when you bill. Directors\u2019 pay isn\u2019t in the costs \u2014 what\u2019s left is yours. Overheads come from Business costs on the Team page.</p></div>`:''}</section>`;}
+  return `<section class="panel dropdown${o?' open':''}"><button type="button" class="dropdown-h" data-act="ovSec" data-k="be" aria-expanded="${o}"><span class="dropdown-t">Break-even</span><span class="dropdown-fig ${M.left>=0?'be-ok':'be-no'}">${M.left>=0?'+':'−'}${money0(Math.abs(M.left))} this month${M.unb?' · '+money0(M.unb)+' to bill':''}</span><span class="chev">${o?'▴':'▾'}</span></button>${o?`<div class="panel-b">${row('This month so far',M)}${row('This week so far',W)}<p class="sub be-s">Invoiced is from Xero by invoice date. Striped = day works done in the period but not ticked as invoiced yet (ex VAT). Priced jobs not yet invoiced aren\u2019t counted. Directors\u2019 pay isn\u2019t in the costs \u2014 what\u2019s left is yours. Overheads come from Business costs on the Team page.</p></div>`:''}</section>`;}
 /* ---------- views ---------- */
 const views={};
 
@@ -4484,6 +4488,9 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:16,d:'22 Dec 2026',items:[
+    {who:'director',t:'\u2696 Break-even now shows day works you\u2019ve done but not ticked as invoiced yet (striped on the bar, and \u201c\u00a3X to bill\u201d on the heading). If billing them would cover you, it says \u201cCovered once billed\u201d. Tap \u201cBill them\u201d to go to Day works.'},
+    {who:'director',t:'Day works: \u201cMove all sheets\u201d on a job moves every sheet in it into another job in one go.'}]},
   {v:15,d:'21 Dec 2026',items:[
     {who:'director',t:'\u2715 Invoices: a Xero invoice that isn\u2019t really owed (paid another way, written off, or wrong in Xero) now has a \u201cNot owed\u201d button. It comes off Awaiting payment, Overdue and chasing, but still counts as invoiced. Changed your mind? Search the invoice number on the Invoices page and tap \u201cUndo not owed\u201d. Xero dates now show the year, and the Awaiting / Overdue / Paid lists are newest first.'},
     {who:'director',t:'Invoices: To send, Sent and Xero now open and close \u2014 tap a heading. Tapping a figure card at the top shows just those invoices, with \u201cClose this list\u201d at the bottom too.'}]},
