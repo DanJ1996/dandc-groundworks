@@ -173,7 +173,7 @@ body:has(.enq-bar) #fab{display:none}
 @media (min-width:760px){.hb{max-width:640px}.hb-x input:first-child{max-width:360px}.hr-wrap{max-width:680px}.hp-grid{grid-template-columns:repeat(4,1fr)!important}}
 .hb{margin-top:8px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hb-head{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-head .btn{margin-left:auto}
 .hb-b{margin-top:8px}.hb-fuel{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.hb-fuel input{width:80px}.hb-x{display:flex;gap:6px;margin:0 0 6px}.hb-x input:first-child{flex:1;min-width:0}.hb-x input:nth-child(2){width:80px}
-.hb-t{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:.9rem}.hb-t td{padding:5px 2px;border-bottom:1px solid var(--line)}.hb-t td.n{text-align:right;white-space:nowrap}.hb-s td{font-weight:700}.hb-tot td{font-weight:800;font-size:1rem;border-bottom:0}
+.hb-t th{text-align:left;font-size:.75rem;color:var(--muted,#6b7280);font-weight:600;padding:4px 2px;border-bottom:1px solid var(--line)}.hb-t th.n{text-align:right}.hb-t tr.bad td{color:var(--bad,#c62828)}.hb-t{width:100%;border-collapse:collapse;margin:10px 0 0;font-size:.9rem}.hb-t td{padding:5px 2px;border-bottom:1px solid var(--line)}.hb-t td.n{text-align:right;white-space:nowrap}.hb-s td{font-weight:700}.hb-tot td{font-weight:800;font-size:1rem;border-bottom:0}
 .hb-act{margin-top:10px}.hb-st{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
 .hx{margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff)}.hx-modes{display:flex;flex-direction:column;gap:8px}.hx-modes label{display:flex;gap:8px;align-items:center;font-weight:600}.hx-modes input{width:20px;height:20px}.hx-log{margin-top:4px}
 .hc-wait{margin-top:4px;color:#8a6100}.hc-done{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-top:6px;padding:6px 8px;border-radius:8px;background:#eef6ee}.hc-tick{color:#2e7d32;font-weight:800}.bad-t{color:#b3402f}.good-t{color:#2e7d32}.hcmp{margin-top:8px}.hcmp-h,.hcmp-r{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hcmp-h{font-size:.75rem;font-weight:700;color:var(--muted);margin-bottom:4px}.hcmp-r{margin-bottom:8px}.hcmp-l{grid-column:1/-1;font-size:.78rem;font-weight:700;margin-bottom:-2px}.hcmp-x{display:flex;align-items:center;justify-content:center;aspect-ratio:1/1;border-radius:8px;background:var(--sunk);color:var(--muted);font-size:.72rem}.hcmp .hc-cap{display:none}.hc-sent{margin-top:4px}
@@ -735,7 +735,7 @@ const byName=(a,b)=>String(a.name||'').localeCompare(String(b.name||''));
 const pill=(k,t)=>`<span class="pill ${k}">${esc(t)}</span>`;
 const size=b=>b>1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
 
-const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['summary','Week summary'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
+const TABS=[['overview','Today'],['schedule','Schedule'],['reminders','Reminders'],['timesheets','Timesheets'],['dayworks','Day works'],['quotes','Enquiries'],['projects','Jobs'],['invoices','Invoices'],['hire','Hire'],['summary','Week summary'],['costs','Costs'],['rates','Rate book'],['team','Team'],['crew','Holidays'],['bin','Bin']];
 const COLS=['biz_costs','employees','projects','quotes','invoices','rates','timesheets','crew_hours','reminders','holidays','lead_reminders','events','dw_invoiced','daynotes','company_dates','hire_items','hire_bookings','hire_checks','inv_chases','crew_moves','xero_cleared'];
 const S={};COLS.forEach(c=>S[c]={});
 const loaded={};
@@ -1349,6 +1349,63 @@ function breakEvenPanel(today){if(!XERO.loaded)return '';if(!DWDATA.loaded&&type
   return `<section class="panel dropdown${o?' open':''}"><button type="button" class="dropdown-h" data-act="ovSec" data-k="be" aria-expanded="${o}"><span class="dropdown-t">Break-even</span><span class="dropdown-fig ${M.left>=0?'be-ok':'be-no'}">${M.left>=0?'+':'−'}${money0(Math.abs(M.left))} this month${M.unb?' · '+money0(M.unb)+' to bill':''}</span><span class="chev">${o?'▴':'▾'}</span></button>${o?`<div class="panel-b">${row('This month so far',M)}${row('This week so far',W)}<p class="sub be-s">Invoiced is from Xero by invoice date. Striped = day works done in the period but not ticked as invoiced yet (ex VAT). Priced jobs not yet invoiced aren\u2019t counted. Directors\u2019 pay isn\u2019t in the costs \u2014 what\u2019s left is yours. Overheads come from Business costs on the Team page.</p></div>`:''}</section>`;}
 /* ---------- views ---------- */
 const views={};
+
+/* ================= Costs page: cost analysis (directors only — the office app is) ================= */
+// Match a name on a sheet / timesheet to a Team member (full name, else a unique first name).
+function empByName(n){const k=String(n||'').trim().toLowerCase();if(!k)return null;const all=Object.values(S.employees||{}).filter(e=>e&&e.name);
+  return all.find(e=>e.name.trim().toLowerCase()===k)||(()=>{const f=k.split(/\s+/)[0];const m=all.filter(e=>e.name.trim().toLowerCase().split(/\s+/)[0]===f);return m.length===1?m[0]:null;})();}
+const hh=n=>hrs(n)+'h';
+const pct0=v=>isFinite(v)?Math.round(v*100)+'%':'—';
+const cRow=(l,v,cls)=>`<div class="dc-l${cls?' '+cls:''}"><span>${l}</span><span>${v}</span></div>`;
+
+// #7 Real billable time — last 4 full weeks of hours: on a job vs yard / driving.
+function costBillable(today){const R=bizRates(),wk0=mondayOf(today),weeks=[1,2,3,4].map(i=>addDays(wk0,-7*i));
+  const by={};let job=0,idle=0,unk=0,idleCost=0;
+  weeks.forEach(wk=>weekEntries(wk).rows.forEach(r=>{if(isDirName(r.name))return;const o=by[r.name]||(by[r.name]={job:0,idle:0,unk:0,cost:0});
+    if(r.pid==='YARD'||r.pid==='DRIVING'){o.idle+=r.h;idle+=r.h;const c=r.h*fullRate(r.rate,R,{});o.cost+=c;idleCost+=c;}else if(r.pid){o.job+=r.h;job+=r.h;}else{o.unk+=r.h;unk+=r.h;}}));
+  const real=job+idle?job/(job+idle):NaN,set=R.util;
+  const rows=Object.entries(by).sort((a,b)=>(b[1].idle)-(a[1].idle)).map(([n,o])=>`<tr><td>${esc(n)}</td><td class="n">${hh(o.job)}</td><td class="n">${hh(o.idle)}</td><td class="n">${o.job+o.idle?pct0(o.job/(o.job+o.idle)):'—'}</td><td class="n">${money0(o.cost)}</td></tr>`).join('');
+  const ohReal=isFinite(real)&&real>0?R.ohDay*set/real:NaN;
+  const body=!(job+idle+unk)?empty('No hours yet','Once the lads put their hours in, this shows how much of their time is on a job.'):`<div class="panel-b">
+    ${cRow('On jobs',hh(job))}${cRow('Yard &amp; driving',hh(idle))}${unk?cRow('Not matched to a job',hh(unk),'sub'):''}
+    ${cRow('<b>Really billable</b>','<b>'+pct0(real)+'</b> <span class="sub">(Business costs assumes '+pct0(set)+')</span>','dc-b')}
+    ${cRow('Yard &amp; driving cost you',money0(idleCost)+' <span class="sub">wages + overheads + Hudson</span>')}
+    ${isFinite(ohReal)&&Math.abs(real-set)>0.03?`<p class="sub be-s">${real<set?'\u26a0 Less of the lads\u2019 time earns money than you\u2019ve allowed for. At '+pct0(real)+' your overhead per man-day is really '+money(ohReal)+', not '+money(R.ohDay)+'. Set \u201c% of days billable\u201d to '+Math.round(real*100)+' in Business costs (Team page) to price on the real figure.':'Better than you\u2019ve allowed for \u2014 you could set \u201c% of days billable\u201d to '+Math.round(real*100)+' in Business costs.'}</p>`:''}
+    <table class="hb-t" style="margin-top:8px"><thead><tr><th>Who</th><th class="n">Jobs</th><th class="n">Yard/drive</th><th class="n">Billable</th><th class="n">Cost</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="sub be-s">Weeks commencing ${fmtD(weeks[3])} to ${fmtD(weeks[0])}. Directors left out.${unk?' \u201cNot matched\u201d is hours against a place that isn\u2019t a job name \u2014 left out of the %.':''}</p></div>`;
+  return dropSec('c:bill','Real billable time',isFinite(real)?pct0(real)+' billable':'',body);}
+
+// #11 Cost of a lost day (rain, job off).
+function costLostDay(){const R=bizRates();const lads=Object.values(S.employees||{}).filter(e=>e&&e.active!==false&&e.name);
+  const ohD=(R.alwaysM+R.plantM)/Math.max(1,R.days);
+  const crew=lads.reduce((t,e)=>{const dir=isDirName(e.name),md=num(e.rate)*R.hpd+R.ohDay+R.plantDay+(dir?0:R.hudson);return {cost:t.cost+md,wage:t.wage+(dir?0:num(e.rate)*R.hpd)};},{cost:0,wage:0});
+  const lostProfit=R.margin<1?crew.cost/(1-R.margin)-crew.cost:0;
+  const body=`<div class="panel-b">${cRow('Overheads &amp; finance still going out',money0(ohD)+' a day')}${cRow('Profit the crew would have made',money0(lostProfit)+' a day <span class="sub">at '+pct0(R.margin)+' margin</span>')}${cRow('<b>A lost day costs you</b>','<b>'+money0(ohD+lostProfit)+'</b>','dc-b')}${cRow('If you paid the lads anyway','+ '+money0(crew.wage),'sub')}
+    <p class="sub be-s">Worth knowing before you stand the lads down \u2014 any work elsewhere that covers ${money0(ohD)} is better than none. To price in weather, one lost day on a 10-day job adds about ${money0((ohD+lostProfit)/10)} a day to the price.</p></div>`;
+  return dropSec('c:lost','Cost of a lost day',money0(ohD+lostProfit)+' a day',body);}
+
+// #9 Day works margin — what each sheet charged vs what the men really cost.
+function dwSheetCost(x,R){const L=(x.data&&x.data.lines)||{};let lab=0,labCost=0,plant=0,mat=0,noRate=0;
+  (L.labour||[]).forEach(r=>{const h=num(r.hours),ch=h*num(r.rate);lab+=ch;const e=empByName(r.name);if(e&&num(e.rate)){labCost+=h*fullRate(e.rate,R,{dir:isDirName(e.name)});}else{labCost+=ch;if(h)noRate+=h;}});
+  (L.plant||[]).forEach(r=>{plant+=num(r.hours)*num(r.rate);});(L.mat||[]).forEach(r=>{mat+=num(r.qty)*num(r.cost);});
+  const grand=num(x.grand)||Math.round((lab+plant+mat)*(1+num(((x.data||{}).fields||{}).f_markup)/100)*100)/100;
+  const cost=labCost+mat;return {grand,lab,labCost,plant,mat,cost,profit:grand-cost,noRate};}
+function costDayworks(today){if(!DWDATA.loaded){if(typeof dwLoad==='function')dwLoad();return dropSec('c:dw','Day works margin','Loading\u2026','<div class="panel-b sub">Loading day works\u2026</div>');}
+  const R=bizRates(),months=[0,1,2].map(i=>{const d=parse(today.slice(0,8)+'01');d.setUTCMonth(d.getUTCMonth()-i);return iso(d).slice(0,7);});
+  const sum=rows=>rows.reduce((t,x)=>{const c=dwSheetCost(x,R);['grand','labCost','lab','plant','mat','cost','profit','noRate'].forEach(k=>t[k]+=c[k]);t.n++;return t;},{grand:0,labCost:0,lab:0,plant:0,mat:0,cost:0,profit:0,noRate:0,n:0});
+  const inM=m=>(DWDATA.sheets||[]).filter(x=>String(x.work_date||'').slice(0,7)===m);
+  const T=months.map(m=>({m,t:sum(inM(m))})),cur=T[0].t;
+  const byJob={};inM(ui.cMonth&&months.includes(ui.cMonth)?ui.cMonth:months[0]).forEach(x=>{(byJob[x.project||'\u2014']=byJob[x.project||'\u2014']||[]).push(x);});
+  const jobRows=Object.entries(byJob).map(([j,r])=>[j,sum(r)]).sort((a,b)=>a[1].grand?(a[1].profit/a[1].grand)-(b[1].profit/(b[1].grand||1)):1).map(([j,t])=>{const mg=t.grand?t.profit/t.grand:NaN;return `<tr class="${mg<0.1?'bad':''}"><td>${esc(j)}</td><td class="n">${money0(t.grand)}</td><td class="n">${money0(t.cost)}</td><td class="n">${pct0(mg)}${mg<0.1?' \u26a0':''}</td></tr>`;}).join('');
+  const selM=ui.cMonth&&months.includes(ui.cMonth)?ui.cMonth:months[0];const mLab=m=>MON[+m.slice(5)-1];
+  const body=`<div class="panel-b"><table class="hb-t"><thead><tr><th>Month</th><th class="n">Charged</th><th class="n">True cost</th><th class="n">Margin</th></tr></thead><tbody>${T.map(({m,t})=>`<tr><td>${mLab(m)} <span class="sub">(${t.n})</span></td><td class="n">${money0(t.grand)}</td><td class="n">${money0(t.cost)}</td><td class="n">${t.grand?pct0(t.profit/t.grand):'\u2014'}</td></tr>`).join('')}</tbody></table>
+    <div class="dc-st" style="margin-top:12px">By job \u2014 ${months.map(m=>`<button type="button" class="btn sm${m===selM?'':' ghost'}" data-act="cMonth" data-v="${m}">${mLab(m)}</button>`).join('')}</div>
+    ${jobRows?`<table class="hb-t"><thead><tr><th>Job</th><th class="n">Charged</th><th class="n">Cost</th><th class="n">Margin</th></tr></thead><tbody>${jobRows}</tbody></table>`:'<p class="sub">No day works that month.</p>'}
+    <p class="sub be-s">True cost = each man\u2019s hours \u00d7 (wage + overheads + Hudson; no Hudson for directors) + materials at cost. Plant charged is counted as earnings on the kit, as in Day rates.${cur.noRate?' '+hh(cur.noRate)+' this month were for names not on the Team page \u2014 costed at the charged rate.':''} \u26a0 = under 10%.</p></div>`;
+  return dropSec('c:dw','Day works margin',cur.grand?pct0(cur.profit/cur.grand)+' this month':'None this month',body);}
+
+views.costs=()=>{const today=todayISO();
+  return `<div class="head"><div><h2>Costs</h2><p class="sub">Where the money goes, and what\u2019s really earning. Tap a heading to open it.</p></div></div>${costBillable(today)}${costLostDay()}${costDayworks(today)}`;};
 
 views.overview=()=>{
   const today=todayISO(), wk=mondayOf(today), W=weekTotals(wk), WL=weekLabour(wk);
@@ -3186,6 +3243,7 @@ const actions={
   moveDWdo(d){const sel=document.getElementById('dwmove-'+d.id);const v=sel&&sel.value;if(!v){toast('Pick a job first');return;}const j=(DWDATA.jobs||[]).find(x=>x.id===v);if(!j)return;ui.moveDW=null;SB.from('sheets').update({project:j.title,client:j.client||null}).eq('id',d.id).then(r=>{if(r.error){toast('Move failed: '+(r.error.message||''));return;}toast('Sheet moved to '+j.title);if(dwLoad)dwLoad();});},
   delDWSheet(d){ui.confirm=null;if(!d.id)return;SB.from('sheets').delete().eq('id',d.id).then(r=>{if(r.error){toast('Delete failed: '+(r.error.message||''));return;}toast('Sheet deleted');if(dwLoad)dwLoad();});},
   // Rename a day-works folder (job). Open the inline editor…
+  cMonth(d){ui.cMonth=d.v;},
   dwMoveAllAsk(d){ui.dwMoveAll=ui.dwMoveAll===d.job?null:d.job;ui.dwEdit=null;ui.moveDW=null;},
   dwMoveAllDo(d){const sel=document.getElementById('dwmoveall');const v=sel&&sel.value;if(!v){toast('Pick a job first');return;}const j=(DWDATA.jobs||[]).find(x=>x.id===v);if(!j)return;const from=d.job;
     if(!confirm('Move every day works sheet in \u201c'+from+'\u201d into \u201c'+j.title+'\u201d?'))return;ui.dwMoveAll=null;
@@ -4488,6 +4546,8 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:17,d:'22 Dec 2026',items:[
+    {who:'director',t:'\ud83d\udcca New Costs page (More \u2192 Costs). Real billable time: how much of the lads\u2019 time is actually on a job vs yard and driving, and what that costs. Cost of a lost day: what a rained-off day really costs you. Day works margin: what you charged vs what the men really cost, by month and by job, with any job under 10% flagged.'}]},
   {v:16,d:'22 Dec 2026',items:[
     {who:'director',t:'\u2696 Break-even now shows day works you\u2019ve done but not ticked as invoiced yet (striped on the bar, and \u201c\u00a3X to bill\u201d on the heading). If billing them would cover you, it says \u201cCovered once billed\u201d. Tap \u201cBill them\u201d to go to Day works.'},
     {who:'director',t:'Day works: \u201cMove all sheets\u201d on a job moves every sheet in it into another job in one go.'}]},
