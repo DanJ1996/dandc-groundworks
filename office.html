@@ -164,6 +164,10 @@ body:has(.enq-bar) #fab{display:none}
 .hj-time{font-weight:700}
 .item:has(>.chase-box){flex-wrap:wrap}.chase-box{flex:1 0 100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}.chase-msg{margin:0 0 8px;white-space:pre-wrap;font-size:14px}
 .be-b{padding:6px 0 10px}.be-b+.be-b{border-top:1px solid var(--line);padding-top:10px}.be-t{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}.be-ok{color:var(--good,#2e7d32);font-weight:600}.be-no{color:var(--bad,#c62828);font-weight:600}.be-bar{height:10px;border-radius:6px;background:rgba(127,127,127,.18);overflow:hidden}.be-bar i{display:block;height:100%;background:var(--bad,#c62828)}.be-bar i.ok{background:var(--good,#2e7d32)}.be-bar{display:flex}.be-bar i.ub{background:repeating-linear-gradient(45deg,#c9892b 0 6px,#e0b46a 6px 12px)}.be-mid{color:#b07415;font-weight:600}.be-ub{color:#b07415}.be-l{display:flex;justify-content:space-between;gap:8px;margin-top:6px;flex-wrap:wrap}.be-s{font-size:.82rem;margin:4px 0 0}.dropdown-fig.be-ok{color:var(--good,#2e7d32)}.dropdown-fig.be-no{color:var(--bad,#c62828)}
+.cpage .hb-t td,.cpage .hb-t th{padding:6px 4px}.cpage .hb-t td:first-child{overflow-wrap:break-word;hyphens:auto}.cpage .dc-l span:last-child{text-align:right}.cpage .panel-b .f input{width:100%}
+@media (max-width:520px){.cpage .dropdown-h{display:grid;grid-template-columns:1fr auto;grid-template-areas:"t c" "f f";gap:2px 10px}.cpage .dropdown-t{grid-area:t;white-space:normal}.cpage .chev{grid-area:c}.cpage .dropdown-fig{grid-area:f;text-align:left;margin:0;font-size:.85rem}.cpage .hb-t{font-size:.82rem}}
+@media (min-width:900px){.cpage{max-width:980px}.cpage .hb-t{font-size:.95rem}}
+.oh-bars{display:flex;align-items:flex-end;gap:4px;height:90px;margin:6px 0 4px}.oh-b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}.oh-b i{display:block;width:100%;max-width:28px;background:var(--navy,#273E57);border-radius:3px 3px 0 0;min-height:2px}.oh-b span{font-size:.7rem;color:var(--muted,#6b7280);margin-top:3px}.hb-t tr.hb-tot td{border-top:2px solid var(--line)}
 @media (max-width:700px){.ov-num .stat{padding:10px 12px}.ov-num .stat .v{font-size:1.3rem}.ov-num .stat .sub{font-size:.8rem;line-height:1.3}.ov-num .stat .k{font-size:.68rem}}
 .btn.wa{background:#1f8f4e;border-color:#1f8f4e;color:#fff}.btn.wa.ghost{background:transparent;color:#1f8f4e;border-color:#1f8f4e}.wa-link{color:#1f8f4e;font-weight:600;white-space:nowrap}.em-link{font-weight:600;white-space:nowrap}.hb-msg{margin-top:6px}
 :root[data-theme="dark"] .btn.wa.ghost,:root[data-theme="dark"] .wa-link{color:#5fd391;border-color:#5fd391}
@@ -826,7 +830,7 @@ function weekTotals(wk){
    Left out by default: directors' pay (directors cover themselves through the labour they charge),
    entertainment (not a cost of doing the work), depreciation (plant is costed in Plant overheads)
    and any wages line (the men are costed through their own rates). Each line can be ticked in/out. */
-const XPL_OUT=[[/director/i,"Directors' pay — covered by the labour you charge on site"],[/entertain/i,'Entertainment — not a cost of doing the work'],[/depreciat/i,'Depreciation — plant is costed in Plant overheads'],[/wage|salar|pension|employer/i,"Wages — the men are costed through their own rates"],[/dividend|corporation tax/i,'Not a running cost']];
+const XPL_OUT=[[/director/i,"Directors' pay — covered by the labour you charge on site"],[/entertain/i,'Entertainment — not a cost of doing the work'],[/depreciat/i,'Depreciation — plant is costed in Plant overheads'],[/wage|salar|pension|employer/i,"Wages — the men are costed through their own rates"],[/dividend|corporation tax/i,'Not a running cost'],[/subcontract|\bcis\b|hudson|labour/i,'Labour — the lads and Hudson are already costed through their rates']];
 const xplWhy=n=>{const h=XPL_OUT.find(([re])=>re.test(n));return h?h[1]:'';};
 function xeroOverheads(b){
   const pl=(XERO.pl||[]).filter(x=>x&&x.number);if(!pl.length)return {ok:false,lines:[],monthly:0};
@@ -923,7 +927,7 @@ const JOB_COST_KINDS=['Materials','Subcontractor','Plant hire','Muck away / tipp
 function jobProfit(p,hEntry){
   const R=bizRates();const h=hEntry||hoursByProject()[p.id]||{h:0,cost:0,full:0};
   const A=appCalc(p);const price=(num(p.tender)||projTotals(p).total)+(num(A.varsToDate)||0);
-  const labour=R.set?(h.full||0):(h.cost||0);const other=(p.costs||[]).reduce((t,c)=>t+num(c.amt),0);const spent=labour+other;
+  const labour=R.set?(h.full||0):(h.cost||0);const billsIn=(XERO.bills||[]).filter(b=>xHas(b,p.id)).reduce((t,b)=>t+xNet(b)*xShare(b,p.id),0);const other=(p.costs||[]).reduce((t,c)=>t+num(c.amt),0)+billsIn;const spent=labour+other;
   let inv=A.invoicedToDate||0;if(!inv)inv=xeroInvoicedFor(p.id)||0;if(!inv)inv=list('invoices').filter(i=>invHas(i,p.id)).reduce((t,i)=>t+num(i.net)*invShare(i,p.id),0);
   let through=null,how='';
   if(price>0&&inv>0){through=Math.min(1,inv/price);how='invoiced';}
@@ -1097,14 +1101,14 @@ function dayCalc(q){const c=q.calc||{},R=bizRates(),days=num(c.days),margin=c.ma
   const mat=num(c.mat),sub=num(c.sub),m=1-Math.min(.9,Math.max(0,margin));
   const cost=labCost+mat+sub,price=cost/m+plantPrice;
   return {c,R,days,margin,men,picked,manDay,labCost,kit,pDays,plantPrice,mat,sub,cost,price,profit:price-cost-plantPrice+plantPrice*0,m};}
-function dayCalcPanel(q){const D=dayCalc(q),c=D.c,id=q.id;
+function dayCalcPanel(q){const D=dayCalc(q),c=D.c,id=q.id;const PD=payDaysBy()[clientKey(q.client)],slow=PD&&PD.n&&PD.d/PD.n>45?`<div class="note warn" style="margin:0 0 8px">\u26a0 ${esc(PD.name)} take ${Math.round(PD.d/PD.n)} days to pay on average (${PD.n} invoice${PD.n===1?'':'s'}). Worth allowing for, or asking for a deposit.</div>`:'';
   const gangBtn=GANGS.filter(g=>D.men.some(e=>e.gang===g.k)).map(g=>`<button type="button" class="btn sm ghost" data-act="dcGang" data-id="${id}" data-v="${g.k}">${esc(g.name.replace(/ - .*/,''))}</button>`).join('')+`<button type="button" class="btn sm ghost" data-act="dcGang" data-id="${id}" data-v="all">Everyone</button><button type="button" class="btn sm ghost" data-act="dcGang" data-id="${id}" data-v="none">Clear</button>`;
   const man=e=>`<label class="dc-man${(c.men||{})[e.name]?' on':''}"><input type="checkbox" data-chg="dcMan" data-id="${id}" data-n="${esc(e.name)}"${(c.men||{})[e.name]?' checked':''}> <span>${esc(String(e.name||'').split(' ')[0])}</span><span class="sub">${money0(D.manDay(e))}/day</span></label>`;
   const kit=hireItems().map(it=>`<label class="dc-man${(c.plant||{})[it.id]?' on':''}"><input type="checkbox" data-chg="dcPlant" data-id="${id}" data-n="${esc(it.id)}"${(c.plant||{})[it.id]?' checked':''}> <span>${esc(it.name||'Machine')}</span>${(c.plant||{})[it.id]?`<input class="dc-pd" inputmode="decimal" placeholder="${D.days||'days'}" value="${esc(nf((c.plantDays||{})[it.id]||''))}" data-chg="dcPlantDays" data-id="${id}" data-n="${esc(it.id)}" aria-label="Days for ${esc(it.name||'machine')}"><span class="sub">days</span>`:''}</label>`).join('');
   const inp=(k,l,ph)=>`<label class="f"><span>${l}</span><input inputmode="decimal" value="${esc(nf(c[k]||''))}" placeholder="${ph}" data-chg="dcSet" data-id="${id}" data-k="${k}"></label>`;
   const line=(l,v,b)=>`<div class="dc-l${b?' dc-b':''}"><span>${l}</span><span>${v}</span></div>`;
   const pct=Math.round(D.margin*100);
-  return `<div class="dc"><div class="dc-h"><b>🧮 Price from day rates</b><button type="button" class="btn sm ghost" data-act="dcOpen" data-id="${id}">Close</button></div>
+  return `<div class="dc"><div class="dc-h"><b>🧮 Price from day rates</b><button type="button" class="btn sm ghost" data-act="dcOpen" data-id="${id}">Close</button></div>${slow}
   <div class="form dc-top">${inp('days','Days on site','e.g. 4')}${inp('mat','Materials £ (cost)','0')}${inp('sub','Subcontract / muck away £','0')}${inp('margin','Margin %',String(Math.round(D.R.margin*100)||20))}</div>
   <div class="dc-sec"><div class="dc-st">Who's going ${gangBtn}</div><div class="dc-men">${D.men.map(man).join('')}</div></div>
   ${hireItems().length?`<div class="dc-sec"><div class="dc-st">Our plant <span class="sub">at your hire rates</span></div><div class="dc-men">${kit}</div></div>`:''}
@@ -1364,7 +1368,7 @@ function costBillable(today){const R=bizRates(),wk0=mondayOf(today),weeks=[1,2,3
   weeks.forEach(wk=>weekEntries(wk).rows.forEach(r=>{if(isDirName(r.name))return;const o=by[r.name]||(by[r.name]={job:0,idle:0,unk:0,cost:0});
     if(r.pid==='YARD'||r.pid==='DRIVING'){o.idle+=r.h;idle+=r.h;const c=r.h*fullRate(r.rate,R,{});o.cost+=c;idleCost+=c;}else if(r.pid){o.job+=r.h;job+=r.h;}else{o.unk+=r.h;unk+=r.h;}}));
   const real=job+idle?job/(job+idle):NaN,set=R.util;
-  const rows=Object.entries(by).sort((a,b)=>(b[1].idle)-(a[1].idle)).map(([n,o])=>`<tr><td>${esc(n)}</td><td class="n">${hh(o.job)}</td><td class="n">${hh(o.idle)}</td><td class="n">${o.job+o.idle?pct0(o.job/(o.job+o.idle)):'—'}</td><td class="n">${money0(o.cost)}</td></tr>`).join('');
+  const rows=Object.entries(by).sort((a,b)=>(b[1].idle)-(a[1].idle)).map(([n,o])=>`<tr><td title="${esc(n)}">${esc(String(n).split(' ')[0])}</td><td class="n">${hh(o.job)}</td><td class="n">${hh(o.idle)}</td><td class="n">${o.job+o.idle?pct0(o.job/(o.job+o.idle)):'—'}</td><td class="n">${money0(o.cost)}</td></tr>`).join('');
   const ohReal=isFinite(real)&&real>0?R.ohDay*set/real:NaN;
   const body=!(job+idle+unk)?empty('No hours yet','Once the lads put their hours in, this shows how much of their time is on a job.'):`<div class="panel-b">
     ${cRow('On jobs',hh(job))}${cRow('Yard &amp; driving',hh(idle))}${unk?cRow('Not matched to a job',hh(unk),'sub'):''}
@@ -1385,23 +1389,24 @@ function costLostDay(){const R=bizRates();const lads=Object.values(S.employees||
   return dropSec('c:lost','Cost of a lost day',money0(ohD+lostProfit)+' a day',body);}
 
 // #9 Day works margin — what each sheet charged vs what the men really cost.
-function dwSheetCost(x,R){const L=(x.data&&x.data.lines)||{};let lab=0,labCost=0,plant=0,mat=0,noRate=0;
+const dwL=x=>(x.data&&x.data.lines)||x.dl||{},dwF=x=>(x.data&&x.data.fields)||x.df||{};
+function dwSheetCost(x,R){const L=dwL(x);let lab=0,labCost=0,plant=0,mat=0,noRate=0;
   (L.labour||[]).forEach(r=>{const h=num(r.hours),ch=h*num(r.rate);lab+=ch;const e=empByName(r.name);if(e&&num(e.rate)){labCost+=h*fullRate(e.rate,R,{dir:isDirName(e.name)});}else{labCost+=ch;if(h)noRate+=h;}});
-  (L.plant||[]).forEach(r=>{plant+=num(r.hours)*num(r.rate);});(L.mat||[]).forEach(r=>{mat+=num(r.qty)*num(r.cost);});
-  const grand=num(x.grand)||Math.round((lab+plant+mat)*(1+num(((x.data||{}).fields||{}).f_markup)/100)*100)/100;
-  const cost=labCost+mat;return {grand,lab,labCost,plant,mat,cost,profit:grand-cost,noRate};}
+  let hiredIn=0;(L.plant||[]).forEach(r=>{const v=num(r.hours)*num(r.rate);plant+=v;if(r.hired&&r.hired!=='0')hiredIn+=v;});(L.mat||[]).forEach(r=>{mat+=num(r.qty)*num(r.cost);});
+  const grand=num(x.grand)||Math.round((lab+plant+mat)*(1+num(dwF(x).f_markup)/100)*100)/100;
+  const cost=labCost+mat+hiredIn;return {grand,lab,labCost,plant,mat,cost,profit:grand-cost,noRate};}
 function costDayworks(today){if(!DWDATA.loaded){if(typeof dwLoad==='function')dwLoad();return dropSec('c:dw','Day works margin','Loading\u2026','<div class="panel-b sub">Loading day works\u2026</div>');}
   const R=bizRates(),months=[0,1,2].map(i=>{const d=parse(today.slice(0,8)+'01');d.setUTCMonth(d.getUTCMonth()-i);return iso(d).slice(0,7);});
   const sum=rows=>rows.reduce((t,x)=>{const c=dwSheetCost(x,R);['grand','labCost','lab','plant','mat','cost','profit','noRate'].forEach(k=>t[k]+=c[k]);t.n++;return t;},{grand:0,labCost:0,lab:0,plant:0,mat:0,cost:0,profit:0,noRate:0,n:0});
   const inM=m=>(DWDATA.sheets||[]).filter(x=>String(x.work_date||'').slice(0,7)===m);
   const T=months.map(m=>({m,t:sum(inM(m))})),cur=T[0].t;
   const byJob={};inM(ui.cMonth&&months.includes(ui.cMonth)?ui.cMonth:months[0]).forEach(x=>{(byJob[x.project||'\u2014']=byJob[x.project||'\u2014']||[]).push(x);});
-  const jobRows=Object.entries(byJob).map(([j,r])=>[j,sum(r)]).sort((a,b)=>a[1].grand?(a[1].profit/a[1].grand)-(b[1].profit/(b[1].grand||1)):1).map(([j,t])=>{const mg=t.grand?t.profit/t.grand:NaN;return `<tr class="${mg<0.1?'bad':''}"><td>${esc(j)}</td><td class="n">${money0(t.grand)}</td><td class="n">${money0(t.cost)}</td><td class="n">${pct0(mg)}${mg<0.1?' \u26a0':''}</td></tr>`;}).join('');
+  const jobRows=Object.entries(byJob).map(([j,r])=>[j,sum(r)]).sort((a,b)=>{const m=t=>t.grand?t.profit/t.grand:Infinity;return m(a[1])-m(b[1]);}).map(([j,t])=>{const mg=t.grand?t.profit/t.grand:NaN;return `<tr class="${mg<0.1?'bad':''}"><td>${esc(j)}</td><td class="n">${money0(t.grand)}</td><td class="n">${money0(t.cost)}</td><td class="n">${pct0(mg)}${mg<0.1?' \u26a0':''}</td></tr>`;}).join('');
   const selM=ui.cMonth&&months.includes(ui.cMonth)?ui.cMonth:months[0];const mLab=m=>MON[+m.slice(5)-1];
   const body=`<div class="panel-b"><table class="hb-t"><thead><tr><th>Month</th><th class="n">Charged</th><th class="n">True cost</th><th class="n">Margin</th></tr></thead><tbody>${T.map(({m,t})=>`<tr><td>${mLab(m)} <span class="sub">(${t.n})</span></td><td class="n">${money0(t.grand)}</td><td class="n">${money0(t.cost)}</td><td class="n">${t.grand?pct0(t.profit/t.grand):'\u2014'}</td></tr>`).join('')}</tbody></table>
     <div class="dc-st" style="margin-top:12px">By job \u2014 ${months.map(m=>`<button type="button" class="btn sm${m===selM?'':' ghost'}" data-act="cMonth" data-v="${m}">${mLab(m)}</button>`).join('')}</div>
     ${jobRows?`<table class="hb-t"><thead><tr><th>Job</th><th class="n">Charged</th><th class="n">Cost</th><th class="n">Margin</th></tr></thead><tbody>${jobRows}</tbody></table>`:'<p class="sub">No day works that month.</p>'}
-    <p class="sub be-s">True cost = each man\u2019s hours \u00d7 (wage + overheads + Hudson; no Hudson for directors) + materials at cost. Plant charged is counted as earnings on the kit, as in Day rates.${cur.noRate?' '+hh(cur.noRate)+' this month were for names not on the Team page \u2014 costed at the charged rate.':''} \u26a0 = under 10%.</p></div>`;
+    <p class="sub be-s">True cost = each man\u2019s hours \u00d7 (wage + overheads + Hudson; no Hudson for directors) + materials at cost. Our own plant charged is counted as earnings on the kit, as in Day rates; plant hired in is counted as a cost at what you charged for it.${cur.noRate?' '+hh(cur.noRate)+' this month were for names not on the Team page \u2014 costed at the charged rate.':''} \u26a0 = under 10%.</p></div>`;
   return dropSec('c:dw','Day works margin',cur.grand?pct0(cur.profit/cur.grand)+' this month':'None this month',body);}
 
 
@@ -1412,8 +1417,8 @@ const wtOf=(p,q)=>String((q&&q.workType)||p.workType||'').trim()||'Not set';
 
 // #8 Profit by client and by type of work — finished jobs (or far enough in to forecast).
 function costByClient(){const QP=qOfProj();const rows=list('projects').filter(p=>p.basis!=='dayworks'&&!p.binned).map(p=>({p,J:jobProfit(p)})).filter(({J})=>J.price>0&&J.spent>0&&J.through!=null&&J.through>=0.5);
-  const grp=key=>{const g={};rows.forEach(({p,J})=>{const k=key(p);const o=g[k]||(g[k]={price:0,cost:0,n:0});o.price+=J.price;o.cost+=J.through>=1?J.spent:J.fcCost;o.n++;});
-    return Object.entries(g).map(([k,o])=>[k,o,(o.price-o.cost)/o.price]).sort((a,b)=>b[2]-a[2]);};
+  const grp=key=>{const g={};rows.forEach(({p,J})=>{const raw=key(p),k=(clientKey(raw)||raw);const o=g[k]||(g[k]={price:0,cost:0,n:0,lbl:raw});o.price+=J.price;o.cost+=J.through>=1?J.spent:J.fcCost;o.n++;});
+    return Object.values(g).map(o=>[o.lbl,o,(o.price-o.cost)/o.price]).sort((a,b)=>b[2]-a[2]);};
   const tbl=(title,G)=>`<div class="dc-st" style="margin-top:10px">${title}</div><table class="hb-t"><thead><tr><th></th><th class="n">Jobs</th><th class="n">Price</th><th class="n">Profit</th><th class="n">Margin</th></tr></thead><tbody>${G.map(([k,o,m])=>`<tr class="${m<0.1?'bad':''}"><td>${esc(k)}</td><td class="n">${o.n}</td><td class="n">${money0(o.price)}</td><td class="n">${money0(o.price-o.cost)}</td><td class="n">${pct0(m)}</td></tr>`).join('')}</tbody></table>`;
   const all=rows.reduce((t,{J})=>({price:t.price+J.price,cost:t.cost+(J.through>=1?J.spent:J.fcCost)}),{price:0,cost:0});
   const body=!rows.length?empty('Not enough finished jobs yet','Jobs show here once they have a price, costs, and are at least half done (or Complete).'):`<div class="panel-b">${tbl('By client',grp(p=>p.client||'No client'))}${tbl('By type of work',grp(p=>wtOf(p,QP[p.id])))}
@@ -1423,7 +1428,7 @@ function costByClient(){const QP=qOfProj();const rows=list('projects').filter(p=
 // #2 Priced vs actual — jobs priced with Day rates, against what really happened.
 function costPricedActual(){const DM=jobDaysMen();const rows=list('quotes').filter(q=>q.projectId&&S.projects[q.projectId]&&q.calc&&num(q.calc.days)>0).map(q=>{const p={...S.projects[q.projectId],id:q.projectId},D=dayCalc(q),J=jobProfit(p),A=DM[p.id]||{dates:new Set(),men:new Set(),h:0};
     return {q,p,D,J,days:A.dates.size,men:A.men.size};}).filter(x=>x.J.spent>0).sort((a,b)=>String(b.p.startDate||'').localeCompare(String(a.p.startDate||'')));
-  const li=({q,p,D,J,days,men})=>{const done=p.status==='Complete',estM=D.price?(D.price-D.cost-0)/D.price:NaN,actCost=J.spent,actM=J.price?(J.price-(done?actCost:(J.fcCost||actCost)))/J.price:NaN,dd=days-D.days;
+  const li=({q,p,D,J,days,men})=>{const done=p.status==='Complete',noPl=D.price-num(D.plantPrice),estM=noPl>0?(noPl-D.cost)/noPl:NaN,actCost=J.spent,actM=J.price?(J.price-(done?actCost:(J.fcCost||actCost)))/J.price:NaN,dd=days-D.days;
     return `<li class="item"><div class="item-main"><strong>${esc(p.name||q.job||'Job')}</strong>${p.client?' \u00b7 '+esc(p.client):''}<div class="sub">${done?'Complete':'In progress'+(J.through!=null?' \u00b7 '+pct0(J.through)+' through':'')}</div>
       <table class="hb-t"><thead><tr><th></th><th class="n">Priced</th><th class="n">${done?'Actual':'So far'}</th></tr></thead><tbody>
       <tr><td>Days on site</td><td class="n">${nf(D.days)}</td><td class="n${done&&dd>0?' bad-t':''}">${days}${done&&dd?` (${dd>0?'+':''}${dd})`:''}</td></tr>
@@ -1431,7 +1436,7 @@ function costPricedActual(){const DM=jobDaysMen();const rows=list('quotes').filt
       <tr><td>Labour cost</td><td class="n">${money0(D.labCost)}</td><td class="n">${money0(J.labour)}</td></tr>
       <tr><td>Materials &amp; other</td><td class="n">${money0(D.mat+D.sub)}</td><td class="n">${money0(J.other)}</td></tr>
       <tr><td><b>Margin</b></td><td class="n">${pct0(estM)}</td><td class="n${actM<estM-0.05?' bad-t':''}"><b>${pct0(actM)}</b>${done?'':' <span class="sub">forecast</span>'}</td></tr></tbody></table></div></li>`;};
-  const body=!rows.length?empty('Nothing to compare yet','Price an enquiry with \u{1F9EE} Day rates, win it, and once hours go against the job it shows here.'):`<ul class="items">${rows.map(li).join('')}</ul><p class="sub be-s" style="padding:0 16px 12px">Only jobs priced with Day rates on the enquiry. Plant at hire rates is left out of the margins on both sides.</p>`;
+  const body=!rows.length?empty('Nothing to compare yet','Price an enquiry with \u{1F9EE} Day rates, win it, and once hours go against the job it shows here.'):`<ul class="items">${rows.map(li).join('')}</ul><p class="sub be-s" style="padding:0 16px 12px">Only jobs priced with Day rates on the enquiry. The priced margin leaves out plant at hire rates. Actual labour includes your own plant time on jobs set to charge it.</p>`;
   return dropSec('c:pva','Priced vs actual',rows.length?rows.length+' job'+(rows.length===1?'':'s'):'',body);}
 
 // #12 Quote win rate — by size of quote, by type of work, and by the margin you priced at.
@@ -1444,8 +1449,97 @@ function costWinRate(){const dec=list('quotes').filter(q=>(q.status==='Won'||q.s
   const body=!dec.length?empty('No decided quotes yet','Mark enquiries Won or Lost and this fills in.'):`<div class="panel-b">${tbl('By size of quote',grp(band,['Under \u00a35k','\u00a35k\u2013\u00a315k','\u00a315k\u2013\u00a350k','\u00a350k+']))}${tbl('By type of work',grp(q=>String(q.workType||'').trim()||'Not set'))}${tbl('By margin you priced at (Day rates only)',grp(mBand,['Under 15%','15\u201320%','20\u201325%','25%+']))}
     <p class="sub be-s">All quotes marked Won or Lost that have a value. The margin table only covers quotes priced with \u{1F9EE} Day rates.</p></div>`;
   return dropSec('c:win','Quote win rate',dec.length?pct0(w/dec.length)+' won ('+w+' of '+dec.length+')':'',body);}
+
+// #3 Is each machine paying its way — last 12 months: hire income + day works plant charges vs finance.
+function costMachines(today){const from=addDays(today,-364),items=hireItems(),R=bizRates();
+  const ov=(a,b)=>{const s=a>from?a:from,e=b<today?b:today;return e<s?0:hireDays(s,e);};
+  const rows=items.map(it=>({it,hire:0,dw:0,days:0,fin:0,finName:''}));const key=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const model=n=>{const m=String(n||'').toLowerCase().match(/\b[a-z]{1,3}\s?\d{2,4}[a-z]?\b/);return m?m[0].replace(/\s/g,''):key(n);};
+  hireBookings().filter(b=>b.from).forEach(b=>{const end=b.rolling?hireEnd(b):(b.to||b.from),days=hireDays(b.from,end),d=ov(b.from,end);if(!d||!days)return;const HL=hireLines(b),B=hireBill(b,items);const mach=HL.map((l,i)=>({id:l.item,amt:l.item&&B.lines[i]?num(B.lines[i].amt):0})).filter(x=>x.id);const mSum=mach.reduce((t,x)=>t+x.amt,0);
+    const adj=B.lines.filter(l=>/agreed hire price/.test(l.desc)).reduce((t,l)=>t+num(l.amt),0),comp=mSum+num(b.delivery),agreed=comp>0?Math.max(0,(comp+adj)/comp):1;
+    mach.forEach(({id,amt})=>{const r=rows.find(x=>x.it.id===id);if(!r)return;r.hire+=amt*agreed*d/days;r.days+=d;});});
+  (DWDATA.sheets||[]).filter(x=>x.work_date&&x.work_date>=from&&x.work_date<=today).forEach(x=>(dwL(x).plant||[]).forEach(l=>{if(l.hired&&l.hired!=='0')return;const m=model(l.desc);const r=rows.find(r=>model(r.it.name)===m||key(r.it.name)===key(l.desc));if(r)r.dw+=num(l.hours)*num(l.rate);}));
+  (R.items||[]).filter(i=>i.kind==='plant').forEach(i=>{const m=model(i.name);const r=rows.find(r=>model(r.it.name)===m);const mo=num(i.amount)*(i.per==='year'?1/12:i.per==='week'?52/12:1);if(r){r.fin+=mo*12;r.finName=i.name;}});
+  const shown=rows.filter(r=>r.hire||r.dw||r.fin);const tot=shown.reduce((t,r)=>t+r.hire+r.dw-r.fin,0);
+  const body=!shown.length?empty('Nothing to show yet','Machines appear once they have hire bookings, day works charges, or a finance line in Business costs.'):`<div class="panel-b"><table class="hb-t"><thead><tr><th>Machine</th><th class="n">Earned</th><th class="n">Finance</th><th class="n">\u00b1 a month</th></tr></thead><tbody>${shown.sort((a,b)=>(a.hire+a.dw-a.fin)-(b.hire+b.dw-b.fin)).map(r=>{const net=(r.hire+r.dw-r.fin)/12;return `<tr class="${net<0?'bad':''}"><td>${esc(r.it.name||'Machine')}<div class="sub">${r.hire?'hire '+money0(r.hire):''}${r.hire&&r.dw?' \u00b7 ':''}${r.dw?'day works '+money0(r.dw):''}${r.days?' \u00b7 '+r.days+' days out':''}</div></td><td class="n">${money0(r.hire+r.dw)}</td><td class="n">${r.fin?money0(r.fin):'owned'}</td><td class="n">${net>=0?'+':'\u2212'}${money0(Math.abs(net))}</td></tr>`;}).join('')}</tbody></table>
+    <p class="sub be-s">Last 12 months. Earned = hire bookings (machine lines only, not delivery or fuel) + what day works sheets charged for that machine. Finance = its line in Business costs (Team page), matched by model (e.g. ZX130). Use on priced jobs isn\u2019t counted \u2014 that work is paid for in the job price, so a machine in the red here may still be earning its keep on your own jobs. Servicing and repairs aren\u2019t included yet.</p></div>`;
+  return dropSec('c:mach','Is each machine paying its way',shown.length?(tot>=0?'+':'\u2212')+money0(Math.abs(tot)/12)+' a month':'',body);}
+
+// #4 Cash flow — next 8 weeks: money due in vs money going out.
+function costCashflow(today){const R=bizRates(),wk0=mondayOf(today),W=[...Array(8)].map((_,i)=>({wk:addDays(wk0,7*i),in:0,inN:0,out:0}));
+  const at=d=>{if(!d)return W[0];if(d<wk0)return W[0];const i=Math.floor(dayDiff(d,wk0)/7);return W[i]||null;};
+  const xS=x=>String(x.status||'').toUpperCase();
+  (XERO.rows||[]).filter(x=>(xS(x)==='AUTHORISED'||xS(x)==='SUBMITTED')&&num(x.amount_due)>0).forEach(x=>{const w=at(x.due_date||addDays(x.date||today,30));if(w){w.in+=num(x.amount_due);w.inN++;}});
+  const xNums=new Set((XERO.rows||[]).map(x=>String(x.number||'').trim().toLowerCase()).filter(Boolean));
+  list('invoices').map(i=>({...i,st:invState(i,today)})).filter(i=>(i.st==='awaiting'||i.st==='overdue')&&!xNums.has(String(i.number||'').trim().toLowerCase())).forEach(i=>{const w=at(addDays(i.sent,termsOf(i)));if(w){w.in+=gross(i);w.inN++;}});
+  // Going out: the lads' average weekly wages (last 4 weeks of hours), Hudson, overheads and plant finance.
+  let wages=0,ld=new Set();[1,2,3,4].forEach(i=>{const wk=addDays(wk0,-7*i);weekEntries(wk).rows.forEach(r=>{if(isDirName(r.name))return;wages+=r.h*r.rate;ld.add(r.name+wk+r.d);});});
+  const wagesWk=wages/4,hudWk=ld.size/4*R.hudson,ohWk=(R.alwaysM+R.plantM)*12/52,outWk=wagesWk+hudWk+ohWk;W.forEach(w=>w.out=outWk);
+  const b=(S.biz_costs&&S.biz_costs.main)||{},bank=b.bank!=null&&b.bank!==''?num(b.bank):null;let run=bank;
+  const rows=W.map((w,i)=>{if(run!=null)run+=w.in-w.out;const low=run!=null?run<0:w.in-w.out<0;return `<tr class="${low?'bad':''}"><td>${i===0?'This week':'w/c '+fmtD(w.wk)}</td><td class="n">${w.in?money0(w.in):'\u2014'}</td><td class="n">${money0(w.out)}</td><td class="n">${run!=null?money0(run):(w.in-w.out>=0?'+':'\u2212')+money0(Math.abs(w.in-w.out))}</td></tr>`;}).join('');
+  const lowest=bank!=null?W.reduce((m,w,i)=>{const v=bank+W.slice(0,i+1).reduce((t,x)=>t+x.in-x.out,0);return v<m.v?{v,wk:w.wk}:m;},{v:Infinity,wk:''}):null;
+  const body=`<div class="panel-b"><label class="f" style="max-width:16em"><span>Bank balance now \u00a3 (optional)</span><input inputmode="decimal" value="${esc(bank!=null?String(bank):'')}" data-chg="cBank" placeholder="e.g. 12000"></label>
+    <table class="hb-t"><thead><tr><th>Week</th><th class="n">Due in</th><th class="n">Going out</th><th class="n">${bank!=null?'Bank after':'Net'}</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="sub be-s">Due in = invoices still owed (Xero and the app), on their due date; anything already overdue is put in this week, as if it\u2019s paid now. Going out each week \u2248 lads\u2019 wages ${money0(wagesWk)} (average of the last 4 weeks) + Hudson ${money0(hudWk)} + overheads &amp; finance ${money0(ohWk)}. Directors\u2019 pay, VAT, materials and new invoices you\u2019ll raise aren\u2019t included.</p></div>`;
+  return dropSec('c:cash','Cash flow, next 8 weeks',lowest&&isFinite(lowest.v)?(lowest.v<0?'\u26a0 ':'')+'lowest '+money0(lowest.v):'',body);}
+
+// #6 How fast each customer pays — from paid Xero invoices.
+function payDaysBy(){const g={};(XERO.rows||[]).filter(x=>x.paid_date&&x.date&&String(x.status||'').toUpperCase()==='PAID').forEach(x=>{const k=clientKey(x.contact);if(!k)return;const o=g[k]||(g[k]={name:x.contact,n:0,d:0,late:0});const d=dayDiff(x.paid_date,x.date);o.n++;o.d+=d;if(x.due_date&&x.paid_date>x.due_date)o.late++;});return g;}
+function costPaySpeed(){const g=Object.values(payDaysBy()).filter(o=>o.n>0).map(o=>({...o,avg:o.d/o.n})).sort((a,b)=>b.avg-a.avg);
+  const all=g.reduce((t,o)=>({d:t.d+o.d,n:t.n+o.n}),{d:0,n:0});
+  const body=!g.length?empty('No paid Xero invoices yet','Once invoices are paid in Xero (and synced), each customer\u2019s average shows here.'):`<div class="panel-b"><table class="hb-t"><thead><tr><th>Customer</th><th class="n">Invoices</th><th class="n">Avg days</th><th class="n">Paid late</th></tr></thead><tbody>${g.map(o=>`<tr class="${o.avg>45?'bad':''}"><td>${esc(o.name)}</td><td class="n">${o.n}</td><td class="n">${Math.round(o.avg)}</td><td class="n">${o.late?o.late+' of '+o.n:'\u2014'}</td></tr>`).join('')}</tbody></table>
+    <p class="sub be-s">Days from invoice date to paid, from Xero. Red = over 45 days on average. Slow payers are also flagged when you price their next enquiry with Day rates.</p></div>`;
+  return dropSec('c:pay','How fast customers pay',all.n?Math.round(all.d/all.n)+' days on average':'',body);}
+
+// #1 Supplier bills from Xero onto jobs.
+function costBills(today){const B=(XERO.bills||[]).filter(b=>!xDead(b)&&b.date&&b.date>=addDays(today,-120));
+  if(!(XERO.bills||[]).length)return dropSec('c:bills','Supplier bills on jobs','Needs Xero update',`<div class="panel-b sub">Supplier bills come through once the updated xero-sync is in Supabase and you\u2019ve tapped Refresh from Xero (Invoices page).</div>`);
+  const projs=list('projects').filter(p=>!p.binned&&p.status!=='Complete').sort(byName).concat(list('projects').filter(p=>!p.binned&&p.status==='Complete').sort(byName));
+  const opts=sel=>`<option value="">\u2014 not a job cost \u2014</option>`+projs.map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.name)}${p.client?' \u00b7 '+esc(p.client):''}${p.status==='Complete'?' (complete)':''}</option>`).join('');
+  const f=ui.billF||'open',un=B.filter(b=>!xLinks(b).length),ln=B.filter(b=>xLinks(b).length),show=f==='linked'?ln:un;
+  const li=b=>{const L=xLinks(b);return `<li class="item"><div class="item-main"><strong>${esc(b.contact||'Supplier')}</strong>${b.number?' <span class="sub">'+esc(b.number)+'</span>':''}<div class="sub">${fmtD(b.date,true)} \u00b7 ${money(xNet(b))} ex VAT</div>
+    <select class="dwmove" data-chg="billLink" data-ref="${esc(b.ref)}" aria-label="Job for this bill" style="margin-top:6px;width:100%">${opts(L[0]&&L[0].id)}</select></div></li>`;};
+  const body=`<div class="panel-b" style="padding-bottom:0"><div class="dc-st"><button type="button" class="btn sm${f==='open'?'':' ghost'}" data-act="billF" data-v="open">Not linked (${un.length})</button><button type="button" class="btn sm${f==='linked'?'':' ghost'}" data-act="billF" data-v="linked">Linked (${ln.length})</button></div></div>
+    ${show.length?`<ul class="items">${show.slice(0,60).map(li).join('')}</ul>`:empty(f==='linked'?'Nothing linked yet':'All linked','')}
+    <p class="sub be-s" style="padding:0 16px 12px">Bills from the last 4 months. Pick the job a bill belongs to and it counts as a cost in that job\u2019s Job profit (ex VAT). Overheads (fuel, insurance, phones) don\u2019t need a job \u2014 leave them. If you\u2019d already typed a cost into the job by hand, remove it so it isn\u2019t counted twice.</p>`;
+  return dropSec('c:bills','Supplier bills on jobs',un.length?un.length+' to link':'All linked',body);}
+
+// #5 VAT pot — VAT on sales minus VAT on bills, this VAT quarter (invoice-date basis).
+function costVat(today){const b=(S.biz_costs&&S.biz_costs.main)||{},qm=num(b.vatQ)||3; // a quarter ends in month qm, qm+3, …
+  const d=parse(today),y=d.getUTCFullYear(),m=d.getUTCMonth()+1;  const ends=[];for(let yy=y-1;yy<=y+1;yy++)for(let k=0;k<4;k++){const em=((qm-1+3*k)%12)+1;ends.push(iso(new Date(Date.UTC(yy,em,0))));}
+  ends.sort();const qEnd=ends.find(e=>e>=today),qStart=addDays(ends[ends.indexOf(qEnd)-1],1);
+  const inQ=x=>x.date&&x.date>=qStart&&x.date<=qEnd&&!/VOIDED|DELETED|DRAFT/i.test(x.status||'');
+  const vat=x=>x.sub_total!=null&&x.sub_total!==''?num(x.total)-num(x.sub_total):0;
+  const out=(XERO.rows||[]).filter(inQ).reduce((t,x)=>t+vat(x),0),inp=(XERO.bills||[]).filter(inQ).reduce((t,x)=>t+vat(x),0),pot=out-inp;
+  const due=addDays(iso(new Date(Date.UTC(+qEnd.slice(0,4),+qEnd.slice(5,7)+1,0))),7);
+  const ready=(XERO.bills||[]).length>0;
+  const qOpts=[[3,'Mar / Jun / Sep / Dec'],[1,'Jan / Apr / Jul / Oct'],[2,'Feb / May / Aug / Nov']].map(([v,l])=>`<option value="${v}"${v===qm?' selected':''}>${l}</option>`).join('');
+  const body=`<div class="panel-b">${cRow('VAT on your sales','+ '+money0(out))}${cRow('VAT on your bills',ready?'\u2212 '+money0(inp):'<span class="sub">needs Xero update</span>')}${cRow('<b>Keep back for VAT</b>','<b>'+money0(Math.max(0,pot))+'</b>'+(pot<0?' <span class="sub">(refund due)</span>':''),'dc-b')}
+    <p class="sub be-s">Quarter ${fmtD(qStart,true)} \u2013 ${fmtD(qEnd,true)}, so far. Return and payment due about ${fmtD(due,true)}. Worked out on invoice dates (standard VAT accounting) from what\u2019s in Xero \u2014 your accountant\u2019s return is the final figure. If you\u2019re on cash accounting or the Flat Rate Scheme it\u2019ll differ.</p>
+    <label class="f" style="max-width:18em"><span>Your VAT quarters end in</span><select data-chg="cVatQ">${qOpts}</select></label></div>`;
+  return dropSec('c:vat','VAT pot',money0(Math.max(0,pot))+' to keep back',body);}
+
+// #10 Overheads month by month vs last year.
+function costOverheads(today){const P=XERO.plm||[];if(!P.length)return dropSec('c:oh','Overheads by month','Needs Xero update',`<div class="panel-b sub">Month-by-month overheads come through once the updated xero-sync is in Supabase and you\u2019ve tapped Refresh from Xero.</div>`);
+  const months=[...new Set(P.map(x=>String(x.date).slice(0,7)))].sort();const last=months[months.length-1];
+  const back=(ym,n)=>{const d=parse(ym+'-01');d.setUTCMonth(d.getUTCMonth()-n);return iso(d).slice(0,7);};
+  const recent=[0,1,2].map(n=>back(last,n)),prior=recent.map(m=>back(m,12));
+  const by={};P.forEach(x=>{const o=by[x.number]||(by[x.number]={sec:x.contact,m:{}});o.m[String(x.date).slice(0,7)]=(o.m[String(x.date).slice(0,7)]||0)+num(x.total);});
+  const sum=(o,ms)=>ms.reduce((t,m)=>t+(o.m[m]||0),0);
+  const lines=Object.entries(by).map(([n,o])=>({n,sec:o.sec,now:sum(o,recent),was:sum(o,prior)})).filter(l=>l.now||l.was).sort((a,b)=>(b.now-b.was)-(a.now-a.was));
+  const flag=l=>l.now-l.was>150&&(l.was<=0||l.now/l.was>1.2);
+  const tNow=lines.reduce((t,l)=>t+l.now,0),tWas=lines.reduce((t,l)=>t+l.was,0);
+  const ml=m=>MON[+m.slice(5)-1]+' '+m.slice(2,4);
+  const monthTot=months.slice(-12).map(m=>[m,P.filter(x=>String(x.date).slice(0,7)===m&&!/cost of sales|direct/i.test(x.contact||'')).reduce((t,x)=>t+num(x.total),0)]);const mx=Math.max(1,...monthTot.map(r=>r[1]));
+  const body=`<div class="panel-b"><div class="dc-st">Overheads each month (cost of sales left out)</div><div class="oh-bars">${monthTot.map(([m,v])=>`<div class="oh-b" title="${ml(m)}: ${money0(v)}"><i style="height:${Math.round(v/mx*100)}%"></i><span>${MON[+m.slice(5)-1].slice(0,1)}</span></div>`).join('')}</div>
+    <div class="dc-st" style="margin-top:12px">${ml(recent[2])} \u2013 ${ml(recent[0])} vs a year before</div>
+    <table class="hb-t"><thead><tr><th>Line</th><th class="n">Now</th><th class="n">Year ago</th><th class="n">Change</th></tr></thead><tbody>${lines.map(l=>`<tr class="${flag(l)?'bad':''}"><td>${esc(l.n)}</td><td class="n">${money0(l.now)}</td><td class="n">${money0(l.was)}</td><td class="n">${l.was?(l.now>=l.was?'+':'')+Math.round((l.now/l.was-1)*100)+'%':'new'}${flag(l)?' \u26a0':''}</td></tr>`).join('')}
+    <tr class="hb-tot"><td><b>Total</b></td><td class="n"><b>${money0(tNow)}</b></td><td class="n">${money0(tWas)}</td><td class="n">${tWas?(tNow>=tWas?'+':'')+Math.round((tNow/tWas-1)*100)+'%':''}</td></tr></tbody></table>
+    <p class="sub be-s">From Xero\u2019s Profit &amp; Loss, last three full months against the same three months last year. \u26a0 = up more than 20% and over \u00a3150. Includes cost of sales lines (materials etc.) if you use them.</p></div>`;
+  const up=lines.filter(flag).length;
+  return dropSec('c:oh','Overheads by month',up?up+' line'+(up===1?'':'s')+' up \u26a0':(tWas?(tNow>=tWas?'+':'')+Math.round((tNow/tWas-1)*100)+'% on last year':''),body);}
 views.costs=()=>{const today=todayISO();
-  return `<div class="head"><div><h2>Costs</h2><p class="sub">Where the money goes, and what\u2019s really earning. Tap a heading to open it.</p></div></div>${costBillable(today)}${costLostDay()}${costDayworks(today)}${costByClient()}${costPricedActual()}${costWinRate()}`;};
+  return `<div class="cpage"><div class="head"><div><h2>Costs</h2><p class="sub">Where the money goes, and what\u2019s really earning. Tap a heading to open it.</p></div></div>${costBillable(today)}${costLostDay()}${costDayworks(today)}${costByClient()}${costPricedActual()}${costWinRate()}${costMachines(today)}${costCashflow(today)}${costPaySpeed()}${costBills(today)}${costVat(today)}${costOverheads(today)}</div>`;};
 
 views.overview=()=>{
   const today=todayISO(), wk=mondayOf(today), W=weekTotals(wk), WL=weekLabour(wk);
@@ -1943,7 +2037,7 @@ views.dayworks=()=>{
     const hint=picking?`<div class="panel-b sub">Tick the weeks you want, then tap “Export weeks together”.</div>`
       :dpick?`<div class="panel-b sub">Tick the days you want to send, then tap “Export days as PDF”. You choose with-costs or record-only on the export screen.</div>`:'';
     const body=rows.length?`${hint}<div class="dw-months">${months.map(mk=>monthBlock(title,mk,byMonth[mk])).join('')}</div>`:`<div class="panel-b sub">No sheets yet.</div>`;
-    return `<section class="panel dwjob"><div class="dwjob-h"><div class="dwjob-t"><h3>${esc(title)}</h3>${invBadge(rows).replace(/^ · /,"")}</div>${client?`<div class="dwjob-c">${esc(client)}</div>`:''}${linkedP?'<div class="dwjob-link">Bills into project: <b>'+esc(linkedP.name)+'</b></div>':''}${linkSel}<div class="dwjob-main"><button type="button" class="btn" data-act="newDW" data-mode="dayworks" ${jb}>+ Day works</button><button type="button" class="btn ghost" data-act="newDW" data-mode="variation" ${jb}>+ Variation</button></div><div class="dwjob-more">${renameBtn}${rows.length?`<button type="button" class="btn sm ghost" data-act="dwMoveAllAsk" data-job="${esc(title)}">Move all sheets</button>`:''}${pdfBtns}${combine}</div></div>${ui.dwMoveAll===title?(()=>{const others=(DWDATA.jobs||[]).filter(j=>j.title&&j.title!==title).sort((a,b)=>String(a.title).localeCompare(String(b.title)));return `<div class="panel-b form" style="border-top:1px solid var(--line)"><label class="f wide"><span>Move all ${rows.length} sheet${rows.length===1?'':'s'} from \u201c${esc(title)}\u201d into</span><select id="dwmoveall"><option value="">Pick a job\u2026</option>${others.map(j=>`<option value="${esc(j.id)}">${esc(j.title)}${j.client?' \u00b7 '+esc(j.client):''}</option>`).join('')}</select></label><div class="go"><button type="button" class="btn" data-act="dwMoveAllDo" data-job="${esc(title)}">Move them</button><button type="button" class="btn ghost" data-act="cancel">Cancel</button></div></div>`;})():''}${body}</section>`;};
+    return `<section class="panel dwjob"><div class="dwjob-h"><div class="dwjob-t"><h3>${esc(title)}</h3>${invBadge(rows).replace(/^ · /,"")}</div>${client?`<div class="dwjob-c">${esc(client)}</div>`:''}${linkedP?'<div class="dwjob-link">Bills into project: <b>'+esc(linkedP.name)+'</b></div>':''}${linkSel}<div class="dwjob-main"><button type="button" class="btn" data-act="newDW" data-mode="dayworks" ${jb}>+ Day works</button><button type="button" class="btn ghost" data-act="newDW" data-mode="variation" ${jb}>+ Variation</button></div><div class="dwjob-more">${renameBtn}${rows.length&&title!=='—'?`<button type="button" class="btn sm ghost" data-act="dwMoveAllAsk" data-job="${esc(title)}">Move all sheets</button>`:''}${pdfBtns}${combine}</div></div>${ui.dwMoveAll===title?(()=>{const others=(DWDATA.jobs||[]).filter(j=>j.title&&j.title!==title).sort((a,b)=>String(a.title).localeCompare(String(b.title)));return `<div class="panel-b form" style="border-top:1px solid var(--line)"><label class="f wide"><span>Move all ${rows.length} sheet${rows.length===1?'':'s'} from \u201c${esc(title)}\u201d into</span><select id="dwmoveall"><option value="">Pick a job\u2026</option>${others.map(j=>`<option value="${esc(j.id)}">${esc(j.title)}${j.client?' \u00b7 '+esc(j.client):''}</option>`).join('')}</select></label><div class="go"><button type="button" class="btn" data-act="dwMoveAllDo" data-job="${esc(title)}">Move them</button><button type="button" class="btn ghost" data-act="cancel">Cancel</button></div></div>`;})():''}${body}</section>`;};
   const addJob=`<section class="panel"><div class="panel-h"><h3>Add a job</h3><span class="sub">Create a job so day works &amp; variations can be filed under it.</span></div><form class="panel-b form" data-form="job">${fld('job','title','Job name',"",{attrs:'required',cls:'wide'})}${fld('job','client','Client','',{attrs:'list="dl-clients" autocomplete="off"'})}${fld('job','location','Site address','',{cls:'wide'})}<div class="go"><button class="btn">Add job</button></div></form></section>`;
   // Live search at the top — type any letter and the job folders filter instantly
   // (matched on job name or client). Keeps focus across keystrokes via the id.
@@ -2883,7 +2977,7 @@ function hireChecksHtml(b,items){
 const hireHasWk=()=>hireItems().some(i=>num(i.wk)>0);
 function hireDays(from,to){if(!from)return 0;const a=parse(from),b=parse(to||from);const d=Math.round((b-a)/86400000)+1;return d>0?d:1;}
 function hireBandLbl(days){if(days<=1)return '1 day';if(days===2)return '2 days';if(days<=5)return '3–5 days';const w=Math.ceil(days/7);return w+' week'+(w>1?'s':'');}
-function hireBandRate(it,days){it=it||{};if(days<=1)return num(it.d1);if(days===2)return num(it.d2);if(days<=5)return num(it.d35);const wk=num(it.wk);if(wk)return Math.ceil(days/7)*wk;return num(it.d35);}
+function hireBandRate(it,days){it=it||{};if(days<=1)return num(it.d1);if(days===2)return num(it.d2);if(days<=5)return num(it.d35);const wk=num(it.wk);if(wk)return Math.ceil(days/7)*wk;return num(it.d35)/5*days;}
 // a booking can carry several machines (lines); keep back-compat with old single-item bookings
 function hireLines(b){if(Array.isArray(b.lines)&&b.lines.length)return b.lines;if(b.item)return [{item:b.item,itemName:b.itemName||''}];return [];}
 function hireLineItems(b){return hireLines(b).map(l=>l.item).filter(Boolean);}
@@ -3284,10 +3378,11 @@ const actions={
   delDWSheet(d){ui.confirm=null;if(!d.id)return;SB.from('sheets').delete().eq('id',d.id).then(r=>{if(r.error){toast('Delete failed: '+(r.error.message||''));return;}toast('Sheet deleted');if(dwLoad)dwLoad();});},
   // Rename a day-works folder (job). Open the inline editor…
   cMonth(d){ui.cMonth=d.v;},
+  billF(d){ui.billF=d.v;},
   dwMoveAllAsk(d){ui.dwMoveAll=ui.dwMoveAll===d.job?null:d.job;ui.dwEdit=null;ui.moveDW=null;},
   dwMoveAllDo(d){const sel=document.getElementById('dwmoveall');const v=sel&&sel.value;if(!v){toast('Pick a job first');return;}const j=(DWDATA.jobs||[]).find(x=>x.id===v);if(!j)return;const from=d.job;
     if(!confirm('Move every day works sheet in \u201c'+from+'\u201d into \u201c'+j.title+'\u201d?'))return;ui.dwMoveAll=null;
-    SB.from('sheets').update({project:j.title,client:j.client||null}).eq('project',from).select('id').then(r=>{if(r.error){toast('Move failed: '+(r.error.message||''));return;}const n=(r.data||[]).length;toast(n+' sheet'+(n===1?'':'s')+' moved to '+j.title);if(dwLoad)dwLoad();});},
+    SB.from('sheets').update({project:j.title,client:j.client||null}).eq('project',from).select('id').then(r=>{if(r.error){toast('Move failed: '+(r.error.message||''));return;}const n=(r.data||[]).length;list('projects').filter(p=>p.dwJob===from).forEach(p=>write('projects',p.id,'update',{dwJob:j.title}));toast(n+' sheet'+(n===1?'':'s')+' moved to '+j.title);if(dwLoad)dwLoad();});},
   dwRenameAsk(d){ui.dwEdit=d.id;ui.confirm=null;ui.moveDW=null;},
   // …then save it: rename the job, carry every sheet filed under the old name across to
   // the new one, and keep any linked project pointing at it. All in the sheets/jobs tables.
@@ -3558,6 +3653,10 @@ const changes={
   ts(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].h=H(rows[i]);rows[i].h[+d.d]=Math.max(0,Math.min(24,num(v)));saveSheet(ui.week,d.e,rows);},
   tsp(d,v){const rows=rowsOf(ui.week,d.e),i=+d.r;while(rows.length<=i)rows.push(blankRow());rows[i].p=v;saveSheet(ui.week,d.e,rows);},
   xqChoose(d,v){ui.xqPick2=ui.xqPick2||{};ui.xqPick2[d.ref]=v;},
+  billLink(d,v){const x=(XERO.bills||[]).find(b=>b.ref===d.ref);if(!x||!SB)return;const val=v?encodeLinks([{id:v,amt:null}]):null;x.project_id=val;render();
+    SB.from('xero_status').update({project_id:val}).eq('ref',d.ref).then(r=>{if(r.error){toast('Couldn\u2019t save \u2014 '+(r.error.message||'try again'));xeroLoad();return;}toast(v?'Bill added to '+((S.projects[v]||{}).name||'the job'):'Bill taken off the job');});},
+  cVatQ(d,v){write('biz_costs','main','update',{vatQ:num(v)});},
+  cBank(d,v){const b=(S.biz_costs&&S.biz_costs.main)||{};write('biz_costs','main',S.biz_costs&&S.biz_costs.main?'update':'set',S.biz_costs&&S.biz_costs.main?{bank:v===''?'':num(v)}:{...b,bank:v===''?'':num(v)});},
   dcSet(d,v){const q=S.quotes[d.id];if(!q)return;write('quotes',d.id,'update',{calc:{...(q.calc||{}),[d.k]:v===''?'':num(v)}});},
   dcMan(d,v,el){const q=S.quotes[d.id];if(!q)return;const c={...(q.calc||{})};c.men={...(c.men||{}),[d.n]:!!(el&&el.checked)};write('quotes',d.id,'update',{calc:c});},
   dcPlant(d,v,el){const q=S.quotes[d.id];if(!q)return;const c={...(q.calc||{})};c.plant={...(c.plant||{}),[d.n]:!!(el&&el.checked)};write('quotes',d.id,'update',{calc:c});},
@@ -4586,6 +4685,13 @@ function undoMove(){const m=lastMove;if(!m)return;lastMove=null;if(S[m.col]&&S[m
    A plain string is treated as 'all'. Everyone sees any entries newer than the
    version their device last acknowledged; the X / tap-away marks them seen. */
 const WHATSNEW=[
+  {v:18,d:'22 Dec 2026',items:[
+    {who:'director',t:'Costs: is each machine paying its way — hire and day works earnings against its finance, last 12 months.'},
+    {who:'director',t:'Costs: cash flow for the next 8 weeks — money due in against wages, Hudson and overheads. Type your bank balance for a running total.'},
+    {who:'director',t:'Costs: how fast each customer pays. Slow payers (over 45 days) get a warning when you price them in Day rates.'},
+    {who:'director',t:'Costs: supplier bills from Xero — link one to a job and it counts in that job’s profit.'},
+    {who:'director',t:'Costs: VAT pot — what to keep back for this quarter’s VAT — and overheads month by month against last year.'},
+    {who:'director',t:'Day works margin now uses the real sheet lines, and plant hired in counts as a cost.'}]},
   {v:17,d:'22 Dec 2026',items:[
     {who:'director',t:'Costs page: Profit by client and by type of work (which customers and which work actually make money), Priced vs actual (jobs priced with Day rates against the real days, men and costs), and Quote win rate by size, type and the margin you priced at.'},
     {who:'director',t:'\ud83d\udcca New Costs page (More \u2192 Costs). Real billable time: how much of the lads\u2019 time is actually on a job vs yard and driving, and what that costs. Cost of a lost day: what a rained-off day really costs you. Day works margin: what you charged vs what the men really cost, by month and by job, with any job under 10% flagged.'}]},
@@ -4709,12 +4815,12 @@ let SB=null;                              // Supabase client, set once connected
    here we just kick off a sync and read the result back out of xero_status,
    which only directors can see (RLS). "Connect to Xero" is a plain navigation to
    the start endpoint, which bounces the director to Xero to approve the link. */
-let XERO={rows:[],quotes:[],pl:[],loaded:false,busy:false};
+let XERO={rows:[],quotes:[],pl:[],bills:[],plm:[],loaded:false,busy:false};
 // Sort by the invoice date, newest first, with undated invoices LAST — never fall back to
 // updated_at, or old undated invoices (freshly re-synced) would leapfrog the recent dated ones.
 // Quotes (kind='quote') are split into XERO.quotes so they never count toward invoiced/paid
 // totals — the Tender panel reads them to pull a job's figure straight from a Xero quote.
-function xeroLoad(){if(!SB)return;SB.from('xero_status').select('*').then(r=>{if(!r.error){const all=(r.data||[]).sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da&&db)return db.localeCompare(da);if(da)return -1;if(db)return 1;return 0;});XERO.rows=all.filter(x=>x.kind!=='quote'&&x.kind!=='pl');XERO.quotes=all.filter(x=>x.kind==='quote');XERO.pl=all.filter(x=>x.kind==='pl');XERO.loaded=true;schedule();}});}
+function xeroLoad(){if(!SB)return;SB.from('xero_status').select('*').then(r=>{if(!r.error){const all=(r.data||[]).sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da&&db)return db.localeCompare(da);if(da)return -1;if(db)return 1;return 0;});XERO.rows=all.filter(x=>!x.kind||x.kind==='invoice');XERO.bills=all.filter(x=>x.kind==='bill');XERO.plm=all.filter(x=>x.kind==='plm');XERO.quotes=all.filter(x=>x.kind==='quote');XERO.pl=all.filter(x=>x.kind==='pl');XERO.loaded=true;schedule();}});}
 // silent=true: a background auto-sync (runs on director login so paid/awaiting
 // figures track Xero on their own). It swallows toasts so it never nags — if it
 // can't reach Xero the manual "Refresh from Xero" button still reports the reason.
@@ -7704,7 +7810,7 @@ render();
   const connect=profile=>{hideGate();setWho(profile);loadPeople();dwLoadHidden();dwLoadTrial();setTimeout(()=>dwFlushQueue(),2500);if(profile&&profile.role==='director'){xeroLoad();setTimeout(()=>xeroSyncNow(true),1500);}
     dwLoad=()=>Promise.all([
       sb.from('jobs').select('id,title,client,location').order('created_at',{ascending:false}),
-      sb.from('sheets').select('id,project,client,sheet_no,work_date,day,grand,creator_name,mode:data->>mode').order('work_date',{ascending:false})
+      sb.from('sheets').select('id,project,client,sheet_no,work_date,day,grand,creator_name,mode:data->>mode,dl:data->lines,df:data->fields').order('work_date',{ascending:false})
     ]).then(([j,s])=>{DWDATA.jobs=j.data||[];DWDATA.sheets=s.data||[];DWDATA.loaded=true;const _dwGoing=p=>p&&(p.status==='Live'||p.status==='Ready to start');dwSetSites([...DWDATA.jobs.map(x=>x.location),...Object.values(S.projects||{}).filter(_dwGoing).map(p=>p.site)]);dwSetProjects(Object.values(S.projects||{}).filter(_dwGoing).map(p=>p.name));dwSetClients([...Object.values(S.projects||{}).map(p=>p&&p.client),...DWDATA.jobs.map(x=>x.client)]);schedule();});
     dwRefresh=dwLoad;
     if(!db){db=sbShim();subscribe();}

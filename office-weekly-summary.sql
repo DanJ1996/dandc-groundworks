@@ -79,10 +79,10 @@ begin
   into n_sent, v_sent, n_won, v_won, n_lost, n_new from q;
 
   select coalesce(sum(coalesce(nullif(amount_paid,0), total)),0) into v_paid
-    from public.xero_status where coalesce(kind,'invoice') <> 'quote' and upper(status)='PAID'
+    from public.xero_status where coalesce(kind,'invoice') = 'invoice' and upper(status)='PAID'
      and paid_date between v_from::date and v_to::date;
   select coalesce(sum(amount_due),0), coalesce(sum(amount_due) filter (where due_date < v_local::date),0) into v_owed, v_late
-    from public.xero_status where coalesce(kind,'invoice') <> 'quote' and upper(status) in ('AUTHORISED','SUBMITTED') and amount_due > 0
+    from public.xero_status where coalesce(kind,'invoice') = 'invoice' and upper(status) in ('AUTHORISED','SUBMITTED') and amount_due > 0
       -- invoices marked "Not owed" in the office don't count
       and not exists (select 1 from public.office_docs c where c.collection = 'xero_cleared' and c.data->>'ref' = xero_status.ref);
 

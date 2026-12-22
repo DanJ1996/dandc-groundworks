@@ -307,7 +307,94 @@ Deno.serve(async (req) => {
     }
   } catch (e) { plError = (e as Error)?.message || "p&l failed"; }
 
-  return json({ connected: true, synced: rows.length, quotes: quoteRows.length, fetched: allInvoices.length, pl_lines: plLines, ...(plError ? { pl_error: plError } : {}), ...(quoteError ? { quote_error: quoteError } : {}) });
+  // --- Supplier bills (ACCPAY) ------------------------------------------------
+  // So costs (materials, muck-away, hire-in) can be linked to jobs in the office, and the VAT pot
+  // can net off VAT on purchases. Saved as kind="bill", ref "B:<InvoiceID>". Upsert never touches
+  // project_id, so a bill's job link survives every sync.
+  let billError: string | null = null, billCount = 0;
+  try {
+    const bw = encodeURIComponent('Type=="ACCPAY"');
+    const billRows: Array<Record<string, unknown>> = [];
+    for (let page = 1; page <= 3; page++) {
+      const res = await api(`Invoices?where=${bw}&order=${order}&page=${page}`);
+      if (!res || !Array.isArray(res.Invoices)) { if (page === 1) billError = res?.Message || res?.Detail || "no bills returned"; break; }
+      for (const b of res.Invoices as Array<Record<string, unknown>>) {
+        const st = String(b.Status || "");
+        billRows.push({
+          ref: "B:" + String(b.InvoiceID), kind: "bill", xero_id: b.InvoiceID, number: String(b.InvoiceNumber || b.Reference || ""),
+          contact: ((b.Contact as { Name?: string })?.Name) || "", status: st, date: xdate(b.DateString || b.Date),
+          total: b.Total ?? 0, sub_total: b.SubTotal ?? null,
+          amount_due: (st === "VOIDED" || st === "DELETED") ? 0 : (b.AmountDue ?? 0), amount_paid: b.AmountPaid ?? 0,
+          paid_date: null, due_date: xdate(b.DueDateString || b.DueDate), updated_at: new Date().toISOString(),
+        });
+      }
+      if ((res.Invoices as unknown[]).length < 100) break;
+    }
+    if (billRows.length) {
+      const { error: bErr } = await db.from("xero_status").upsert(billRows, { onConflict: "ref" });
+      if (bErr) billError = bErr.message || bErr.code || "save failed"; else billCount = billRows.length;
+    }
+  } catch (e) { billError = (e as Error)?.message || "bills failed"; }
+
+  // --- Overheads month by month (last 24 full months) ---------------------------
+  // One row per account line per month: kind="plm", ref "PLM:<YYYY-MM>:<name>", number = name,
+  // contact = P&L section, date = first of the month, total = that month's amount.
+  let plmError: string | null = null, plmRows = 0;
+  try {
+    const iso = (d: Date) => d.toISOString().slice(0, 10);
+    const now = new Date();
+    const rowsM: Array<Record<string, unknown>> = [];
+    for (const back of [0, 12]) {
+      const first = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1 - back, 1));
+      const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
+      const pr = await fetch(`https://api.xero.com/api.xro/2.0/Reports/ProfitAndLoss?fromDate=${iso(first)}&toDate=${iso(last)}&periods=11&timeframe=MONTH`, {
+        headers: { authorization: `Bearer ${at.token}`, "xero-tenant-id": at.tenant, accept: "application/json" },
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (pr.status === 401 || pr.status === 403) { plmError = "reconnect"; break; }
+      const rep = (await pr.json().catch(() => null))?.Reports?.[0];
+      if (!rep) { plmError = "no report"; break; }
+      type R = { RowType?: string; Title?: string; Cells?: Array<{ Value?: string }>; Rows?: R[] };
+      // Work out each column's month from Xero's header ("30 Nov 2026" / "Nov-26" …); fall back to
+      // newest-first order if a heading can't be read.
+      const MON = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"];
+      const head = ((rep.Rows || []) as R[]).find((r) => r.RowType === "Header");
+      const colMonth = (i: number) => {
+        const v = String(head?.Cells?.[i]?.Value || "").toLowerCase();
+        const mm = v.match(/(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s\-]*(\d{2,4})/);
+        if (mm) { let y = Number(mm[2]); if (y < 100) y += 2000; return `${y}-${String(MON.indexOf(mm[1]) + 1).padStart(2, "0")}`; }
+        return iso(new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() - (i - 1), 1))).slice(0, 7);
+      };
+      for (const sec of (rep.Rows || []) as R[]) {
+        if (sec.RowType !== "Section") continue;
+        const title = String(sec.Title || "");
+        if (!/operating expenses|overheads|administrative|cost of sales|direct costs/i.test(title)) continue;
+        for (const r of sec.Rows || []) {
+          if (r.RowType !== "Row") continue;
+          const name = String(r.Cells?.[0]?.Value || "").trim();
+          if (!name) continue;
+          for (let i = 1; i < (r.Cells || []).length && i <= 12; i++) {
+            const amt = Number(String(r.Cells?.[i]?.Value || "0").replace(/,/g, ""));
+            if (!isFinite(amt) || !amt) continue;
+            const ym = colMonth(i);
+            rowsM.push({ ref: `PLM:${ym}:${name}`, kind: "plm", xero_id: null, number: name, contact: title, status: "",
+              date: ym + "-01", total: amt, amount_due: 0, amount_paid: 0, paid_date: null, updated_at: new Date().toISOString() });
+          }
+        }
+      }
+    }
+    if (!plmError && rowsM.length) {
+      const seenM = new Set<string>(); const uniq = rowsM.filter((r) => { const k = String(r.ref); if (seenM.has(k)) return false; seenM.add(k); return true; });
+      await db.from("xero_status").delete().eq("kind", "plm");
+      for (let i = 0; i < uniq.length; i += 500) {
+        const { error: mErr } = await db.from("xero_status").insert(uniq.slice(i, i + 500));
+        if (mErr) { plmError = mErr.message || mErr.code || "save failed"; break; }
+      }
+      if (!plmError) plmRows = uniq.length;
+    }
+  } catch (e) { plmError = (e as Error)?.message || "monthly p&l failed"; }
+
+  return json({ connected: true, synced: rows.length, quotes: quoteRows.length, fetched: allInvoices.length, pl_lines: plLines, bills: billCount, plm_rows: plmRows, ...(billError ? { bill_error: billError } : {}), ...(plmError ? { plm_error: plmError } : {}), ...(plError ? { pl_error: plError } : {}), ...(quoteError ? { quote_error: quoteError } : {}) });
   } catch (e) {
     // Never 500 — hand the real message back so the office can show what broke.
     return json({ connected: true, synced: 0, fetched: 0, xero_error: "crash: " + ((e as Error)?.message || String(e)) });
