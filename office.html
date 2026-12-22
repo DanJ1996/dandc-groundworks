@@ -4830,7 +4830,7 @@ let XERO={rows:[],quotes:[],pl:[],bills:[],plm:[],loaded:false,busy:false};
 // updated_at, or old undated invoices (freshly re-synced) would leapfrog the recent dated ones.
 // Quotes (kind='quote') are split into XERO.quotes so they never count toward invoiced/paid
 // totals — the Tender panel reads them to pull a job's figure straight from a Xero quote.
-function xeroLoad(){if(!SB)return;SB.from('xero_status').select('*').then(r=>{if(!r.error){const all=(r.data||[]).sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da&&db)return db.localeCompare(da);if(da)return -1;if(db)return 1;return 0;});XERO.rows=all.filter(x=>!x.kind||x.kind==='invoice');XERO.bills=all.filter(x=>x.kind==='bill');XERO.plm=all.filter(x=>x.kind==='plm');XERO.quotes=all.filter(x=>x.kind==='quote');XERO.pl=all.filter(x=>x.kind==='pl');XERO.loaded=true;schedule();}});}
+function xeroLoad(){if(!SB)return;SB.from('xero_status').select('*').then(r=>{if(!r.error){const all=(r.data||[]).sort((a,b)=>{const da=a.date||'',db=b.date||'';if(da&&db)return db.localeCompare(da);if(da)return -1;if(db)return 1;return 0;});const isBill=x=>x.kind==='bill'||/^B:/.test(String(x.ref||''));XERO.rows=all.filter(x=>(!x.kind||x.kind==='invoice')&&!isBill(x)&&!/^(PLM|PL|Q):/.test(String(x.ref||'')));XERO.bills=all.filter(isBill);XERO.plm=all.filter(x=>x.kind==='plm');XERO.quotes=all.filter(x=>x.kind==='quote');XERO.pl=all.filter(x=>x.kind==='pl');XERO.loaded=true;schedule();}});}
 // silent=true: a background auto-sync (runs on director login so paid/awaiting
 // figures track Xero on their own). It swallows toasts so it never nags — if it
 // can't reach Xero the manual "Refresh from Xero" button still reports the reason.
