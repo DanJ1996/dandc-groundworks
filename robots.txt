@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /office.html
+Disallow: /dayworks.html
 
 Sitemap: https://dandcgroundworks.com/sitemap.xml
