@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const db = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"));
-  let id = "";
+  let id = "", keepStatus = false;
   try {
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: u } = await db.auth.getUser(jwt);
@@ -114,29 +114,42 @@ Deno.serve(async (req) => {
     const isDir = prof?.role === "director";
     if (!isDir && r.created_by !== u.user.id) return json({ error: "not yours" }, 403);
     if (body?.dext && !isDir) return json({ error: "directors only" }, 403);
-    if (body?.dext && !dextReady()) { id = ""; return json({ error: "no-dext" }); }
+    if (!isDir && r.status !== "new") return json({ error: "already read" }, 409);
+    if (body?.dext && !dextReady()) return json({ error: "no-dext" });
+    // A Dext send or a re-read must never turn a good receipt into "failed" (it would drop off the job's costs).
+    keepStatus = !!body?.dext || r.status === "read";
     if (!body?.dext && !env("ANTHROPIC_API_KEY")) {
-      await db.from("receipts").update({ status: "failed", read_error: "No ANTHROPIC_API_KEY secret in Supabase yet", updated_at: new Date().toISOString() }).eq("id", id);
+      await db.from("receipts").update({ ...(keepStatus ? {} : { status: "failed" }), read_error: "No ANTHROPIC_API_KEY secret in Supabase yet", updated_at: new Date().toISOString() }).eq("id", id);
       return json({ error: "no-api-key" });
     }
 
-    // The photo
+    // The photo (only ever from the sender's own receipts folder)
+    const okPath = new RegExp(`^receipts/${r.created_by}/[A-Za-z0-9_-]+\\.(jpg|jpeg|png|webp|pdf)$`, "i");
+    if (!r.created_by || !okPath.test(String(r.photo_path))) throw new Error("bad photo path");
     const { data: file, error: fErr } = await db.storage.from("office-files").download(r.photo_path);
     if (fErr || !file) throw new Error("couldn't open the photo");
     const bytes = new Uint8Array(await file.arrayBuffer());
     let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    const ext = String(r.photo_path).split(".").pop()?.toLowerCase();
-    const media = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : ext === "pdf" ? "application/pdf" : "image/jpeg";
+    // The real type from the first bytes (a phone can hand over PNG/HEIC even when we saved it as .jpg)
+    const h = (n: number) => bytes[n];
+    const media = h(0) === 0xff && h(1) === 0xd8 ? "image/jpeg"
+      : h(0) === 0x89 && h(1) === 0x50 ? "image/png"
+      : h(0) === 0x25 && h(1) === 0x50 && h(2) === 0x44 && h(3) === 0x46 ? "application/pdf"
+      : h(8) === 0x57 && h(9) === 0x45 && h(10) === 0x42 && h(11) === 0x50 ? "image/webp"
+      : h(0) === 0x47 && h(1) === 0x49 && h(2) === 0x46 ? "image/gif" : "";
+    if (!media) throw new Error("photo format not supported (HEIC?) — set the camera to 'Most compatible' or upload a JPG");
+    if (bytes.length > 20 * 1024 * 1024 || (media !== "application/pdf" && bytes.length > 5 * 1024 * 1024)) throw new Error("photo too big — take it again or upload a smaller one");
     const src = { type: "base64" as const, media_type: media, data: btoa(bin) };
     const block = media === "application/pdf"
       ? { type: "document" as const, source: src as { type: "base64"; media_type: "application/pdf"; data: string } }
-      : { type: "image" as const, source: src as { type: "base64"; media_type: "image/jpeg" | "image/png" | "image/webp"; data: string } };
+      : { type: "image" as const, source: src as { type: "base64"; media_type: "image/jpeg" | "image/png" | "image/webp" | "image/gif"; data: string } };
 
     // Send to Dext only (a director tapped → Dext)
     if (body?.dext) {
+      if (r.dext_at && !body?.again) return json({ ok: true, dext_at: r.dext_at });
       const { data: pd } = r.project_id ? await db.from("office_docs").select("data").eq("collection", "projects").eq("doc_id", r.project_id).maybeSingle() : { data: null };
       const ok = await sendToDext(src.data, media === "application/pdf", r, String(pd?.data?.name || r.job_name || ""));
-      if (!ok) { id = ""; return json({ error: "Dext email didn't send — check the RESEND_API_KEY / RECEIPT_FROM secrets" }); }
+      if (!ok) return json({ error: "Dext email didn't send — check the RESEND_API_KEY / RECEIPT_FROM secrets" });
       const at = new Date().toISOString();
       await db.from("receipts").update({ dext_at: at }).eq("id", id);
       return json({ ok: true, dext_at: at });
@@ -159,8 +172,8 @@ Deno.serve(async (req) => {
 
     // Match the job
     const { data: docs } = await db.from("office_docs").select("doc_id,data").eq("collection", "projects");
-    const projs: Proj[] = (docs || []).map((d: { doc_id: string; data: Record<string, unknown> }) => ({ id: d.doc_id, name: String(d.data?.name || ""), site: String(d.data?.site || ""), binned: !!d.data?.binned }))
-      .filter((p: Proj & { binned: boolean }) => !p.binned && p.name);
+    const projs: Proj[] = (docs || []).map((d: { doc_id: string; data: Record<string, unknown> }) => ({ id: d.doc_id, name: String(d.data?.name || ""), site: String(d.data?.site || ""), binned: !!d.data?.binned, status: String(d.data?.status || "") }))
+      .filter((p: Proj & { binned: boolean; status: string }) => !p.binned && p.name && p.status === "Live");
     const addrText = [x.delivery_address, x.postcode, r.note].map((t) => String(t || "")).join(" ");
     const addr = matchJob(addrText, projs);
     // The job picked when it was sent (by name from the crew app, or the id from the office)
@@ -185,20 +198,28 @@ Deno.serve(async (req) => {
       job_src: picked ? (r.job_src || "picked") : addr ? "address" : null,
       updated_at: new Date().toISOString(),
     };
+    // Someone may have changed the job in the office while this was reading — their choice wins.
+    const { data: cur } = await db.from("receipts").select("project_id,job_src").eq("id", id).maybeSingle();
+    if (cur?.job_src === "office") { delete upd.project_id; delete upd.job_src; }
     if (upd.net == null && upd.total != null && upd.vat != null) upd.net = Math.round(((upd.total as number) - (upd.vat as number)) * 100) / 100;
     // Dext: receipts a director snapped go straight on. Crew receipts wait for a director to check and send.
     let creatorDir = false;
     if (r.created_by) { const { data: cp } = await db.from("profiles").select("role").eq("id", r.created_by).maybeSingle(); creatorDir = cp?.role === "director"; }
     if (creatorDir && !r.dext_at && upd.status === "read" && dextReady()) {
-      const jobName = (docs || []).find((d: { doc_id: string }) => d.doc_id === upd.project_id)?.data?.name || r.job_name || "";
-      if (await sendToDext(src.data, media === "application/pdf", { ...r, ...upd }, String(jobName))) {
-        upd.dext_at = new Date().toISOString(); await db.from("receipts").update({ dext_at: upd.dext_at }).eq("id", id);
+      // claim it first so two reads at once can't both email Dext
+      const at = new Date().toISOString();
+      const { data: claimed } = await db.from("receipts").update({ dext_at: at }).eq("id", id).is("dext_at", null).select("id");
+      if (claimed && claimed.length) {
+        const jobName = (docs || []).find((d: { doc_id: string }) => d.doc_id === (upd.project_id ?? cur?.project_id))?.data?.name || r.job_name || "";
+        if (await sendToDext(src.data, media === "application/pdf", { ...r, ...upd }, String(jobName))) upd.dext_at = at;
+        else await db.from("receipts").update({ dext_at: null }).eq("id", id);
       }
     }
+    if (!isDir) return json({ ok: true, status: upd.status });  // crew never get amounts back
     return json({ ok: true, ...upd });
   } catch (e) {
     const m = (e as Error)?.message || String(e);
-    if (id) await db.from("receipts").update({ status: "failed", read_error: m.slice(0, 300), updated_at: new Date().toISOString() }).eq("id", id);
+    if (id) await db.from("receipts").update(keepStatus ? { read_error: m.slice(0, 300), updated_at: new Date().toISOString() } : { status: "failed", read_error: m.slice(0, 300), updated_at: new Date().toISOString() }).eq("id", id);
     return json({ error: m });
   }
 });

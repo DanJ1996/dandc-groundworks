@@ -1580,18 +1580,37 @@ views.costs=()=>{const today=todayISO();
 
 /* ===== RECEIPTS: photos of receipts → read → job → live costs. Dext gets them from here (no second photo). ===== */
 const RCPT={rows:[],loaded:false,err:''};
-function rcptLoad(){if(!SB)return;SB.from('receipts').select('*').order('created_at',{ascending:false}).limit(800).then(r=>{RCPT.loaded=true;if(r.error){RCPT.err=r.error.message||'';}else{RCPT.err='';RCPT.rows=r.data||[];}schedule();});}
+const rcUUID=()=>{try{if(crypto.randomUUID)return crypto.randomUUID();}catch(e){}const b=crypto.getRandomValues(new Uint8Array(16));b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20);};
+let RCPT_SEQ=0;
+function rcptLoad(){if(!SB)return;const n=++RCPT_SEQ;SB.from('receipts').select('*').order('created_at',{ascending:false}).limit(800).then(r=>{if(n!==RCPT_SEQ)return;RCPT.loaded=true;if(r.error){RCPT.err=r.error.message||'';}else{RCPT.err='';RCPT.rows=r.data||[];}schedule();});}
 const rcWords=s=>String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>=3&&!/^(ltd|limited|the|and|plc|group|builders|merchants|merchant|supplies|branch|store)$/.test(w));
-/* the same purchase, come back from Dext into Xero as a supplier bill: same total (±5p), within 2 weeks, same supplier name */
-function rcptBill(r){if(r.total==null||r.total==='')return null;const W=rcWords(r.supplier),t=num(r.total);
-  return (XERO.bills||[]).find(b=>!xDead(b)&&Math.abs(num(b.total)-t)<=0.05&&(!r.doc_date||!b.date||Math.abs(dayDiff(b.date,r.doc_date))<=14)&&(!W.length||rcWords(b.contact).some(w=>W.includes(w))))||null;}
-const rcptNet=r=>r.net!=null&&r.net!==''?num(r.net):r.total!=null&&r.total!==''?num(r.total)-(r.vat!=null&&r.vat!==''?num(r.vat):0):0;
-/* what a job has on receipts that ISN'T already counted through a linked Xero bill */
-function rcptJobCost(pid){return (RCPT.rows||[]).filter(r=>r.project_id===pid&&r.status!=='failed').reduce((t,r)=>{const b=rcptBill(r);return b&&xHas(b,pid)?t:t+rcptNet(r);},0);}
-/* a Xero bill that matches a receipt already on a job → suggest that job for the bill */
+const rcNo=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+const rcHas=v=>v!=null&&v!=='';
+/* One pass per render: pair each receipt with at most one Xero bill and each bill with at most one receipt.
+   A pair needs the same total (±5p), a shared supplier word and dates within 14 days; same receipt/bill number wins, then nearest date.
+   Also flags a receipt that looks like a second copy of another (same supplier, total and date). */
+let _rcM=null;
+function rcptMatch(){if(_rcM)return _rcM;
+  const R=(RCPT.rows||[]).filter(r=>r.status!=='failed'),B=(XERO.bills||[]).filter(b=>!xDead(b)),bill={},dup={},pairs=[];
+  R.forEach(r=>{if(!rcHas(r.total)||!r.doc_date)return;const W=rcWords(r.supplier);if(!W.length)return;const t=num(r.total);
+    B.forEach(b=>{if(!b.date||Math.abs(num(b.total)-t)>0.05)return;const dd=Math.abs(dayDiff(b.date,r.doc_date));if(dd>14)return;if(!rcWords(b.contact).some(w=>W.includes(w)))return;
+      pairs.push([r,b,(r.doc_no&&b.number&&rcNo(r.doc_no)===rcNo(b.number))?0:1,dd]);});});
+  pairs.sort((a,b)=>a[2]-b[2]||a[3]-b[3]);const usedB=new Set();
+  pairs.forEach(([r,b])=>{if(bill[r.id]||usedB.has(b.ref))return;bill[r.id]=b;usedB.add(b.ref);});
+  const seen={};R.slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))).forEach(r=>{if(!rcHas(r.total)||!r.doc_date||r.dup_ok)return;const W=rcWords(r.supplier);if(!W.length)return;
+    const k=W.slice().sort().join(' ')+'|'+num(r.total).toFixed(2)+'|'+r.doc_date;const o=seen[k];
+    if(o&&(!o.doc_no||!r.doc_no||rcNo(o.doc_no)===rcNo(r.doc_no)))dup[r.id]=o;else if(!o)seen[k]=r;});
+  _rcM={bill,dup};setTimeout(()=>{_rcM=null;},0);return _rcM;}
+function rcptBill(r){return rcptMatch().bill[r.id]||null;}   // only the buttons/figures wait for XERO.loaded
+const rcptDup=r=>rcptMatch().dup[r.id]||null;
+/* figures that don't add up, or no VAT split: keep it on To check */
+const rcptOdd=r=>r.status==='read'&&(!rcWords(r.supplier).length||!r.doc_date||!rcHas(r.total)||!rcHas(r.net)||!rcHas(r.vat)||Math.abs(num(r.net)+num(r.vat)-num(r.total))>0.05);
+const rcptNet=r=>rcHas(r.net)?num(r.net):rcHas(r.total)?num(r.total)-(rcHas(r.vat)?num(r.vat):0):0;
+/* what a job has on receipts. Not counted: a receipt whose Xero bill is linked to any job (the bill counts), and a second copy of the same receipt. */
+function rcptJobCost(pid){return (RCPT.rows||[]).filter(r=>r.project_id===pid&&r.status!=='failed').reduce((t,r)=>{if(rcptDup(r))return t;const b=rcptBill(r);return b&&xLinks(b).length?t:t+rcptNet(r);},0);}
 function rcptSuggest(b){const r=(RCPT.rows||[]).find(r=>r.project_id&&S.projects[r.project_id]&&rcptBill(r)===b);return r?{p:{...S.projects[r.project_id],id:r.project_id},why:'receipt photo'}:null;}
-const rcptJobOpts=(sel,blank)=>{const ps=list('projects').filter(p=>!p.binned&&p.status!=='Complete').sort(byName);
-  return `<option value="">${blank||'— read it off the receipt —'}</option>`+ps.map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.name)}${p.site?' · '+esc(String(p.site).slice(0,40)):''}</option>`).join('')+(sel&&S.projects[sel]&&(S.projects[sel].binned||S.projects[sel].status==='Complete')?`<option value="${esc(sel)}" selected>${esc(S.projects[sel].name||'')} (complete)</option>`:'');};
+const rcptJobOpts=(sel,blank)=>{const ps=list('projects').filter(p=>!p.binned&&p.status==='Live').sort(byName);
+  return `<option value="">${blank||'— read it off the receipt —'}</option>`+ps.map(p=>`<option value="${esc(p.id)}"${p.id===sel?' selected':''}>${esc(p.name)}${p.site?' · '+esc(String(p.site).slice(0,40)):''}</option>`).join('')+(sel&&S.projects[sel]&&(S.projects[sel].binned||S.projects[sel].status!=='Live')?`<option value="${esc(sel)}" selected>${esc(S.projects[sel].name||'')} (${esc(String(S.projects[sel].status||'not live').toLowerCase())})</option>`:'');};
 function rcptPick(cap){const i=document.createElement('input');i.type='file';i.accept=cap?'image/*':'image/*,application/pdf';if(cap)i.setAttribute('capture','environment');else i.multiple=true;i.style.display='none';document.body.appendChild(i);
   i.addEventListener('change',()=>{const f=[...(i.files||[])];i.remove();if(f.length)rcptFiles(f);});i.click();}
 async function rcptFiles(files){if(!SB){toast('Not connected');return;}
@@ -1600,21 +1619,20 @@ async function rcptFiles(files){if(!SB){toast('Not connected');return;}
   toast('Sending '+files.length+' receipt'+(files.length>1?'s':'')+'…');
   for(const f of files){try{
     const pdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||'');const blob=pdf?f:await hrShrink(f);
-    const path='receipts/'+uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+(pdf?'.pdf':'.jpg');
-    const up=await SB.storage.from('office-files').upload(path,blob,{contentType:pdf?'application/pdf':'image/jpeg'});if(up.error)throw up.error;
-    const id=crypto.randomUUID();const row={id,photo_path:path,by_name:DWME.name||'',project_id:pid||null,job_name:pid?(S.projects[pid]||{}).name||null:null,job_src:pid?'picked':null};
+    const id=rcUUID();const path='receipts/'+uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+(pdf?'.pdf':'.jpg');
+    const up=await SB.storage.from('office-files').upload(path,blob,{contentType:pdf?'application/pdf':'image/jpeg'});if(up.error)throw up.error;const row={id,photo_path:path,by_name:DWME.name||'',project_id:pid||null,job_name:pid?(S.projects[pid]||{}).name||null:null,job_src:pid?'picked':null};
     const ins=await SB.from('receipts').insert(row);if(ins.error)throw ins.error;
     RCPT.rows.unshift({...row,created_at:new Date().toISOString(),status:'new'});ok++;
     rcptRead(id,true);
   }catch(e){toast('Couldn’t send a receipt — '+((e&&e.message)||'check your connection'));}}
-  if(ok){toast(ok+' receipt'+(ok>1?'s':'')+' sent — reading '+(ok>1?'them':'it')+' now');schedule();}}
+  ui.rcJob='';if(ok){toast(ok+' receipt'+(ok>1?'s':'')+' sent — reading '+(ok>1?'them':'it')+' now');}schedule();}
 function rcptRead(id,quiet){const r=RCPT.rows.find(x=>x.id===id);if(r){r.status='new';r.read_error=null;}schedule();
   SB.functions.invoke('receipt-read',{body:{id}}).then(res=>{const d=res&&res.data;if(d&&d.error==='no-api-key'&&!quiet)toast('Receipt reading isn’t switched on yet — add the ANTHROPIC_API_KEY secret in Supabase');else if(res&&res.error&&!quiet)toast('Couldn’t read it — '+(res.error.message||'try again'));rcptLoad();}).catch(()=>rcptLoad());}
 function rcptSet(id,patch){const r=RCPT.rows.find(x=>x.id===id);if(r)Object.assign(r,patch);schedule();
   return SB.from('receipts').update({...patch,updated_at:new Date().toISOString()}).eq('id',id).then(res=>{if(res.error){toast('Couldn’t save — '+(res.error.message||'try again'));rcptLoad();}});}
 /* Dext: share the photos straight into the Dext app (phone), or download them (computer) */
 async function rcptDext(ids){const rows=ids.map(id=>RCPT.rows.find(r=>r.id===id)).filter(Boolean);if(!rows.length)return;
-  if(RCPT.dextMail!==false){let sent=0,no=false;for(const r of rows){try{const res=await SB.functions.invoke('receipt-read',{body:{id:r.id,dext:true}});const d=res&&res.data;if(d&&d.error==='no-dext'){no=true;break;}if(d&&d.ok){r.dext_at=d.dext_at;sent++;}}catch(e){}}
+  if(RCPT.dextMail!==false){let sent=0,no=false;for(const r of rows){try{const res=await SB.functions.invoke('receipt-read',{body:{id:r.id,dext:true,again:!!r.dext_at}});const d=res&&res.data;if(d&&d.error==='no-dext'){no=true;break;}if(d&&d.ok){r.dext_at=d.dext_at;sent++;}}catch(e){}}
     if(!no){RCPT.dextMail=true;toast(sent?sent+' sent to Dext \u2713':'Couldn\u2019t send to Dext \u2014 try again');schedule();return;}RCPT.dextMail=false;}
   try{const files=[];for(const r of rows){const s=await SB.storage.from('office-files').createSignedUrl(r.photo_path,600);const u=s&&s.data&&s.data.signedUrl;if(!u)continue;const b=await (await fetch(u)).blob();
       const nm=[(r.supplier||'receipt').replace(/[^a-z0-9]+/gi,'-'),r.doc_date||'',(S.projects[r.project_id]||{}).name||''].filter(Boolean).join('_').replace(/[^a-z0-9_-]+/gi,'-').slice(0,80)+(/\.pdf$/i.test(r.photo_path)?'.pdf':'.jpg');
@@ -1630,18 +1648,20 @@ views.receipts=()=>{
   const today=todayISO(),R=RCPT.rows||[],f=ui.rcF||'check',q=String(ui.rcQ||'').toLowerCase().split(/\s+/).filter(Boolean);
   const pn=id=>(S.projects[id]||{}).name||'';
   const hay=r=>[r.supplier,r.doc_no,r.by_name,r.note,r.address,r.postcode,pn(r.project_id),r.job_name,(r.items||[]).map(i=>i&&i.desc).join(' '),r.total!=null?String(r.total):''].join(' ').toLowerCase();
-  const warn=r=>r.addr_project_id&&r.project_id&&r.addr_project_id!==r.project_id;
-  let show=R.filter(r=>f==='all'?true:f==='nojob'?!r.project_id:f==='xero'?!rcptBill(r):!r.checked||warn(r));
+  const warn=r=>r.addr_project_id&&r.project_id&&r.addr_project_id!==r.project_id&&r.job_src!=='office';
+  const billElse=r=>{const b=rcptBill(r);return b&&xLinks(b).length&&!xHas(b,r.project_id)?b:null;};
+  const flag=r=>warn(r)||rcptDup(r)||rcptOdd(r)||billElse(r)||r.status==='failed';
+  let show=q.length?R.filter(r=>{const h=hay(r);return q.every(w=>h.includes(w));}):R.filter(r=>f==='all'?true:f==='nojob'?!r.project_id:f==='xero'?!rcptBill(r):!r.checked||flag(r));
   if(ui.rcJobF)show=show.filter(r=>r.project_id===ui.rcJobF);
-  if(q.length)show=R.filter(r=>{const h=hay(r);return q.every(w=>h.includes(w));});
+  const XL=!!XERO.loaded;
   const month=today.slice(0,7),mR=R.filter(r=>r.status!=='failed'&&String(r.doc_date||r.created_at||'').slice(0,7)===month);
-  const mTot=mR.reduce((t,r)=>t+rcptNet(r),0),mIn=mR.filter(r=>rcptBill(r)).reduce((t,r)=>t+rcptNet(r),0);
-  const notDext=R.filter(r=>r.status==='read'&&!r.dext_at&&!rcptBill(r));
-  const nCheck=R.filter(r=>!r.checked||warn(r)).length,nNo=R.filter(r=>!r.project_id).length,nX=R.filter(r=>!rcptBill(r)).length;
+  const mR2=mR.filter(r=>!rcptDup(r)),mTot=mR2.reduce((t,r)=>t+rcptNet(r),0),mIn=mR2.filter(r=>rcptBill(r)).reduce((t,r)=>t+rcptNet(r),0);
+  const notDext=XL?R.filter(r=>r.status==='read'&&!r.dext_at&&!rcptBill(r)&&!rcptDup(r)):[];
+  const nCheck=R.filter(r=>!r.checked||flag(r)).length,nNo=R.filter(r=>!r.project_id).length,nX=R.filter(r=>!rcptBill(r)).length;
   const li=r=>{const b=rcptBill(r),reading=r.status==='new',bad=r.status==='failed';
     const src=r.job_src==='address'?'📍 from the address':r.job_src==='picked'?'picked by '+esc((r.by_name||'').split(' ')[0]||'sender'):r.job_src==='office'?'set in the office':'';
     const items=(r.items||[]).filter(i=>i&&i.desc);
-    return `<li class="item rc-row${r.checked&&!warn(r)?' rc-done':''}"><button type="button" class="rc-th" data-act="rcView" data-id="${esc(r.id)}" aria-label="Open the photo">${/\.pdf$/i.test(r.photo_path)?'<span>PDF</span>':`<img data-rcimg="${esc(r.photo_path)}" alt="">`}</button>
+    return `<li class="item rc-row${r.checked&&!flag(r)?' rc-done':''}"><button type="button" class="rc-th" data-act="rcView" data-id="${esc(r.id)}" aria-label="Open the photo">${/\.pdf$/i.test(r.photo_path)?'<span>PDF</span>':`<img data-rcimg="${esc(r.photo_path)}" alt="">`}</button>
       <div class="item-main"><strong>${reading?'Reading…':bad?'⚠ Couldn’t read it':esc(r.supplier||'Receipt')}</strong>${r.doc_no?' <span class="sub">'+esc(r.doc_no)+'</span>':''}
       <div class="sub">${[r.doc_date?fmtD(r.doc_date,true):'',r.by_name?'sent by '+esc(r.by_name.split(' ')[0]):'',fmtD(String(r.created_at||'').slice(0,10))+' '+String(r.created_at||'').slice(11,16)].filter(Boolean).join(' · ')}</div>
       ${bad&&r.read_error?`<div class="sub">${esc(r.read_error)}</div>`:''}
@@ -1650,14 +1670,17 @@ views.receipts=()=>{
       ${items.length?`<div class="sub rc-items">${items.slice(0,ui.rcMore===r.id?99:3).map(i=>esc(i.desc)+(i.line_total!=null?' <b>'+money(num(i.line_total))+'</b>':'')).join(' · ')}${items.length>3&&ui.rcMore!==r.id?` <button type="button" class="link" data-act="rcMore" data-id="${esc(r.id)}">+${items.length-3} more</button>`:''}</div>`:''}
       ${r.address||r.postcode?`<div class="sub">📍 ${esc([r.address,r.postcode].filter(Boolean).join(' '))}</div>`:''}
       ${warn(r)?`<div class="bill-sug">⚠ Picked <b>${esc(pn(r.project_id))}</b> but the address says <b>${esc(pn(r.addr_project_id))}</b> <button type="button" class="btn sm" data-act="rcUseAddr" data-id="${esc(r.id)}">Use ${esc(pn(r.addr_project_id))}</button> <button type="button" class="btn sm ghost" data-act="rcKeep" data-id="${esc(r.id)}">Keep</button></div>`:''}
+      ${rcptDup(r)?`<div class="bill-sug">⚠ Looks like a second copy of a receipt already sent${rcptDup(r).by_name?' by '+esc(rcptDup(r).by_name.split(' ')[0]):''} — <b>not counted</b>. <button type="button" class="btn sm ghost" data-act="rcNotDup" data-id="${esc(r.id)}">It’s a different purchase</button> <button type="button" class="btn sm ghost" data-act="rcDel" data-id="${esc(r.id)}">Delete copy</button></div>`:''}
+      ${rcptOdd(r)?`<div class="bill-sug">⚠ ${!rcWords(r.supplier).length||!r.doc_date?'No supplier or date read — it can’t be matched to Xero, so make sure it isn’t in twice':!rcHas(r.total)?'No total read':!rcHas(r.vat)||!rcHas(r.net)?'No VAT split read':'Net + VAT doesn’t add up to the total'} — check the figures against the photo.</div>`:''}
+      ${billElse(r)?`<div class="bill-sug">⚠ Its Xero bill is on <b>${esc((S.projects[xLinks(billElse(r))[0].id]||{}).name||'another job')}</b> — counted there, not here. Change one so they match.</div>`:''}
       <select class="dwmove" data-chg="rcJob" data-id="${esc(r.id)}" aria-label="Job for this receipt" style="margin-top:6px;width:100%">${rcptJobOpts(r.project_id,'— no job / overhead —')}</select>${src?`<div class="sub">${src}</div>`:''}
-      <div class="rc-tags">${b?`<span class="pill good">✓ In Xero${b.number?' · '+esc(b.number):''}</span>`:r.dext_at?`<span class="pill">Sent to Dext ${fmtD(String(r.dext_at).slice(0,10))} · waiting for Xero</span>`:'<span class="pill warn">Not in Xero yet</span>'}</div>
-      <div class="rc-acts">${!b&&r.status==='read'?`<button type="button" class="btn sm${r.dext_at?' ghost':''}" data-act="rcDext" data-id="${esc(r.id)}">${r.dext_at?'Send to Dext again':'→ Dext'}</button>`:''}<button type="button" class="btn sm ghost" data-act="rcCheck" data-id="${esc(r.id)}">${r.checked?'✓ Checked':'Mark checked'}</button><button type="button" class="btn sm ghost" data-act="rcReread" data-id="${esc(r.id)}">Read again</button><button type="button" class="btn sm ghost x" data-act="rcDel" data-id="${esc(r.id)}" aria-label="Delete receipt">×</button></div>
+      <div class="rc-tags">${!XL?'<span class="pill">Checking Xero…</span>':b?`<span class="pill good">✓ In Xero${b.number?' · '+esc(b.number):''}</span>`:r.dext_at?`<span class="pill">Sent to Dext ${fmtD(String(r.dext_at).slice(0,10))} · waiting for Xero</span>`:'<span class="pill warn">Not in Xero yet</span>'}</div>
+      <div class="rc-acts">${XL&&!b&&!rcptDup(r)&&r.status==='read'?`<button type="button" class="btn sm${r.dext_at?' ghost':''}" data-act="rcDext" data-id="${esc(r.id)}">${r.dext_at?'Send to Dext again':'→ Dext'}</button>`:''}<button type="button" class="btn sm ghost" data-act="rcCheck" data-id="${esc(r.id)}">${r.checked?'✓ Checked':'Mark checked'}</button><button type="button" class="btn sm ghost" data-act="rcReread" data-id="${esc(r.id)}">Read again</button><button type="button" class="btn sm ghost x" data-act="rcDel" data-id="${esc(r.id)}" aria-label="Delete receipt">×</button></div>
       </div></li>`;};
   setTimeout(rcptThumbs,0);
   const head=`<div class="head"><div><h2>Receipts</h2><p class="sub">Snap it once here — it’s read, put on the job, and sent on to Dext.</p></div><div class="rc-snap"><button type="button" class="btn" data-act="rcSnap">📷 Snap a receipt</button><button type="button" class="btn ghost" data-act="rcUpload">📎 Upload</button></div></div>`;
   const pick=`<div class="panel-b form" style="padding-bottom:4px"><label class="f wide"><span>Job for the next receipt</span><select data-chg="rcNewJob">${rcptJobOpts(ui.rcJob)}</select></label></div>`;
-  const sum=`<div class="panel-b"><div class="lab-top"><div><span class="sub">On receipts this month</span><b>${money0(mTot)}</b><span class="sub">ex VAT</span></div><div><span class="sub">Already in Xero</span><b>${money0(mIn)}</b></div><div><span class="sub">Not in Xero yet</span><b>${money0(mTot-mIn)}</b></div></div>
+  const sum=`<div class="panel-b"><div class="lab-top"><div><span class="sub">On receipts this month</span><b>${money0(mTot)}</b><span class="sub">ex VAT</span></div><div><span class="sub">Already in Xero</span><b>${XL?money0(mIn):'…'}</b></div><div><span class="sub">Not in Xero yet</span><b>${XL?money0(mTot-mIn):'…'}</b></div></div>
     ${notDext.length?`<p style="margin:10px 0 0"><button type="button" class="btn sm" data-act="rcDextAll">→ Send ${notDext.length} to Dext</button> <span class="sub">checked ones you haven’t sent yet</span></p>`:''}</div>`;
   const projs=[...new Set(R.map(r=>r.project_id).filter(Boolean))].filter(id=>S.projects[id]).sort((a,b)=>pn(a).localeCompare(pn(b)));
   const filt=`<div class="panel-b" style="padding-bottom:0"><div class="dc-st"><button type="button" class="btn sm${f==='check'?'':' ghost'}" data-act="rcF" data-v="check">To check (${nCheck})</button><button type="button" class="btn sm${f==='nojob'?'':' ghost'}" data-act="rcF" data-v="nojob">No job (${nNo})</button><button type="button" class="btn sm${f==='xero'?'':' ghost'}" data-act="rcF" data-v="xero">Not in Xero (${nX})</button><button type="button" class="btn sm${f==='all'?'':' ghost'}" data-act="rcF" data-v="all">All (${R.length})</button></div>
@@ -3505,12 +3528,12 @@ const actions={
   cMonth(d){ui.cMonth=d.v;},
   billF(d){ui.billF=d.v;},
   billUse(d){billSetLink(d.ref,d.pid);},
-  rcSnap(d){if(d&&d.pid)ui.rcJob=d.pid;if(ui.tab!=='receipts'){ui.tab='receipts';try{history.replaceState(null,'','#receipts');}catch(e){}}rcptPick(true);},rcUpload(){rcptPick(false);},rcF(d){ui.rcF=d.v;},rcMore(d){ui.rcMore=d.id;},
+  rcSnap(d){if(d&&d.pid)ui.rcJob=d.pid;else if(ui.tab!=='receipts')ui.rcJob='';if(ui.tab!=='receipts'){ui.tab='receipts';try{history.replaceState(null,'','#receipts');}catch(e){}}rcptPick(true);},rcUpload(){rcptPick(false);},rcF(d){ui.rcF=d.v;},rcMore(d){ui.rcMore=d.id;},
   rcView(d){const r=RCPT.rows.find(x=>x.id===d.id);if(r&&SB)openSigned(()=>SB.storage.from('office-files').createSignedUrl(r.photo_path,3600));},
   rcUseAddr(d){const r=RCPT.rows.find(x=>x.id===d.id);if(r)rcptSet(r.id,{project_id:r.addr_project_id,job_src:'address',checked:true});},
   rcKeep(d){rcptSet(d.id,{addr_project_id:null,checked:true});},
   rcCheck(d){const r=RCPT.rows.find(x=>x.id===d.id);if(r)rcptSet(r.id,{checked:!r.checked});},
-  rcReread(d){rcptRead(d.id);},
+  rcReread(d){rcptRead(d.id);},rcNotDup(d){rcptSet(d.id,{dup_ok:true});},
   rcDel(d){const r=RCPT.rows.find(x=>x.id===d.id);if(!r||!confirm('Delete this receipt'+(r.supplier?' from '+r.supplier:'')+'? The photo goes too.'))return;
     SB.from('receipts').delete().eq('id',r.id).then(res=>{if(res.error){toast('Couldn\u2019t delete \u2014 '+(res.error.message||''));return;}SB.storage.from('office-files').remove([r.photo_path]);RCPT.rows=RCPT.rows.filter(x=>x.id!==r.id);toast('Receipt deleted');schedule();});},
   rcDext(d){rcptDext([d.id]);},
@@ -3631,7 +3654,7 @@ const actions={
     if(k==='r'){const r=RCPT.rows.find(x=>x.id===id);ui.tab='receipts';ui.rcF='all';ui.rcJobF='';ui.rcQ=r?(r.doc_no||r.supplier||''):'';try{history.replaceState(null,'','#receipts');}catch(e){}window.scrollTo(0,0);return;}
     if(k==='e'){const e=S.events[id];if(!e)return;ui.tab='schedule';ui.schedWeek=mondayOf(e.from);ui.schedDay=e.from;ui.focusNext='sd-close';return;}},
   plusDo(d){ui.sheet=null;const v=d.v,go=(t,f)=>{ui.tab=t;ui.edit=null;ui.focusNext=f||null;try{history.replaceState(null,'','#'+t);}catch(e){}window.scrollTo(0,0);};
-    if(v==='rcpt'){go('receipts');rcptPick(true);return;}
+    if(v==='rcpt'){ui.rcJob='';go('receipts');rcptPick(true);return;}
     if(v==='enq'){actions.goNewEnq();return;}
     if(v==='visit'){ui.ovOpen.diary=true;go('overview','bookVisit-ref');return;}
     if(v==='note'){const t=todayISO();ui.schedWeek=mondayOf(t);ui.schedDay=t;go('schedule','dayNote-text');return;}
@@ -8248,9 +8271,8 @@ render();
     async function rcCrewSend(files){CRC.busy=1;render();let ok=0;
       for(const f of files){try{
         const pdf=/pdf/i.test(f.type)||/\.pdf$/i.test(f.name||'');const blob=pdf?f:await hrShrink(f);
-        const path='receipts/'+uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+(pdf?'.pdf':'.jpg');
+        const id=rcUUID();const path='receipts/'+uid+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)+(pdf?'.pdf':'.jpg');
         const up=await sb.storage.from('office-files').upload(path,blob,{contentType:pdf?'application/pdf':'image/jpeg'});if(up.error)throw up.error;
-        const id=crypto.randomUUID();
         const ins=await sb.from('receipts').insert({id,photo_path:path,by_name:(profile&&profile.full_name)||'',job_name:CRC.job||null,job_src:CRC.job?'picked':null,note:CRC.note||null});if(ins.error)throw ins.error;
         ok++;CRC.rows=[{id,created_at:new Date().toISOString(),job_name:CRC.job||null,note:CRC.note||null,status:'new'}].concat(CRC.rows||[]);
         sb.functions.invoke('receipt-read',{body:{id}}).then(()=>loadMyReceipts().then(render)).catch(()=>{});
