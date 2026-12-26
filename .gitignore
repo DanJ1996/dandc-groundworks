@@ -12,3 +12,4 @@ node_modules/
 # Raw photo intake + original drone files — storage, NOT the live site
 assets/_DROP PHOTOS HERE/
 photos & footage /
+supabase/.temp/
